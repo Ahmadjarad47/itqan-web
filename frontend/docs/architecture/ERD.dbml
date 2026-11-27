@@ -1,0 +1,729 @@
+// ============================================================================
+// ERP101 — مخطط قاعدة البيانات بصيغة DBML
+// للصق مباشرة في https://dbdiagram.io (Go to App ثم الصق الكود في المحرر).
+//
+// المصدر: src/app/domain/models/*.ts وملف docs/architecture/ERD.md
+// التطبيق اليوم يحفظ بياناته في localStorage دون قاعدة بيانات حقيقية، وهذا
+// المخطط هو التمثيل العلائقي (PostgreSQL) لنفس النموذج بالضبط.
+//
+// قرارات التحويل إلى جداول علائقية:
+//  1) المصفوفات المضمَّنة داخل السجلات (16 مصفوفة) صارت جداول فرعية بمفتاح أجنبي إلى الأب.
+//  2) الجداول التي لا تملك id في الكود أُضيف لها id تلقائي (مُعلَّم في الملاحظة).
+//  3) الحقول المركّبة صارت أعمدة: margin ← margin_type وmargin_value.
+//     وmcdm.scores ← جدول mcdm_scores، وrole.permissions ← role_permissions،
+//     وchatReadAt ← task_chat_reads.
+//  4) الحقول المخصصة (customFields) تبقى jsonb لأن قيمها ديناميكية.
+//  5) أسماء الأعمدة snake_case، وغُيِّرت بعض الأسماء التي تتعارض مع كلمات محجوزة:
+//     start/end ← start_date/end_date، order ← sort_order، key ← stage_key،
+//     date ← business_date في الحركات وcompleted_on في المراحل.
+//  6) لا يوجد تحقق من الوجود في الكود الأصلي؛ المفاتيح الأجنبية هنا هي الشكل
+//     المقصود للعلاقات كما تظهر في الكود.
+// ============================================================================
+
+Project erp101 {
+  database_type: 'PostgreSQL'
+  Note: '''
+    ERP101: نظام ERP صناعي (مشاريع وشجرة منتج، مشتريات، مستودعات، إنتاج، مهام، صلاحيات).
+    36 جدولاً موزعة على 7 مجالات.
+  '''
+}
+
+// ---------------------------------------------------------------- القوائم المعدودة
+
+Enum unit_type {
+  pcs
+  kg
+  m
+  m2
+  l
+  set
+  pack
+}
+Enum discipline_type {
+  mechanical
+  electrical
+  electronic
+  pneumatic
+  hydraulic
+  software
+  other
+}
+Enum project_status {
+  planning
+  active
+  "on-hold"
+  completed
+}
+Enum serial_unit_status {
+  planned
+  "in-production"
+  testing
+  delivered
+}
+Enum sourcing_decision {
+  make
+  buy
+}
+Enum attachment_kind {
+  drawing2d
+  model3d
+  quality
+  document
+}
+Enum material_kind {
+  raw
+  consumable
+  purchased
+}
+Enum cost_method {
+  fifo
+  average
+}
+Enum margin_type {
+  amount
+  percent
+}
+Enum stock_movement_type {
+  receipt
+  issue
+  consumption
+  adjustment
+  transfer
+  writeoff
+}
+Enum receipt_source {
+  supply
+  invoice
+  opening
+  "return"
+  other
+}
+Enum catalog_list {
+  category
+  nature
+}
+Enum requisition_status {
+  new
+  preparing
+  ready
+  delivered
+  cancelled
+}
+Enum requisition_origin {
+  system
+  paper
+}
+Enum purchase_stage_key {
+  technicalInfo
+  marketResearch
+  rfqSent
+  optionsPresented
+  mcdmDecision
+  poCreated
+  leadTime
+  delivered
+  qualityControl
+  warehouseReceipt
+}
+Enum purchase_priority {
+  normal
+  high
+  urgent
+}
+Enum contact_channel {
+  email
+  phone
+  whatsapp
+  visit
+  portal
+  other
+}
+Enum quality_result {
+  passed
+  failed
+}
+Enum operation_location {
+  internal
+  company
+  external
+}
+Enum operation_input_kind {
+  material
+  component
+  operation
+}
+Enum qc_status {
+  pending
+  passed
+  rejected
+}
+Enum progress_mode {
+  percent
+  quantity
+}
+Enum task_kind {
+  operation
+  purchase
+  custom
+}
+Enum task_status {
+  sent
+  accepted
+  rejected
+  active
+  completed
+}
+Enum reject_reason {
+  time
+  department
+  other
+}
+Enum custom_field_entity {
+  bomNode
+  supplier
+  purchase
+  material
+  operation
+}
+Enum custom_field_type {
+  text
+  textarea
+  number
+  date
+  select
+  multiselect
+  checkbox
+  url
+}
+Enum permission_key {
+  "dashboard.view"
+  "projects.view"
+  "projects.manage"
+  "bom.edit"
+  "bom.decide"
+  "costing.view"
+  "costing.simulate"
+  "procurement.view"
+  "procurement.manage"
+  "suppliers.manage"
+  "inventory.view"
+  "inventory.manage"
+  "warehouses.manage"
+  "production.view"
+  "routing.edit"
+  "tasks.manage"
+  "tasks.own"
+  "admin.roles"
+  "admin.users"
+  "admin.fields"
+}
+
+// ================================================================ 1) الهيكل التنظيمي
+
+Table programs [headercolor: #1f6b57, note: 'Program: برنامج يضم مشاريع (مجموعة programs)'] {
+  id varchar [pk]
+  code varchar [not null]
+  name varchar [not null]
+  description text [not null]
+  created_at date [not null]
+}
+
+Table projects [headercolor: #1f6b57, note: 'Project: مشروع (مجموعة projects)'] {
+  id varchar [pk]
+  code varchar [not null]
+  name varchar [not null]
+  customer varchar [not null]
+  program_id varchar [ref: > programs.id, note: 'اختياري']
+  root_node_id varchar [not null, ref: - bom_nodes.id, note: 'عقدة المستوى 0 (المنتج النهائي)']
+  production_quantity int [not null, note: '1 على الأقل']
+  due_date date [not null]
+  status project_status [not null]
+  created_at date [not null]
+}
+
+Table project_models [headercolor: #1f6b57, note: 'ProjectModel: نموذج (متغيّر) من منتج المشروع (مجموعة models)'] {
+  id varchar [pk]
+  project_id varchar [not null, ref: > projects.id]
+  code varchar [not null, note: 'مثل AM.101']
+  name varchar [not null]
+  description text [not null]
+  created_at date [not null]
+}
+
+Table serial_units [headercolor: #1f6b57, note: 'SerialUnit: وحدة تسلسلية (مضمَّنة في ProjectModel.units[])'] {
+  id varchar [pk]
+  model_id varchar [not null, ref: > project_models.id]
+  serial varchar [not null, note: 'مثل AM.101-1']
+  status serial_unit_status [not null]
+  note text [not null]
+}
+
+// ================================================================ 2) شجرة المنتج
+
+Table bom_nodes [headercolor: #1f7480, note: 'BomNode: مكوّن في شجرة المنتج (مجموعة nodes)'] {
+  id varchar [pk]
+  project_id varchar [not null, ref: > projects.id]
+  parent_id varchar [ref: > bom_nodes.id, note: 'null = الجذر. المستوى يُحسب من العمق ولا يُخزَّن']
+  code varchar [not null, note: 'مثل ATL-2.3.1']
+  name varchar [not null]
+  description text [not null]
+  discipline discipline_type [not null]
+  owner_id varchar [ref: > employees.id, note: 'المسؤول عن المكوّن']
+  quantity decimal [not null, note: 'لكل وحدة من الأب']
+  unit unit_type [not null]
+  image text [note: 'data URL']
+  decision sourcing_decision [note: 'null = لم يُقرَّر بعد']
+  purchase_unit_price decimal [note: 'يُستخدم في تكلفة المكوّنات المُشتراة']
+  custom_fields jsonb [note: 'قيم الحقول المخصصة: تعريف الحقل ← القيمة']
+  created_at date [not null]
+}
+
+Table attachments [headercolor: #1f7480, note: 'Attachment: بيانات ملف مرفق (محتوى الملف نفسه غير مخزَّن). في الكود هو مضمَّن في أربعة أماكن: BomNode.attachments[] وMaterial.specFiles[] وPurchaseStage.attachments[] وStockMovement.attachments[]'] {
+  id varchar [pk]
+  name varchar [not null]
+  size int [not null]
+  kind attachment_kind [not null]
+  uploaded_at timestamp [not null]
+  bom_node_id varchar [ref: > bom_nodes.id]
+  material_id varchar [ref: > materials.id]
+  stock_movement_id varchar [ref: > stock_movements.id]
+  purchase_request_id varchar [note: 'مع stage_key يشيران إلى مرحلة شراء']
+  stage_key purchase_stage_key
+  Note: 'يتبع المرفق مالكاً واحداً فقط من الأربعة. قيد "واحد فقط" يُفرض في التطبيق ولا يمكن تمثيله في DBML.'
+}
+
+Table material_assignments [headercolor: #1f7480, note: 'MaterialAssignment: مادة خام مخصصة لمكوّن (مضمَّنة في BomNode.materials[])'] {
+  id integer [pk, increment, note: 'مضاف للتصميم العلائقي: غير موجود في الكود']
+  bom_node_id varchar [not null, ref: > bom_nodes.id]
+  material_id varchar [not null, ref: > materials.id]
+  quantity decimal [not null]
+}
+
+// ================================================================ 3) الإنتاج
+
+Table workstations [headercolor: #3a64a8, note: 'Workstation: محطة عمل (مجموعة workstations)'] {
+  id varchar [pk]
+  code varchar [not null]
+  name varchar [not null]
+  hourly_rate decimal [not null]
+  department_id varchar [not null, ref: > departments.id]
+}
+
+Table routing_operations [headercolor: #3a64a8, note: 'RoutingOperation: عملية في مسار تصنيع مكوّن (مجموعة operations)'] {
+  id varchar [pk]
+  node_id varchar [not null, ref: > bom_nodes.id]
+  sequence int [not null, note: 'بخطوات 10']
+  name varchar [not null]
+  description text [not null]
+  location operation_location [not null, note: 'داخل المصنع أو داخل الشركة أو مقاول خارجي']
+  subcontractor varchar [not null]
+  external_unit_cost decimal [not null]
+  workstation_id varchar [ref: > workstations.id, note: 'للعمليات داخل المصنع']
+  department_id varchar [ref: > departments.id, note: 'للعمليات داخل الشركة']
+  company_hourly_rate decimal [not null]
+  earliest_start date [not null]
+  latest_finish date [not null]
+  planned_hours decimal [not null]
+  actual_hours decimal [not null]
+  setup_minutes decimal [not null]
+  run_minutes_per_unit decimal [not null]
+  instructions text [not null]
+  completed boolean [not null]
+  on_time boolean [not null]
+  actual_finish date
+  delay_reason text [not null]
+  progress_mode progress_mode [not null]
+  progress_percent decimal [not null]
+  completed_quantity decimal [not null]
+  qc_status qc_status [not null]
+  qc_note text [not null]
+  rework_sequence int [note: 'التسلسل الذي يعود إليه العمل عند رفض الجودة']
+  consumables_posted boolean [not null, note: 'خُصمت المستهلكات من المخزون']
+  custom_fields jsonb [note: 'قيم الحقول المخصصة']
+}
+
+Table operation_inputs [headercolor: #3a64a8, note: 'OperationInput: مُدخل عملية (مضمَّن في RoutingOperation.inputs[])'] {
+  id integer [pk, increment, note: 'مضاف للتصميم العلائقي: غير موجود في الكود']
+  operation_id varchar [not null, ref: > routing_operations.id]
+  kind operation_input_kind [not null]
+  ref_id varchar [not null, note: 'مفتاح متعدد الأشكال: مادة أو مكوّن أو مخرج عملية حسب kind، لذلك لا يحمل مفتاحاً أجنبياً']
+  quantity decimal [not null]
+}
+
+Table consumable_usages [headercolor: #3a64a8, note: 'ConsumableUsage: مادة مستهلكة تستهلكها عملية (مضمَّنة في RoutingOperation.consumables[])'] {
+  id integer [pk, increment, note: 'مضاف للتصميم العلائقي: غير موجود في الكود']
+  operation_id varchar [not null, ref: > routing_operations.id]
+  material_id varchar [not null, ref: > materials.id]
+  quantity decimal [not null, note: 'لكل وحدة منتَجة']
+}
+
+// ================================================================ 4) المشتريات
+
+Table suppliers [headercolor: #7a56a0, note: 'Supplier: مورد (مجموعة suppliers)'] {
+  id varchar [pk]
+  name varchar [not null]
+  category varchar [not null]
+  rating int [not null, note: 'من 1 إلى 5']
+  contact_person varchar [not null]
+  phone varchar [not null]
+  email varchar [not null]
+  city varchar [not null]
+  custom_fields jsonb [note: 'قيم الحقول المخصصة']
+}
+
+Table purchase_requests [headercolor: #7a56a0, note: 'PurchaseRequest: طلب شراء ذو عشر مراحل (مجموعة purchases). ثلاثة أنواع: من الشجرة (node_id)، مستقل، طلب توريد للمستودعات (material_id)'] {
+  id varchar [pk]
+  number varchar [not null, note: 'PR-YYYY-NNN']
+  title varchar [not null]
+  project_id varchar [ref: > projects.id]
+  node_id varchar [unique, ref: - bom_nodes.id, note: 'طلب واحد لكل مكوّن على الأكثر (يُفرض في التطبيق)']
+  material_id varchar [ref: > materials.id, note: 'طلب توريد لبطاقة منتج']
+  warehouse_id varchar [ref: > warehouses.id, note: 'مستودع الوجهة']
+  quantity decimal [not null]
+  unit unit_type [not null]
+  priority purchase_priority [not null]
+  supplier_id varchar [ref: > suppliers.id, note: 'المورد الفائز بقرار MCDM']
+  unit_price decimal
+  eta date
+  revised_eta date
+  quality_result quality_result
+  corrective_action text [not null]
+  custom_fields jsonb [note: 'قيم الحقول المخصصة']
+  created_at date [not null]
+}
+
+Table purchase_stages [headercolor: #7a56a0, note: 'PurchaseStage: مرحلة من المراحل العشر (مضمَّنة في PurchaseRequest.stages[]). تُنشأ عشرة صفوف لكل طلب'] {
+  purchase_request_id varchar [not null, ref: > purchase_requests.id]
+  stage_key purchase_stage_key [not null]
+  done boolean [not null]
+  completed_on date [note: 'في الكود: date']
+  start_date date [note: 'بداية العمل على المرحلة (للبحث في السوق)']
+  note text [not null]
+
+  indexes {
+    (purchase_request_id, stage_key) [pk]
+  }
+}
+
+Table supplier_contacts [headercolor: #7a56a0, note: 'SupplierContact: مورد طُلب منه عرض سعر (مضمَّن في PurchaseRequest.contacts[])'] {
+  id varchar [pk]
+  purchase_request_id varchar [not null, ref: > purchase_requests.id]
+  supplier_id varchar [not null, ref: > suppliers.id]
+  contacted_at date [not null]
+  channel contact_channel [not null]
+  expected_reply_date date
+  note text [not null]
+  replied boolean [not null]
+}
+
+Table supplier_quotes [headercolor: #7a56a0, note: 'SupplierQuote: عرض سعر (مضمَّن في PurchaseRequest.quotes[])'] {
+  id varchar [pk]
+  purchase_request_id varchar [not null, ref: > purchase_requests.id]
+  supplier_id varchar [not null, ref: > suppliers.id]
+  unit_price decimal [not null]
+  lead_time_days int [not null]
+  note text [not null]
+  received_at date
+  channel contact_channel [not null]
+  shipping_cost decimal [not null]
+  payment_terms varchar [not null]
+  warranty varchar [not null]
+  valid_until date
+}
+
+Table mcdm_criteria [headercolor: #7a56a0, note: 'McdmCriterion: معيار في مصفوفة القرار (مضمَّن في PurchaseRequest.mcdm.criteria[]). المعايير الافتراضية: السعر 35، الجودة 30، مدة التوريد 20، موثوقية المورد 15'] {
+  id integer [pk, increment, note: 'مضاف للتصميم العلائقي']
+  purchase_request_id varchar [not null, ref: > purchase_requests.id]
+  criterion_key varchar [not null, note: 'معرّف المعيار في الكود (مثل price وquality)، ويتكرر بين الطلبات']
+  name varchar [not null]
+  weight decimal [not null, note: 'نسبة مئوية']
+}
+
+Table mcdm_scores [headercolor: #7a56a0, note: 'McdmMatrix.scores: درجة عرض سعر على معيار. في الكود مصفوفة scores[quoteId][criterionId]'] {
+  quote_id varchar [not null, ref: > supplier_quotes.id]
+  criterion_id integer [not null, ref: > mcdm_criteria.id]
+  score int [not null, note: 'من 0 إلى 10']
+
+  indexes {
+    (quote_id, criterion_id) [pk]
+  }
+}
+
+// ================================================================ 5) المستودعات
+
+Table warehouses [headercolor: #9a6410, note: 'Warehouse: مستودع أو مستودع فرعي (مجموعة warehouses)'] {
+  id varchar [pk]
+  code varchar [not null, unique, note: 'فريد دون حساسية لحالة الأحرف (يُتحقق منه في التطبيق)']
+  name varchar [not null]
+  address varchar [not null]
+  manager_id varchar [ref: > employees.id]
+  phones varchar [not null]
+  parent_id varchar [ref: > warehouses.id, note: 'المستودع الأب للمستودعات الفرعية']
+  created_at date [not null]
+}
+
+Table shelves [headercolor: #9a6410, note: 'Shelf: رف داخل مستودع (مضمَّن في Warehouse.shelves[])'] {
+  id varchar [pk]
+  warehouse_id varchar [not null, ref: > warehouses.id]
+  code varchar [not null]
+  name varchar [not null]
+}
+
+Table catalog_options [headercolor: #9a6410, note: 'CatalogOption: خيار في القوائم المنسدلة لبطاقة المنتج (مجموعة catalogOptions)'] {
+  id varchar [pk]
+  list catalog_list [not null, note: 'الفئة الأساسية أو التصنيف التفصيلي']
+  name varchar [not null]
+  code varchar [not null, note: 'بأحرف كبيرة، يدخل في ترميز المواد']
+}
+
+Table materials [headercolor: #9a6410, note: 'Material: بطاقة منتج في المستودع (مجموعة materials)'] {
+  id varchar [pk]
+  code varchar [not null, note: 'مثل RAW-MEC-0007']
+  name varchar [not null]
+  kind material_kind [not null]
+  unit unit_type [not null]
+  unit_cost decimal [not null, note: 'مشتقة من سجل الحركات وتُحدَّث بعد كل حركة']
+  stock decimal [not null, note: 'مجموع كميات stock_locations']
+  min_stock decimal [not null]
+  max_stock decimal [not null]
+  category_id varchar [ref: > catalog_options.id, note: 'قائمة الفئة الأساسية']
+  nature_id varchar [ref: > catalog_options.id, note: 'قائمة التصنيف التفصيلي']
+  cost_method cost_method [not null]
+  margin_type margin_type [not null, note: 'في الكود: margin.type']
+  margin_value decimal [not null, note: 'في الكود: margin.value']
+  notes text [not null]
+  custom_fields jsonb [note: 'قيم الحقول المخصصة']
+  created_at date [not null]
+}
+
+Table stock_locations [headercolor: #9a6410, note: 'StockLocation: كمية مادة على رف (مضمَّنة في Material.locations[])'] {
+  id integer [pk, increment, note: 'مضاف للتصميم العلائقي: غير موجود في الكود']
+  material_id varchar [not null, ref: > materials.id]
+  warehouse_id varchar [not null, ref: > warehouses.id]
+  shelf_id varchar [ref: > shelves.id, note: 'null = كمية سائبة في المستودع']
+  quantity decimal [not null]
+
+  indexes {
+    (material_id, warehouse_id, shelf_id) [unique]
+  }
+}
+
+Table stock_movements [headercolor: #9a6410, note: 'StockMovement: حركة مخزون (مجموعة movements). المناقلة سطران يتشاركان transfer_id'] {
+  id varchar [pk]
+  material_id varchar [not null, ref: > materials.id]
+  type stock_movement_type [not null]
+  quantity decimal [not null, note: 'بإشارة: موجب وارد وسالب صادر']
+  reference varchar [not null]
+  recorded_at timestamp [not null, note: 'في الكود: at']
+  business_date date [not null, note: 'في الكود: date. تاريخ العملية']
+  warehouse_id varchar [ref: > warehouses.id]
+  shelf_id varchar [ref: > shelves.id]
+  unit_cost decimal [note: 'سعر الشراء للوارد، والتكلفة المحمَّلة للصادر']
+  sell_price decimal
+  source receipt_source
+  document_no varchar [not null, note: 'رقم الفاتورة أو طلب التوريد أو الاحتياج']
+  supplier_id varchar [ref: > suppliers.id]
+  purchase_id varchar [ref: > purchase_requests.id]
+  requisition_id varchar [ref: > requisitions.id]
+  expiry_date date
+  transfer_id varchar [note: 'يربط طرفي المناقلة، ولا يشير إلى جدول']
+}
+
+Table requisitions [headercolor: #9a6410, note: 'Requisition: طلب احتياج مواد من المستودع (مجموعة requisitions)'] {
+  id varchar [pk]
+  number varchar [not null, note: 'MR-YYYY-NNN أو MRP-YYYY-NNN أو رقم ورقي']
+  origin requisition_origin [not null]
+  department_id varchar [ref: > departments.id]
+  requester varchar [not null, note: 'نص حر للطلبات الورقية']
+  project_id varchar [ref: > projects.id]
+  request_date date [not null]
+  due_date date [not null]
+  warehouse_id varchar [ref: > warehouses.id]
+  status requisition_status [not null]
+  notes text [not null]
+  delivered_at date
+}
+
+Table requisition_lines [headercolor: #9a6410, note: 'RequisitionLine: بند في طلب احتياج (مضمَّن في Requisition.lines[])'] {
+  id varchar [pk]
+  requisition_id varchar [not null, ref: > requisitions.id]
+  material_id varchar [not null, ref: > materials.id]
+  quantity decimal [not null]
+  note text [not null]
+}
+
+// ================================================================ 6) الأشخاص والمهام
+
+Table departments [headercolor: #a23a4c, note: 'Department: قسم (مجموعة departments). يأتي من البيانات الأولية فقط'] {
+  id varchar [pk]
+  name varchar [not null]
+  icon varchar [not null]
+}
+
+Table roles [headercolor: #a23a4c, note: 'Role: دور وظيفي (مجموعة roles). الدور المدمج r-admin يملك دائماً كل الصلاحيات'] {
+  id varchar [pk]
+  name varchar [not null]
+  description text [not null]
+  color varchar [not null]
+  system boolean [not null, note: 'دور مدمج لا يُحذف']
+}
+
+Table role_permissions [headercolor: #a23a4c, note: 'Role.permissions: مصفوفة الصلاحيات داخل الدور (20 صلاحية ممكنة)'] {
+  role_id varchar [not null, ref: > roles.id]
+  permission permission_key [not null]
+
+  indexes {
+    (role_id, permission) [pk]
+  }
+}
+
+Table employees [headercolor: #a23a4c, note: 'Employee: موظف وهو المستخدم أيضاً (مجموعة employees)'] {
+  id varchar [pk]
+  name varchar [not null]
+  title varchar [not null]
+  department_id varchar [not null, ref: > departments.id]
+  role_id varchar [not null, ref: > roles.id]
+  email varchar [not null]
+  active boolean [not null]
+}
+
+Table work_tasks [headercolor: #a23a4c, note: 'WorkTask: مهمة تُسندها الإدارة إلى موظف (مجموعة tasks). تنفّذ عملية تصنيع أو مرحلة شراء أو عملاً حراً'] {
+  id varchar [pk]
+  number varchar [not null, note: 'TSK-NNN']
+  kind task_kind [not null]
+  project_id varchar [ref: > projects.id]
+  node_id varchar [ref: > bom_nodes.id]
+  operation_id varchar [ref: > routing_operations.id, note: 'عند kind = operation']
+  purchase_id varchar [ref: > purchase_requests.id, note: 'عند kind = purchase']
+  purchase_stage purchase_stage_key [note: 'المرحلة المطلوبة عند kind = purchase']
+  title varchar [not null]
+  description text [not null]
+  created_by_id varchar [ref: > employees.id, note: 'المدير الذي أنشأ المهمة']
+  department_id varchar [not null, ref: > departments.id]
+  assignee_id varchar [not null, ref: > employees.id]
+  start_date date [not null, note: 'في الكود: start']
+  end_date date [not null, note: 'في الكود: end']
+  notes text [not null]
+  status task_status [not null]
+  archived boolean [not null]
+  seen_by_assignee boolean [not null]
+  reject_reason reject_reason
+  reject_note text [not null]
+  target_quantity decimal [not null]
+  created_at timestamp [not null]
+}
+
+Table task_progress_entries [headercolor: #a23a4c, note: 'TaskProgressEntry: تسجيل تقدم (مضمَّن في WorkTask.progress[])'] {
+  id varchar [pk]
+  task_id varchar [not null, ref: > work_tasks.id]
+  logged_at timestamp [not null, note: 'في الكود: at']
+  completed_quantity decimal [not null]
+  quality_ok boolean [not null]
+  note text [not null]
+}
+
+Table task_events [headercolor: #a23a4c, note: 'TaskEvent: انتقال في حالات المهمة (مضمَّن في WorkTask.history[])'] {
+  id integer [pk, increment, note: 'مضاف للتصميم العلائقي: غير موجود في الكود']
+  task_id varchar [not null, ref: > work_tasks.id]
+  status task_status [not null]
+  occurred_at timestamp [not null, note: 'في الكود: at']
+  note text [not null]
+}
+
+Table task_messages [headercolor: #a23a4c, note: 'TaskMessage: رسالة في محادثة المهمة (مضمَّنة في WorkTask.messages[])'] {
+  id varchar [pk]
+  task_id varchar [not null, ref: > work_tasks.id]
+  author_id varchar [not null, ref: > employees.id]
+  sent_at timestamp [not null, note: 'في الكود: at']
+  text text [not null]
+}
+
+Table task_chat_reads [headercolor: #a23a4c, note: 'WorkTask.chatReadAt: آخر وقت فتح فيه كل مشارك محادثة المهمة (لعدّاد الرسائل غير المقروءة)'] {
+  task_id varchar [not null, ref: > work_tasks.id]
+  employee_id varchar [not null, ref: > employees.id]
+  read_at timestamp [not null]
+
+  indexes {
+    (task_id, employee_id) [pk]
+  }
+}
+
+// ================================================================ 7) الحقول المخصصة
+
+Table custom_field_definitions [headercolor: #55605d, note: 'CustomFieldDefinition: تعريف حقل ديناميكي (مجموعة customFields). القيم تُحفظ في عمود custom_fields (jsonb) داخل جداول: bom_nodes وsuppliers وpurchase_requests وmaterials وrouting_operations، بمفتاح هو id هذا الجدول، ولذلك لا توجد مفاتيح أجنبية إليه'] {
+  id varchar [pk]
+  entity custom_field_entity [not null, note: 'نوع السجل الذي يُضاف إليه الحقل']
+  label varchar [not null]
+  type custom_field_type [not null]
+  required boolean [not null]
+  options jsonb [not null, note: 'مصفوفة نصوص لقوائم الاختيار']
+  placeholder varchar [not null]
+  unit varchar [not null]
+  sort_order int [not null, note: 'في الكود: order']
+  active boolean [not null]
+  show_in_list boolean [not null]
+}
+
+// ---------------------------------------------------------------- مرجع مركّب
+
+// مرفق مرحلة شراء: مفتاح أجنبي مركّب (طلب الشراء + مفتاح المرحلة)
+Ref: attachments.(purchase_request_id, stage_key) > purchase_stages.(purchase_request_id, stage_key)
+
+// ---------------------------------------------------------------- مجموعات الجداول (للتلوين في dbdiagram)
+
+TableGroup grp_org [color: #1f6b57, note: 'الهيكل التنظيمي'] {
+  programs
+  projects
+  project_models
+  serial_units
+}
+
+TableGroup grp_tree [color: #1f7480, note: 'شجرة المنتج'] {
+  bom_nodes
+  attachments
+  material_assignments
+}
+
+TableGroup grp_production [color: #3a64a8, note: 'الإنتاج'] {
+  workstations
+  routing_operations
+  operation_inputs
+  consumable_usages
+}
+
+TableGroup grp_procurement [color: #7a56a0, note: 'المشتريات'] {
+  suppliers
+  purchase_requests
+  purchase_stages
+  supplier_contacts
+  supplier_quotes
+  mcdm_criteria
+  mcdm_scores
+}
+
+TableGroup grp_warehouses [color: #9a6410, note: 'المستودعات'] {
+  warehouses
+  shelves
+  catalog_options
+  materials
+  stock_locations
+  stock_movements
+  requisitions
+  requisition_lines
+}
+
+TableGroup grp_people [color: #a23a4c, note: 'الأشخاص والمهام'] {
+  departments
+  roles
+  role_permissions
+  employees
+  work_tasks
+  task_progress_entries
+  task_events
+  task_messages
+  task_chat_reads
+}
+
+TableGroup grp_custom [color: #55605d, note: 'الحقول المخصصة'] {
+  custom_field_definitions
+}
