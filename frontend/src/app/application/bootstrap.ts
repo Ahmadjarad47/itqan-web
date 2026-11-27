@@ -1,4 +1,7 @@
 import { inject, Injectable } from '@angular/core';
+import { ToastService } from '@core/feedback/toast.service';
+import { Permission } from '@domain/models';
+import { AuthorizationService } from './auth/authorization.service';
 import { BomStore } from './state/bom.store';
 import { CustomFieldStore } from './state/custom-field.store';
 import { InventoryStore } from './state/inventory.store';
@@ -13,31 +16,50 @@ import { SupplierStore } from './state/supplier.store';
 import { TaskStore } from './state/task.store';
 import { CatalogOptionStore, RequisitionStore, WarehouseStore } from './state/warehouse.store';
 
-/** Hydrates every store. Runs once the employee is signed in (at start-up when a session resumes, or right after sign-in). */
+interface Loadable {
+  load(): Promise<void>;
+}
+
+/** A store and the permissions that let the server answer for it (any one of them). No permission means any signed-in employee. */
+type Source = readonly [store: Loadable, needs?: readonly Permission[]];
+
+/**
+ * Hydrates the stores. Runs once the employee is signed in (at start-up when a session resumes, or right after sign-in).
+ * A store the employee may not read is left empty instead of asking the server for a refusal.
+ */
 @Injectable({ providedIn: 'root' })
 export class ApplicationState {
-  private readonly stores = [
-    inject(ProjectStore),
-    inject(BomStore),
-    inject(InventoryStore),
-    inject(SupplierStore),
-    inject(PurchaseStore),
-    inject(WorkstationStore),
-    inject(RoutingStore),
-    inject(DepartmentStore),
-    inject(EmployeeStore),
-    inject(TaskStore),
-    inject(RoleStore),
-    inject(CustomFieldStore),
-    inject(ProgramStore),
-    inject(ProjectModelStore),
-    inject(WarehouseStore),
-    inject(CatalogOptionStore),
-    inject(RequisitionStore),
+  private readonly auth = inject(AuthorizationService);
+  private readonly toast = inject(ToastService);
+
+  private readonly sources: readonly Source[] = [
+    [inject(DepartmentStore)],
+    [inject(EmployeeStore)],
+    [inject(RoleStore)],
+    [inject(ProjectStore), ['projects.view']],
+    [inject(ProgramStore), ['projects.view']],
+    [inject(ProjectModelStore), ['projects.view']],
+    [inject(BomStore)],
+    [inject(InventoryStore)],
+    [inject(SupplierStore)],
+    [inject(PurchaseStore)],
+    [inject(WorkstationStore)],
+    [inject(RoutingStore)],
+    [inject(TaskStore)],
+    [inject(CustomFieldStore)],
+    [inject(WarehouseStore)],
+    [inject(CatalogOptionStore)],
+    [inject(RequisitionStore)],
   ];
 
   async load(): Promise<void> {
-    await Promise.all(this.stores.map((store) => store.load()));
+    const wanted = this.sources.filter(([, needs]) => !needs || this.auth.canAny(needs));
+    const results = await Promise.allSettled(wanted.map(([store]) => store.load()));
+    const failed = results.filter((r) => r.status === 'rejected');
+    if (failed.length) {
+      console.error('Loading failed', failed);
+      this.toast.error('تعذّر تحميل بعض البيانات', 'تحقّق من الاتصال ثم أعد تحميل الصفحة.');
+    }
   }
 }
 

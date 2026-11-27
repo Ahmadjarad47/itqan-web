@@ -1,10 +1,10 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { EntityId, Project } from '@domain/models';
-import { ProjectRepository } from '@domain/ports/repositories';
-import { EntityStore } from './entity-store';
+import { ProjectDraft, ProjectRepository } from '@domain/ports/repositories';
+import { RemoteEntityStore } from './entity-store';
 
 @Injectable({ providedIn: 'root' })
-export class ProjectStore extends EntityStore<Project> {
+export class ProjectStore extends RemoteEntityStore<Project, ProjectDraft> {
   protected readonly repository = inject(ProjectRepository);
 
   protected override normalize(project: Project): Project {
@@ -13,19 +13,21 @@ export class ProjectStore extends EntityStore<Project> {
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
 
-  create(project: Project): Project {
-    return this.insert(project);
+  /** The server also creates the project's level 0 node; its id comes back as `rootNodeId`. */
+  create(draft: ProjectDraft): Promise<Project> {
+    return this.add(draft);
   }
 
-  update(id: EntityId, changes: Partial<Omit<Project, 'id'>>): void {
-    this.modify(id, changes);
+  update(id: EntityId, changes: Partial<Omit<Project, 'id' | 'version'>>): void {
+    this.edit(id, changes);
   }
 
   setProductionQuantity(id: EntityId, quantity: number): void {
-    this.modify(id, { productionQuantity: Math.max(1, Math.round(quantity) || 1) });
+    this.edit(id, { productionQuantity: Math.max(1, Math.round(quantity) || 1) });
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((project) => project.id === id);
+  /** False when the server refuses (for example a project already in production). */
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((project) => project.id === id);
   }
 }

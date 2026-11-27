@@ -116,13 +116,17 @@ export class ProjectListPage {
     this.creating.set(true);
   }
 
-  protected create(): void {
+  protected async create(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const value = this.form.getRawValue();
-    const project = this.setup.create({ ...value, programId: value.programId || null, code: value.code.toUpperCase(), image: this.image() });
+    const project = await this.setup.create({ ...value, programId: value.programId || null, code: value.code.toUpperCase(), image: this.image() }).catch((error: Error) => {
+      this.toast.error('تعذّر إنشاء المشروع', error.message);
+      return null;
+    });
+    if (!project) return;
     this.creating.set(false);
     this.toast.success('تم إنشاء المشروع', `${project.name} — يمكنك الآن بناء شجرة المنتج`);
     void this.router.navigate(['/projects', project.id]);
@@ -142,7 +146,7 @@ export class ProjectListPage {
     this.programDraft.update((draft) => ({ ...draft, ...changes }));
   }
 
-  protected saveProgram(): void {
+  protected async saveProgram(): Promise<void> {
     const draft = this.programDraft();
     const code = draft.code.trim().toUpperCase();
     if (!code || !draft.name.trim()) {
@@ -153,7 +157,11 @@ export class ProjectListPage {
       this.toast.error('رمز البرنامج مستخدم مسبقاً');
       return;
     }
-    const program = this.programs.create({ code, name: draft.name.trim(), description: draft.description.trim() });
+    const program = await this.programs.create({ code, name: draft.name.trim(), description: draft.description.trim() }).catch((error: Error) => {
+      this.toast.error('تعذّر إنشاء البرنامج', error.message);
+      return null;
+    });
+    if (!program) return;
     this.programOpen.set(false);
     this.toast.success('تم إنشاء البرنامج', `${program.code} — ${program.name}`);
   }

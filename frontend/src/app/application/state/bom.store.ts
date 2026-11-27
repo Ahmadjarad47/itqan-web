@@ -39,9 +39,9 @@ export class BomStore extends EntityStore<BomNode> {
     });
   }
 
-  createRoot(projectId: EntityId, data: NewBomNode & { code: string }): BomNode {
+  createRoot(projectId: EntityId, data: NewBomNode & { code: string }, id: EntityId = newId('n')): BomNode {
     return this.insert({
-      id: newId('n'),
+      id,
       projectId,
       parentId: null,
       code: data.code,

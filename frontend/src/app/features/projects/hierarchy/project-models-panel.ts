@@ -206,13 +206,17 @@ export class ProjectModelsPanel {
     this.projects.update(this.projectId(), { programId: programId || null });
   }
 
-  protected addModel(): void {
+  protected async addModel(): Promise<void> {
     const code = this.code().trim() || this.suggested();
     if (this.models$.all().some((m) => m.code === code)) {
       this.toast.error('رمز الموديل مستخدم مسبقاً');
       return;
     }
-    const model = this.models$.create(this.projectId(), { code, name: this.name().trim(), description: '' });
+    const model = await this.models$.create(this.projectId(), { code, name: this.name().trim(), description: '' }).catch((error: Error) => {
+      this.toast.error('تعذّرت إضافة الموديل', error.message);
+      return null;
+    });
+    if (!model) return;
     if (this.count() > 0) this.models$.addUnits(model.id, this.count());
     this.toast.success('تمت إضافة الموديل', code);
     this.code.set('');

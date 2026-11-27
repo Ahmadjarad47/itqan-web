@@ -1,63 +1,57 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import {
-  CompanyProfile,
-  EntityId,
-  Program,
-  ProjectModel,
-  SerialUnit,
-  SerialUnitStatus,
-} from '@domain/models';
-import { ProgramRepository, ProjectModelRepository } from '@domain/ports/repositories';
-import { todayIso } from '@domain/rules';
-import { EntityStore, newId } from './entity-store';
+import { CompanyProfile, EntityId, Program, ProjectModel, SerialUnitStatus } from '@domain/models';
+import { CompanyRepository, ProgramRepository, ProjectModelDraft, ProjectModelRepository } from '@domain/ports/repositories';
+import { RemoteEntityStore } from './entity-store';
 
-const COMPANY_KEY = 'erp101.company';
-const DEFAULT_COMPANY: CompanyProfile = { code: 'RAD', name: 'الشركة' };
-
-function readCompany(): CompanyProfile {
-  try {
-    const raw = localStorage.getItem(COMPANY_KEY);
-    return raw ? { ...DEFAULT_COMPANY, ...(JSON.parse(raw) as Partial<CompanyProfile>) } : DEFAULT_COMPANY;
-  } catch {
-    return DEFAULT_COMPANY;
-  }
-}
+type ProgramDraft = Pick<Program, 'code' | 'name' | 'description'>;
 
 /** Programs (top level under the company) that group related projects. */
 @Injectable({ providedIn: 'root' })
-export class ProgramStore extends EntityStore<Program> {
+export class ProgramStore extends RemoteEntityStore<Program, ProgramDraft> {
   protected readonly repository = inject(ProgramRepository);
+  private readonly companyRepository = inject(CompanyRepository);
+  private companyVersion = 0;
 
-  /** Root of the hierarchy chart; a UI preference until a backend owns it. */
-  readonly company = signal<CompanyProfile>(readCompany());
-
+  /** Root of the hierarchy chart. */
+  readonly company = signal<CompanyProfile>({ code: '', name: '' });
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true })));
 
-  setCompany(profile: CompanyProfile): void {
+  override async load(): Promise<void> {
+    await super.load();
+    const company = await this.companyRepository.get();
+    this.companyVersion = company.version;
+    this.company.set({ code: company.code, name: company.name });
+  }
+
+  async setCompany(profile: CompanyProfile): Promise<void> {
+    const before = this.company();
     this.company.set(profile);
     try {
-      localStorage.setItem(COMPANY_KEY, JSON.stringify(profile));
-    } catch {
-      // Preference only.
+      const saved = await this.companyRepository.save(profile, this.companyVersion);
+      this.companyVersion = saved.version;
+      this.company.set({ code: saved.code, name: saved.name });
+    } catch (error) {
+      this.company.set(before);
+      await this.recover(error);
     }
   }
 
-  create(data: Pick<Program, 'code' | 'name' | 'description'>): Program {
-    return this.insert({ ...data, id: newId('prog'), createdAt: todayIso() });
+  create(data: ProgramDraft): Promise<Program> {
+    return this.add(data);
   }
 
-  update(id: EntityId, changes: Partial<Pick<Program, 'code' | 'name' | 'description'>>): void {
-    this.modify(id, changes);
+  update(id: EntityId, changes: Partial<ProgramDraft>): void {
+    this.edit(id, changes);
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((program) => program.id === id);
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((program) => program.id === id);
   }
 }
 
 /** Models (product variants) of each project and their serial units. */
 @Injectable({ providedIn: 'root' })
-export class ProjectModelStore extends EntityStore<ProjectModel> {
+export class ProjectModelStore extends RemoteEntityStore<ProjectModel, ProjectModelDraft> {
   protected readonly repository = inject(ProjectModelRepository);
 
   readonly byProject = computed(() => {
@@ -74,47 +68,50 @@ export class ProjectModelStore extends EntityStore<ProjectModel> {
     return this.byProject().get(projectId) ?? [];
   }
 
-  /** Suggests the next model code, e.g. AM.101 → AM.102. */
+  /** Suggests the next model code, e.g. AM.101 → AM.102 (the server suggests the same when none is sent). */
   nextCode(projectId: EntityId, projectCode: string): string {
     const count = this.forProject(projectId).length;
     return `${projectCode}.${count + 1}`;
   }
 
-  create(projectId: EntityId, data: Pick<ProjectModel, 'code' | 'name' | 'description'>): ProjectModel {
-    return this.insert({ ...data, id: newId('mdl'), projectId, units: [], createdAt: todayIso() });
+  create(projectId: EntityId, data: Pick<ProjectModel, 'code' | 'name' | 'description'>): Promise<ProjectModel> {
+    return this.add({ projectId, code: data.code, name: data.name, description: data.description });
   }
 
   update(id: EntityId, changes: Partial<Pick<ProjectModel, 'code' | 'name' | 'description'>>): void {
-    this.modify(id, changes);
+    this.edit(id, changes);
   }
 
   /** Adds serial units numbered after the highest existing serial (AM.101-1, AM.101-2...). */
   addUnits(id: EntityId, count: number): void {
-    this.modify(id, (model) => {
-      const highest = model.units.reduce((max, unit) => Math.max(max, Number(unit.serial.split('-').at(-1)) || 0), 0);
-      const units: SerialUnit[] = Array.from({ length: Math.max(1, Math.min(50, count)) }, (_, i) => ({
-        id: newId('u'),
-        serial: `${model.code}-${highest + i + 1}`,
-        status: 'planned',
-        note: '',
-      }));
-      return { ...model, units: [...model.units, ...units] };
-    });
+    const wanted = Math.max(1, Math.min(50, count));
+    this.command(id, null, (latest) => this.repository.addUnits(latest, wanted));
   }
 
   setUnitStatus(id: EntityId, unitId: EntityId, status: SerialUnitStatus): void {
-    this.modify(id, (model) => ({ ...model, units: model.units.map((u) => (u.id === unitId ? { ...u, status } : u)) }));
+    const unit = this.find(id)?.units.find((u) => u.id === unitId);
+    if (!unit) return;
+    this.command(
+      id,
+      (model) => ({ ...model, units: model.units.map((u) => (u.id === unitId ? { ...u, status } : u)) }),
+      (latest) => this.repository.updateUnit(latest, unitId, status, latest.units.find((u) => u.id === unitId)?.note ?? ''),
+    );
   }
 
   removeUnit(id: EntityId, unitId: EntityId): void {
-    this.modify(id, (model) => ({ ...model, units: model.units.filter((u) => u.id !== unitId) }));
+    this.command(
+      id,
+      (model) => ({ ...model, units: model.units.filter((u) => u.id !== unitId) }),
+      (latest) => this.repository.removeUnit(latest, unitId),
+    );
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((model) => model.id === id);
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((model) => model.id === id);
   }
 
-  removeProject(projectId: EntityId): void {
-    this.removeWhere((model) => model.projectId === projectId);
+  /** The server deleted the project's models with it: drop them from the screen only. */
+  forgetProject(projectId: EntityId): void {
+    this.state.update((items) => items.filter((model) => model.projectId !== projectId));
   }
 }

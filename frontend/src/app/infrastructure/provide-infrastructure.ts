@@ -6,10 +6,15 @@ import { HttpAuthGateway } from './http/http-auth.gateway';
 import { HttpDepartmentRepository } from './http/people/department.repository';
 import { HttpEmployeeRepository } from './http/people/employee.repository';
 import { HttpRoleRepository } from './http/people/role.repository';
+import { HttpCompanyRepository } from './http/organization/company.repository';
+import { HttpProgramRepository } from './http/organization/program.repository';
+import { HttpProjectModelRepository } from './http/organization/project-model.repository';
+import { HttpProjectRepository } from './http/organization/project.repository';
 import { Entity } from '@domain/models';
 import {
   BomNodeRepository,
   CatalogOptionRepository,
+  CompanyRepository,
   CustomFieldRepository,
   DepartmentRepository,
   EmployeeRepository,
@@ -52,7 +57,8 @@ export function provideInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideHttpClient(withInterceptors([apiInterceptor])),
     { provide: AuthGateway, useExisting: HttpAuthGateway },
-    localRepository(ProjectRepository, 'projects'),
+    { provide: CompanyRepository, useExisting: HttpCompanyRepository },
+    { provide: ProjectRepository, useExisting: HttpProjectRepository },
     localRepository(BomNodeRepository, 'nodes'),
     localRepository(MaterialRepository, 'materials'),
     localRepository(StockMovementRepository, 'movements'),
@@ -65,8 +71,8 @@ export function provideInfrastructure(): EnvironmentProviders {
     localRepository(TaskRepository, 'tasks'),
     { provide: RoleRepository, useExisting: HttpRoleRepository },
     localRepository(CustomFieldRepository, 'customFields'),
-    localRepository(ProgramRepository, 'programs'),
-    localRepository(ProjectModelRepository, 'models'),
+    { provide: ProgramRepository, useExisting: HttpProgramRepository },
+    { provide: ProjectModelRepository, useExisting: HttpProjectModelRepository },
     localRepository(WarehouseRepository, 'warehouses'),
     localRepository(CatalogOptionRepository, 'catalogOptions'),
     localRepository(RequisitionRepository, 'requisitions'),

@@ -1,6 +1,7 @@
 import {
   BomNode,
   CatalogOption,
+  CompanyProfile,
   CustomFieldDefinition,
   Department,
   Employee,
@@ -13,6 +14,7 @@ import {
   PurchaseRequest,
   Requisition,
   Role,
+  SerialUnitStatus,
   RoutingOperation,
   StockMovement,
   Supplier,
@@ -42,7 +44,9 @@ export abstract class RemoteRepository<T extends Entity, TDraft = Omit<T, 'id' |
   abstract delete(entity: T): Promise<void>;
 }
 
-export abstract class ProjectRepository extends Repository<Project> {}
+export type ProjectDraft = Pick<Project, 'code' | 'name' | 'customer' | 'programId' | 'productionQuantity' | 'dueDate'>;
+
+export abstract class ProjectRepository extends RemoteRepository<Project, ProjectDraft> {}
 export abstract class BomNodeRepository extends Repository<BomNode> {}
 export abstract class MaterialRepository extends Repository<Material> {}
 export abstract class StockMovementRepository extends Repository<StockMovement> {}
@@ -70,8 +74,26 @@ export abstract class RoleRepository extends RemoteRepository<Role, RoleDraft> {
   abstract setPermissions(role: Role, permissions: readonly string[]): Promise<Role>;
 }
 export abstract class CustomFieldRepository extends Repository<CustomFieldDefinition> {}
-export abstract class ProgramRepository extends Repository<Program> {}
-export abstract class ProjectModelRepository extends Repository<ProjectModel> {}
+export abstract class ProgramRepository extends RemoteRepository<Program, Pick<Program, 'code' | 'name' | 'description'>> {}
+export interface ProjectModelDraft {
+  readonly projectId: EntityId;
+  /** Left empty, the server suggests the next code (project code + running number). */
+  readonly code: string;
+  readonly name: string;
+  readonly description: string;
+}
+
+export abstract class ProjectModelRepository extends RemoteRepository<ProjectModel, ProjectModelDraft> {
+  abstract addUnits(model: ProjectModel, count: number): Promise<ProjectModel>;
+  abstract updateUnit(model: ProjectModel, unitId: EntityId, status: SerialUnitStatus, note: string): Promise<ProjectModel>;
+  abstract removeUnit(model: ProjectModel, unitId: EntityId): Promise<ProjectModel>;
+}
+
+/** The company at the root of the hierarchy (one record). */
+export abstract class CompanyRepository {
+  abstract get(): Promise<CompanyProfile & { readonly version: number }>;
+  abstract save(profile: CompanyProfile, version: number): Promise<CompanyProfile & { readonly version: number }>;
+}
 export abstract class WarehouseRepository extends Repository<Warehouse> {}
 export abstract class CatalogOptionRepository extends Repository<CatalogOption> {}
 export abstract class RequisitionRepository extends Repository<Requisition> {}
