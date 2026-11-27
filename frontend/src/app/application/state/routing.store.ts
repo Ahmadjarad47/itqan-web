@@ -1,18 +1,17 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { EntityId, RoutingOperation, Workstation } from '@domain/models';
-import { OperationRepository, WorkstationRepository } from '@domain/ports/repositories';
-import { addDays, todayIso } from '@domain/rules';
-import { EntityStore, newId } from './entity-store';
+import { OperationDraft, OperationRepository, WorkstationRepository } from '@domain/ports/repositories';
+import { RemoteEntityStore } from './entity-store';
 
 @Injectable({ providedIn: 'root' })
-export class WorkstationStore extends EntityStore<Workstation> {
+export class WorkstationStore extends RemoteEntityStore<Workstation> {
   protected readonly repository = inject(WorkstationRepository);
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
 }
 
 @Injectable({ providedIn: 'root' })
-export class RoutingStore extends EntityStore<RoutingOperation> {
+export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationDraft> {
   protected readonly repository = inject(OperationRepository);
 
   protected override normalize(op: RoutingOperation): RoutingOperation {
@@ -34,56 +33,29 @@ export class RoutingStore extends EntityStore<RoutingOperation> {
     return this.byNode().get(nodeId) ?? [];
   }
 
-  /** Creates a blank operation scheduled right after the last one of the component. */
-  createBlank(nodeId: EntityId): RoutingOperation {
-    const existing = this.forNode(nodeId);
-    const last = existing.at(-1);
-    const start = last ? addDays(last.latestFinish, 1) : todayIso();
-    return this.insert({
-      id: newId('op'),
-      nodeId,
-      sequence: (last?.sequence ?? 0) + 10,
-      name: 'عملية جديدة',
-      description: '',
-      location: 'internal',
-      subcontractor: '',
-      externalUnitCost: 0,
-      workstationId: null,
-      departmentId: null,
-      companyHourlyRate: 0,
-      inputs: [],
-      earliestStart: start,
-      latestFinish: addDays(start, 2),
-      plannedHours: 8,
-      actualHours: 0,
-      setupMinutes: 15,
-      runMinutesPerUnit: 30,
-      consumables: [],
-      instructions: '',
-      completed: false,
-      onTime: true,
-      actualFinish: null,
-      delayReason: '',
-      progressMode: 'percent',
-      progressPercent: 0,
-      completedQuantity: 0,
-      qcStatus: 'pending',
-      qcNote: '',
-      reworkSequence: null,
-      consumablesPosted: false,
-    });
+  /** Adds an operation after the component's last one; the server picks the sequence and dates. */
+  createBlank(nodeId: EntityId): Promise<RoutingOperation> {
+    return this.add({ nodeId });
   }
 
-  update(id: EntityId, changes: Partial<Omit<RoutingOperation, 'id' | 'nodeId'>>): RoutingOperation | undefined {
-    return this.modify(id, changes);
+  update(id: EntityId, changes: Partial<Omit<RoutingOperation, 'id' | 'nodeId' | 'version'>>): RoutingOperation | undefined {
+    return this.command(id, changes, (latest) => this.repository.updateFields(latest, changes));
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((op) => op.id === id);
+  /** A quality rejection reopens other operations of the route on the server: read the route again. */
+  async reloadNode(nodeId: EntityId): Promise<void> {
+    await this.settled();
+    const fresh = await this.repository.forNode(nodeId);
+    this.state.update((items) => [...items.filter((op) => op.nodeId !== nodeId), ...fresh.map((op) => this.normalize(op))]);
   }
 
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((op) => op.id === id);
+  }
+
+  /** The server removed these components' routes with them: drop them from the screen only. */
   removeForNodes(nodeIds: readonly EntityId[]): void {
     const ids = new Set(nodeIds);
-    this.removeWhere((op) => ids.has(op.nodeId));
+    this.state.update((items) => items.filter((op) => !ids.has(op.nodeId)));
   }
 }

@@ -158,6 +158,10 @@ export class OperationForm {
   }
 
   protected rejectQc(): void {
+    if (!this.operation().qcNote.trim()) {
+      this.toast.warning('اكتب ملاحظة الفحص', 'سبب الرفض مطلوب قبل إرجاع العملية');
+      return;
+    }
     const target = this.reworkTo() ?? this.operation().sequence;
     this.production.rejectQuality(this.operation().id, target, this.operation().qcNote);
     this.toast.warning('رُفضت العملية في فحص الجودة', `العودة إلى العملية ${target}`);

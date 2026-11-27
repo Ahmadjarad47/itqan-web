@@ -81,9 +81,12 @@ export class RoutingEditorPage {
     this.drawerOpen.set(true);
   }
 
-  protected add(): void {
-    const op = this.routing.createBlank(this.nodeId());
-    this.edit(op);
+  protected async add(): Promise<void> {
+    const op = await this.routing.createBlank(this.nodeId()).catch((error: Error) => {
+      this.toast.error('تعذّرت إضافة العملية', error.message);
+      return null;
+    });
+    if (op) this.edit(op);
   }
 
   protected toggleCompleted(op: RoutingOperation, done: boolean): void {
@@ -101,7 +104,6 @@ export class RoutingEditorPage {
       danger: true,
     });
     if (!accepted) return;
-    this.routing.remove(op.id);
-    this.toast.info('تم حذف العملية');
+    if (await this.routing.remove(op.id)) this.toast.info('تم حذف العملية');
   }
 }

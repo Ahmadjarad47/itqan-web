@@ -77,8 +77,18 @@ export abstract class MaterialRepository extends Repository<Material> {}
 export abstract class StockMovementRepository extends Repository<StockMovement> {}
 export abstract class SupplierRepository extends Repository<Supplier> {}
 export abstract class PurchaseRepository extends Repository<PurchaseRequest> {}
-export abstract class WorkstationRepository extends Repository<Workstation> {}
-export abstract class OperationRepository extends Repository<RoutingOperation> {}
+export abstract class WorkstationRepository extends RemoteRepository<Workstation> {}
+export interface OperationDraft {
+  /** The component whose route the operation joins; the server fills the rest with the new-operation defaults. */
+  readonly nodeId: EntityId;
+}
+
+export abstract class OperationRepository extends RemoteRepository<RoutingOperation, OperationDraft> {
+  abstract get(id: EntityId): Promise<RoutingOperation>;
+  abstract forNode(nodeId: EntityId): Promise<RoutingOperation[]>;
+  /** Saves only the fields in `changes`, on top of the server's current copy (planning, progress, completion and quality are separate endpoints). */
+  abstract updateFields(op: RoutingOperation, changes: Partial<RoutingOperation>): Promise<RoutingOperation>;
+}
 export abstract class DepartmentRepository extends RemoteRepository<Department> {}
 export type EmployeeDraft = Omit<Employee, 'id' | 'version' | 'mustChangePassword'> & { readonly password: string };
 
