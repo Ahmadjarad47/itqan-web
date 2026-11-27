@@ -1,12 +1,12 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
-import { EntityId } from '@domain/models';
-import { EmployeeStore } from './organization.store';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
+import { Me } from '@domain/models';
+import { AuthGateway } from '@domain/ports/auth.gateway';
 
 export type Theme = 'light' | 'dark';
+export type SessionStatus = 'unknown' | 'anonymous' | 'authenticated';
 
-const DEFAULT_USER_ID = 'u-admin';
 const THEME_KEY = 'erp101.theme';
-const USER_KEY = 'erp101.user';
 
 function readPreference(key: string): string | null {
   try {
@@ -24,36 +24,76 @@ function writePreference(key: string, value: string): void {
   }
 }
 
-/** Simulated signed-in user (no backend authentication) and UI preferences. */
+/** The signed-in employee (from the server) and UI preferences. */
 @Injectable({ providedIn: 'root' })
 export class SessionStore {
-  private readonly employees = inject(EmployeeStore);
+  private readonly gateway = inject(AuthGateway);
+  private readonly router = inject(Router);
 
-  private readonly requestedUserId = signal<EntityId>(readPreference(USER_KEY) ?? DEFAULT_USER_ID);
+  readonly status = signal<SessionStatus>('unknown');
+  readonly user = signal<Me | null>(null);
   readonly theme = signal<Theme>((readPreference(THEME_KEY) as Theme | null) ?? 'light');
 
-  /** Falls back to the first active user when the stored one no longer exists or was disabled. */
-  readonly user = computed(() => {
-    const requested = this.employees.find(this.requestedUserId());
-    return requested?.active ? requested : (this.employees.find(DEFAULT_USER_ID) ?? this.employees.activeUsers()[0]);
-  });
   readonly userId = computed(() => this.user()?.id ?? '');
   readonly displayName = computed(() => this.user()?.name ?? '—');
   readonly displayTitle = computed(() => this.user()?.title ?? '');
+  readonly isSignedIn = computed(() => this.status() === 'authenticated');
+  readonly mustChangePassword = computed(() => this.user()?.mustChangePassword ?? false);
 
   constructor() {
     effect(() => {
       document.documentElement.dataset['theme'] = this.theme();
       writePreference(THEME_KEY, this.theme());
     });
+
+    // The server refused to renew the session: go back to the sign-in page.
+    effect(() => {
+      if (this.gateway.expiredCount() === 0) return;
+      untracked(() => {
+        this.clear();
+        void this.router.navigate(['/login']);
+      });
+    });
   }
 
-  switchUser(id: EntityId): void {
-    this.requestedUserId.set(id);
-    writePreference(USER_KEY, id);
+  /** Resumes the session from the renewal cookie when the app starts. */
+  async restore(): Promise<void> {
+    if (await this.gateway.restore().catch(() => false)) {
+      await this.loadUser();
+    } else {
+      this.status.set('anonymous');
+    }
+  }
+
+  async login(email: string, password: string): Promise<void> {
+    await this.gateway.login(email, password);
+    await this.loadUser();
+  }
+
+  async logout(): Promise<void> {
+    try {
+      await this.gateway.logout();
+    } finally {
+      this.clear();
+    }
+  }
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await this.gateway.changePassword(currentPassword, newPassword);
+    await this.loadUser();
   }
 
   toggleTheme(): void {
     this.theme.update((theme) => (theme === 'light' ? 'dark' : 'light'));
+  }
+
+  private async loadUser(): Promise<void> {
+    this.user.set(await this.gateway.me());
+    this.status.set('authenticated');
+  }
+
+  private clear(): void {
+    this.user.set(null);
+    this.status.set('anonymous');
   }
 }

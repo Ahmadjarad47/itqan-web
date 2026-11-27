@@ -1,11 +1,25 @@
 import { Routes } from '@angular/router';
+import { redirectIfSignedIn, requirePasswordChange, requireSignIn } from '@core/auth/auth.guard';
 import { landingUrl, requirePermission } from '@core/auth/permission.guard';
 import { Shell } from '@core/layout/shell';
 
 export const routes: Routes = [
   {
+    path: 'login',
+    title: 'تسجيل الدخول',
+    canActivate: [redirectIfSignedIn],
+    loadComponent: () => import('@features/auth/login-page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'change-password',
+    title: 'تغيير كلمة السر',
+    canActivate: [requirePasswordChange],
+    loadComponent: () => import('@features/auth/change-password-page').then((m) => m.ChangePasswordPage),
+  },
+  {
     path: '',
     component: Shell,
+    canActivate: [requireSignIn],
     children: [
       { path: '', pathMatch: 'full', redirectTo: () => landingUrl() },
       {

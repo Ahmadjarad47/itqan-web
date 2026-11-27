@@ -161,17 +161,4 @@
       <app-task-chat [taskId]="id" />
     }
   </app-modal>
-} @else {
-  <app-page-header title="مهامي — شاشة الموظف" subtitle="أنت مسجّل حالياً كمدير. اختر موظفاً لمحاكاة لوحة مهامه الشخصية." eyebrow="شاشة الموظف" icon="user-check" />
-  <div class="people">
-    @for (e of employees.all(); track e.id) {
-      <button type="button" class="person" (click)="session.switchUser(e.id)">
-        <app-avatar [name]="e.name" [size]="48" />
-        <strong>{{ e.name }}</strong>
-        <small>{{ e.title }}</small>
-      </button>
-    } @empty {
-      <app-empty-state icon="users" title="لا يوجد موظفون" />
-    }
-  </div>
 }

@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TaskView, TaskViewQuery } from '@application/queries/task-view.query';
-import { EmployeeStore } from '@application/state/organization.store';
 import { SessionStore } from '@application/state/session.store';
 import { TaskStore } from '@application/state/task.store';
 import { TaskWorkflowUseCase } from '@application/use-cases/task-workflow.use-case';
@@ -9,8 +8,6 @@ import { EntityId, REJECT_REASON_LABELS, RejectReason, TaskStatus, WorkTask } fr
 import { unreadMessages } from '@domain/rules';
 import { TaskChat } from '../shared/task-chat';
 import { ArDatePipe, NumPipe, RelativeDaysPipe } from '@shared/pipes/format.pipes';
-import { Avatar } from '@shared/ui/avatar/avatar';
-import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
@@ -31,7 +28,7 @@ const COLUMNS: readonly Column[] = [
 
 @Component({
   selector: 'app-my-tasks-page',
-  imports: [PageHeader, Icon, Avatar, Modal, EmptyState, ProgressBar, TaskChat, ArDatePipe, NumPipe, RelativeDaysPipe],
+  imports: [PageHeader, Icon, Modal, ProgressBar, TaskChat, ArDatePipe, NumPipe, RelativeDaysPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-tasks-page.html',
   styleUrl: './my-tasks-page.scss',
@@ -42,7 +39,6 @@ export class MyTasksPage {
   private readonly workflow = inject(TaskWorkflowUseCase);
   private readonly toast = inject(ToastService);
   protected readonly session = inject(SessionStore);
-  protected readonly employees = inject(EmployeeStore);
 
   protected readonly columns = COLUMNS;
   protected readonly rejectReasons = Object.keys(REJECT_REASON_LABELS) as RejectReason[];

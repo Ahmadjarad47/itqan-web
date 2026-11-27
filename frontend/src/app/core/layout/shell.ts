@@ -3,13 +3,8 @@ import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Rout
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { NotificationsQuery } from '@application/queries/notifications.query';
-import { EmployeeStore } from '@application/state/organization.store';
 import { AuthorizationService } from '@application/auth/authorization.service';
-import { RoleStore } from '@application/state/role.store';
 import { SessionStore } from '@application/state/session.store';
-import { firstAllowedLink } from '@core/auth/permission.guard';
-import { clearLocalStorageData } from '@infrastructure/persistence/local-storage.repository';
-import { ConfirmService } from '@core/feedback/confirm.service';
 import { FeedbackHost } from '@core/feedback/feedback-host';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { Icon } from '@shared/ui/icon/icon';
@@ -27,11 +22,8 @@ import { NAVIGATION } from './navigation';
 })
 export class Shell {
   protected readonly session = inject(SessionStore);
-  protected readonly employees = inject(EmployeeStore);
   protected readonly notifications = inject(NotificationsQuery);
   protected readonly auth = inject(AuthorizationService);
-  protected readonly roles = inject(RoleStore);
-  private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
 
   /** Only the screens the current role is allowed to open. */
@@ -83,21 +75,9 @@ export class Shell {
     this.menu.set(null);
   }
 
-  protected switchUser(id: string): void {
-    this.session.switchUser(id);
+  protected async logout(): Promise<void> {
     this.menu.set(null);
-    void this.router.navigateByUrl(firstAllowedLink(this.auth));
-  }
-
-  protected async resetData(): Promise<void> {
-    const accepted = await this.confirm.ask({
-      title: 'إعادة تعيين البيانات التجريبية',
-      message: 'سيتم حذف جميع التعديلات المحلية واستعادة البيانات الافتراضية.',
-      confirmLabel: 'إعادة التعيين',
-      danger: true,
-    });
-    if (!accepted) return;
-    clearLocalStorageData();
-    location.reload();
+    await this.session.logout();
+    await this.router.navigateByUrl('/login');
   }
 }

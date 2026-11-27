@@ -1,6 +1,6 @@
 import { ApplicationConfig, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { PreloadAllModules, provideRouter, withComponentInputBinding, withInMemoryScrolling, withPreloading, withViewTransitions } from '@angular/router';
-import { loadApplicationState } from '@application/bootstrap';
+import { initializeApplication } from '@application/bootstrap';
 import { provideInfrastructure } from '@infrastructure/provide-infrastructure';
 import { routes } from './app.routes';
 
@@ -23,6 +23,6 @@ export const appConfig: ApplicationConfig = {
       withPreloading(PreloadAllModules),
     ),
     provideInfrastructure(),
-    provideAppInitializer(loadApplicationState),
+    provideAppInitializer(initializeApplication),
   ],
 };

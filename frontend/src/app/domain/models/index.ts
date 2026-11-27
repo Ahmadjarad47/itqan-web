@@ -10,5 +10,6 @@ export * from './routing';
 export * from './organization';
 export * from './task';
 export * from './rbac';
+export * from './session';
 export * from './custom-field';
 export * from './program';

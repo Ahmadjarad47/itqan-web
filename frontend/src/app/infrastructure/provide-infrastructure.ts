@@ -1,4 +1,8 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angular/core';
+import { AuthGateway } from '@domain/ports/auth.gateway';
+import { apiInterceptor } from './http/api.interceptor';
+import { HttpAuthGateway } from './http/http-auth.gateway';
 import { Entity } from '@domain/models';
 import {
   BomNodeRepository,
@@ -43,6 +47,8 @@ function localRepository<T extends Entity>(
 /** Binds every repository port to its browser-storage adapter. */
 export function provideInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
+    provideHttpClient(withInterceptors([apiInterceptor])),
+    { provide: AuthGateway, useExisting: HttpAuthGateway },
     localRepository(ProjectRepository, 'projects'),
     localRepository(BomNodeRepository, 'nodes'),
     localRepository(MaterialRepository, 'materials'),

@@ -100,20 +100,9 @@
         </button>
         @if (menu() === 'user') {
           <div class="dropdown" animate.enter="dropdown-enter" animate.leave="leave-fade" (click)="$event.stopPropagation()">
-            <div class="dropdown__head"><strong>تبديل المستخدم (محاكاة)</strong></div>
-            <div class="dropdown__list">
-              @for (employee of employees.activeUsers(); track employee.id) {
-                <button type="button" class="user-option" [class.active]="session.userId() === employee.id" (click)="switchUser(employee.id)">
-                  <app-avatar [name]="employee.name" [size]="28" />
-                  <span><strong>{{ employee.name }}</strong><small>{{ employee.title }}</small></span>
-                  @if (roles.find(employee.roleId); as role) {
-                    <i class="role-tag" [style.color]="role.color">{{ role.name }}</i>
-                  }
-                </button>
-              }
-            </div>
-            <button type="button" class="dropdown__action" (click)="resetData()">
-              <app-icon name="refresh" [size]="16" /> إعادة تعيين البيانات التجريبية
+            <div class="dropdown__head"><strong>{{ session.displayName() }}</strong></div>
+            <button type="button" class="dropdown__action" data-testid="logout" (click)="logout()">
+              <app-icon name="refresh" [size]="16" /> تسجيل الخروج
             </button>
           </div>
         }
