@@ -83,6 +83,11 @@ export class SessionStore {
     await this.loadUser();
   }
 
+  /** Reads the signed-in employee again: an administrator may have changed their role or its permissions. */
+  async reloadUser(): Promise<void> {
+    if (this.status() === 'authenticated') await this.loadUser().catch(() => undefined);
+  }
+
   toggleTheme(): void {
     this.theme.update((theme) => (theme === 'light' ? 'dark' : 'light'));
   }

@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { EntityId, RejectReason, TaskProgressEntry, TaskStatus, WorkTask } from '@domain/models';
 import { TaskDraft, TaskRepository } from '@domain/ports/repositories';
 import { canTransition, nowIso } from '@domain/rules';
@@ -12,6 +12,13 @@ export type NewTask = TaskDraft;
 export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
   protected readonly repository = inject(TaskRepository);
   private readonly auth = inject(AuthorizationService);
+
+  /** Goes up when someone posts in a chat; an open conversation reads its messages again. */
+  readonly messagesRevision = signal(0);
+
+  messagesChanged(): void {
+    this.messagesRevision.update((n) => n + 1);
+  }
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   readonly active = computed(() => this.sorted().filter((task) => !task.archived));
@@ -84,10 +91,11 @@ export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
 
   /** Reads the chat of one task (when its conversation opens). */
   async loadMessages(id: EntityId): Promise<void> {
-    const task = this.find(id);
-    if (!task) return;
+    if (!this.find(id)) return;
     try {
-      this.replaceLocal(id, { ...task, messages: await this.repository.messages(id) });
+      const messages = await this.repository.messages(id);
+      const task = this.find(id);
+      if (task) this.replaceLocal(id, { ...task, messages });
     } catch {
       // The chat is read again the next time it opens.
     }

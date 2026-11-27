@@ -11,6 +11,7 @@ import {
   SupplierQuote,
 } from '@domain/models';
 import { PurchaseDraft, PurchaseRepository } from '@domain/ports/repositories';
+import { AttachmentStore } from './attachment.store';
 import { RemoteEntityStore } from './entity-store';
 
 export type NewPurchase = PurchaseDraft;
@@ -22,6 +23,7 @@ export type NewPurchase = PurchaseDraft;
 @Injectable({ providedIn: 'root' })
 export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDraft> {
   protected readonly repository = inject(PurchaseRepository);
+  private readonly files = inject(AttachmentStore);
   protected override readonly customFieldEntity = 'purchase' as const;
 
   readonly byNode = computed(() => {
@@ -59,18 +61,49 @@ export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDr
     );
   }
 
-  addStageAttachments(id: EntityId, key: PurchaseStageKey, attachments: readonly Attachment[]): void {
-    this.patchLocal(id, (request) => ({
-      ...request,
-      stages: request.stages.map((stage) => (stage.key === key ? { ...stage, attachments: [...stage.attachments, ...attachments] } : stage)),
-    }));
+  /** Reads the request in full and its stages' files (when its screen opens). */
+  async refresh(id: EntityId): Promise<void> {
+    try {
+      const [full, all] = await Promise.all([this.repository.get(id), this.files.list({ type: 'purchase', id }).catch(() => undefined)]);
+      const current = this.find(id);
+      const withFiles: PurchaseRequest = {
+        ...full,
+        stages: full.stages.map((stage) => ({
+          ...stage,
+          attachments: all ? all.filter((a) => a.stage === stage.key) : (current?.stages.find((s) => s.key === stage.key)?.attachments ?? []),
+        })),
+      };
+      this.adopt(this.normalize(withFiles));
+    } catch {
+      // Deleted meanwhile: the next load puts the screen right.
+    }
   }
 
-  removeStageAttachment(id: EntityId, key: PurchaseStageKey, attachmentId: EntityId): void {
-    this.patchLocal(id, (request) => ({
-      ...request,
-      stages: request.stages.map((stage) => (stage.key === key ? { ...stage, attachments: stage.attachments.filter((a) => a.id !== attachmentId) } : stage)),
-    }));
+  /** Uploads the picked files to the stage; they show once the server has them. */
+  async addStageAttachments(id: EntityId, key: PurchaseStageKey, picked: readonly Attachment[]): Promise<number> {
+    const saved = await this.files.upload({ type: 'purchase', id, subKey: key }, picked);
+    if (saved.length) {
+      this.patchLocal(id, (request) => ({
+        ...request,
+        stages: request.stages.map((stage) => (stage.key === key ? { ...stage, attachments: [...stage.attachments, ...saved] } : stage)),
+      }));
+    }
+    return saved.length;
+  }
+
+  async removeStageAttachment(id: EntityId, key: PurchaseStageKey, attachmentId: EntityId): Promise<void> {
+    const file = this.find(id)?.stages.find((s) => s.key === key)?.attachments.find((a) => a.id === attachmentId);
+    if (file && (await this.files.remove(file))) {
+      this.patchLocal(id, (request) => ({
+        ...request,
+        stages: request.stages.map((stage) => (stage.key === key ? { ...stage, attachments: stage.attachments.filter((a) => a.id !== attachmentId) } : stage)),
+      }));
+    }
+  }
+
+  protected override merge(saved: PurchaseRequest, current: PurchaseRequest | undefined): PurchaseRequest {
+    if (!current) return saved;
+    return { ...saved, stages: saved.stages.map((stage) => ({ ...stage, attachments: current.stages.find((s) => s.key === stage.key)?.attachments ?? [] })) };
   }
 
   /** Records the quote; the server also marks the supplier's RFQ contact as replied. */

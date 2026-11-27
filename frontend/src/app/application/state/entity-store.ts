@@ -145,7 +145,7 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
       try {
         const latest = this.find(id);
         if (!latest) return;
-        const saved = this.normalize(await call(latest));
+        const saved = this.merge(this.normalize(await call(latest)), this.find(id));
         // Later edits are still queued: keep them on screen and only take the new version.
         const rest = (this.pending.get(id) ?? 1) - 1;
         const local = this.find(id);
@@ -158,6 +158,39 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
     };
     this.queues.set(id, (this.queues.get(id) ?? Promise.resolve()).then(run));
     return next;
+  }
+
+  /** Keeps on screen what the server's reply does not carry (files not read yet, the image). */
+  protected merge(saved: T, _current: T | undefined): T {
+    return saved;
+  }
+
+  /**
+   * Another person changed (or deleted) a record: read it again, unless this screen still has its own changes on the way
+   * for it. A record the server no longer knows is dropped.
+   */
+  async syncOne(id: EntityId, action: 'created' | 'updated' | 'deleted'): Promise<void> {
+    if (action === 'deleted') {
+      if (!this.pending.get(id)) this.state.update((items) => items.filter((item) => item.id !== id));
+      return;
+    }
+    if (this.pending.get(id)) return;
+    try {
+      const fresh = await this.fetchOne(id);
+      const current = this.find(id);
+      // A reply that was already on its way when this screen saved is older than what is shown: ignore it.
+      const older = current?.version !== undefined && fresh.version !== undefined && fresh.version < current.version;
+      if (!this.pending.get(id) && !older) this.adopt(this.merge(this.normalize(fresh), current));
+    } catch (error) {
+      if (typeof error === 'object' && error && 'status' in error && (error as { status: number }).status === 404) {
+        this.state.update((items) => items.filter((item) => item.id !== id));
+      }
+      // Anything else (no permission to read it, a lost connection): the next full load puts the screen right.
+    }
+  }
+
+  protected fetchOne(id: EntityId): Promise<T> {
+    return this.repository.get(id);
   }
 
   /** Waits until every change made so far has reached the server. */

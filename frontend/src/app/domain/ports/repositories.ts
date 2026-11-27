@@ -59,6 +59,8 @@ export abstract class Repository<T extends Entity> {
  */
 export abstract class RemoteRepository<T extends Entity, TDraft = Omit<T, 'id' | 'version'>> {
   abstract getAll(): Promise<T[]>;
+  /** Reads one record in full. */
+  abstract get(id: EntityId): Promise<T>;
   abstract create(draft: TDraft): Promise<T>;
   abstract update(entity: T): Promise<T>;
   abstract delete(entity: T): Promise<void>;
@@ -84,8 +86,6 @@ export interface BomNodeDraft {
 }
 
 export abstract class BomNodeRepository extends RemoteRepository<BomNode, BomNodeDraft> {
-  /** Reads one component in full (the tree list leaves out description, materials and custom fields). */
-  abstract get(id: EntityId): Promise<BomNode>;
   /** Saves only the fields in `changes`, on top of the server's current copy. */
   abstract updateFields(node: BomNode, changes: Partial<BomNode>): Promise<BomNode>;
   abstract setMaterials(node: BomNode, materials: readonly MaterialAssignment[]): Promise<BomNode>;
@@ -98,7 +98,6 @@ export type MaterialDraft = Omit<Material, 'id' | 'stock' | 'locations' | 'creat
 };
 
 export abstract class MaterialRepository extends RemoteRepository<Material, MaterialDraft> {
-  abstract get(id: EntityId): Promise<Material>;
   abstract addLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
   abstract removeLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
 }
@@ -168,7 +167,6 @@ export interface PurchaseStageChange {
 }
 
 export abstract class PurchaseRepository extends RemoteRepository<PurchaseRequest, PurchaseDraft> {
-  abstract get(id: EntityId): Promise<PurchaseRequest>;
   abstract setStage(purchase: PurchaseRequest, key: PurchaseStageKey, change: PurchaseStageChange): Promise<PurchaseRequest>;
   abstract setMcdm(purchase: PurchaseRequest, mcdm: McdmMatrix): Promise<PurchaseRequest>;
   abstract setQuality(purchase: PurchaseRequest, result: QualityResult | null, correctiveAction: string): Promise<PurchaseRequest>;
@@ -187,7 +185,6 @@ export interface OperationDraft {
 }
 
 export abstract class OperationRepository extends RemoteRepository<RoutingOperation, OperationDraft> {
-  abstract get(id: EntityId): Promise<RoutingOperation>;
   abstract forNode(nodeId: EntityId): Promise<RoutingOperation[]>;
   /** Saves only the fields in `changes`, on top of the server's current copy (planning, progress, completion and quality are separate endpoints). */
   abstract updateFields(op: RoutingOperation, changes: Partial<RoutingOperation>): Promise<RoutingOperation>;
@@ -205,7 +202,6 @@ export type TaskDraft = Pick<
 >;
 
 export abstract class TaskRepository extends RemoteRepository<WorkTask, TaskDraft> {
-  abstract get(id: EntityId): Promise<WorkTask>;
   abstract listManaged(): Promise<WorkTask[]>;
   abstract listMine(): Promise<WorkTask[]>;
   abstract seen(task: WorkTask): Promise<WorkTask>;

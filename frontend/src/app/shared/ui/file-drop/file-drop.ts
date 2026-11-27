@@ -123,6 +123,7 @@ export class FileDrop {
         size: file.size,
         kind: this.kind(),
         uploadedAt: nowIso(),
+        file,
       });
     }
     if (accepted.length) this.added.emit(accepted);

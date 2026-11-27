@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, effect, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
+import { AttachmentStore } from '@application/state/attachment.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { CatalogOptionStore, WarehouseStore } from '@application/state/warehouse.store';
 import { CanDirective } from '@core/auth/can.directive';
@@ -195,8 +196,15 @@ export class ItemCardPage {
     this.inventory.update(this.materialId(), { margin: { type, value } });
   }
 
-  protected addFiles(files: readonly Attachment[]): void {
-    this.inventory.addSpecFiles(this.materialId(), files);
+  private readonly fileRevision = inject(AttachmentStore).revision;
+  private readonly loadFiles = effect(() => {
+    const id = this.materialId();
+    this.fileRevision();
+    untracked(() => void this.inventory.loadFiles(id));
+  });
+
+  protected async addFiles(files: readonly Attachment[]): Promise<void> {
+    await this.inventory.addSpecFiles(this.materialId(), files);
   }
 
   protected removeFile(id: EntityId): void {

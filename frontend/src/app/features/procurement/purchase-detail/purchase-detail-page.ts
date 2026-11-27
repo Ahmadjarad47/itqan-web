@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal, effect, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { BomStore } from '@application/state/bom.store';
 import { CustomFieldStore } from '@application/state/custom-field.store';
 import { ProjectStore } from '@application/state/project.store';
+import { AttachmentStore } from '@application/state/attachment.store';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { SupplierStore } from '@application/state/supplier.store';
 import { PurchaseWorkflowUseCase } from '@application/use-cases/purchase-workflow.use-case';
@@ -96,6 +97,13 @@ export class PurchaseDetailPage {
     return canToggleStage(this.request()!, key);
   }
 
+  private readonly fileRevision = inject(AttachmentStore).revision;
+  private readonly loadFull = effect(() => {
+    const id = this.requestId();
+    this.fileRevision();
+    untracked(() => void this.purchases.refresh(id));
+  });
+
   protected toggleStage(key: PurchaseStageKey): void {
     const wasDone = this.request()!.stages.find((s) => s.key === key)?.done;
     const result = this.workflow.toggleStage(this.requestId(), key);
@@ -124,9 +132,9 @@ export class PurchaseDetailPage {
     this.purchases.updateStage(this.requestId(), key, { note });
   }
 
-  protected addFiles(key: PurchaseStageKey, files: Attachment[]): void {
-    this.purchases.addStageAttachments(this.requestId(), key, files);
-    this.toast.success(`تم رفع ${files.length} مستند`);
+  protected async addFiles(key: PurchaseStageKey, files: Attachment[]): Promise<void> {
+    const count = await this.purchases.addStageAttachments(this.requestId(), key, files);
+    if (count) this.toast.success(`تم رفع ${count} مستند`);
   }
 
   protected rejectFiles(files: RejectedFile[]): void {

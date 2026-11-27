@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { AttachmentStore } from '@application/state/attachment.store';
 import { Attachment, EntityId, fileExtension } from '@domain/models';
 import { ArDatePipe } from '../../pipes/format.pipes';
 import { Icon } from '../icon/icon';
@@ -12,7 +13,7 @@ import { Icon } from '../icon/icon';
       <div class="file" animate.enter="enter-fade">
         <span class="file__ext ltr">{{ extension(file.name) }}</span>
         <div class="file__meta">
-          <span class="file__name ltr">{{ file.name }}</span>
+          <button type="button" class="file__name ltr link" [disabled]="!file.version" (click)="open(file)">{{ file.name }}</button>
           <span class="file__info">{{ size(file.size) }} · {{ file.uploadedAt | arDate: 'datetime' }}</span>
         </div>
         @if (removable()) {
@@ -52,6 +53,18 @@ import { Icon } from '../icon/icon';
       color: var(--primary);
       background: var(--primary-soft);
     }
+    .link {
+      all: unset;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--primary);
+    }
+    .link:disabled {
+      cursor: default;
+      color: inherit;
+    }
     .file__meta {
       flex: 1;
       min-width: 0;
@@ -77,6 +90,12 @@ import { Icon } from '../icon/icon';
   `,
 })
 export class AttachmentList {
+  private readonly files = inject(AttachmentStore);
+
+  protected open(file: Attachment): void {
+    void this.files.download(file);
+  }
+
   readonly attachments = input.required<readonly Attachment[]>();
   readonly removable = input(true);
   readonly emptyText = input('لا توجد ملفات مرفقة');

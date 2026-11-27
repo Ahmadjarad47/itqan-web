@@ -30,7 +30,11 @@ export class RolesPage {
   protected readonly total = ALL_PERMISSIONS.length;
 
   protected readonly view = signal<'editor' | 'matrix'>('editor');
-  protected readonly selectedId = linkedSignal<EntityId>(() => this.roles.sorted()[0]?.id ?? '');
+  /** The role being edited: kept when the list changes under it (another person's change), first role otherwise. */
+  protected readonly selectedId = linkedSignal<readonly Role[], EntityId>({
+    source: () => this.roles.sorted(),
+    computation: (list, previous) => (previous && list.some((r) => r.id === previous.value) ? previous.value : (list[0]?.id ?? '')),
+  });
   protected readonly selected = computed(() => this.roles.find(this.selectedId()));
   protected readonly locked = computed(() => this.selected()?.isAdministrator ?? false);
   protected readonly members = computed(() => this.employees.withRole(this.selectedId()));

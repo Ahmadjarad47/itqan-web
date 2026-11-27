@@ -12,6 +12,7 @@ import { PurchaseStore } from './state/purchase.store';
 import { RoleStore } from './state/role.store';
 import { RoutingStore, WorkstationStore } from './state/routing.store';
 import { SessionStore } from './state/session.store';
+import { LiveUpdates } from './state/live-updates';
 import { SupplierStore } from './state/supplier.store';
 import { TaskStore } from './state/task.store';
 import { CatalogOptionStore, RequisitionStore, WarehouseStore } from './state/warehouse.store';
@@ -67,6 +68,7 @@ export class ApplicationState {
 export async function initializeApplication(): Promise<void> {
   const session = inject(SessionStore);
   const state = inject(ApplicationState);
+  inject(LiveUpdates);
   await session.restore();
   if (session.isSignedIn() && !session.mustChangePassword()) {
     await state.load();

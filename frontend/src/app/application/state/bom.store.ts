@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { Attachment, BomNode, EntityId, MaterialAssignment } from '@domain/models';
 import { BomNodeDraft, BomNodeRepository } from '@domain/ports/repositories';
 import { BomTree } from '@domain/rules';
+import { AttachmentStore } from './attachment.store';
 import { RemoteEntityStore } from './entity-store';
 
 export type NewBomNode = Pick<BomNode, 'name' | 'discipline' | 'quantity' | 'unit'> &
@@ -12,10 +13,16 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
   protected readonly repository = inject(BomNodeRepository);
   protected override readonly customFieldEntity = 'bomNode' as const;
 
+  private readonly files = inject(AttachmentStore);
+
   readonly tree = computed(() => new BomTree(this.all()));
 
   protected override normalize(node: BomNode): BomNode {
     return { ...node, ownerId: node.ownerId ?? null };
+  }
+
+  protected override merge(saved: BomNode, current: BomNode | undefined): BomNode {
+    return current ? { ...saved, image: current.image, attachments: current.attachments } : saved;
   }
 
   /** Adds a component under `parentId`; the server numbers it when no code is given. */
@@ -40,13 +47,17 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
   /** Reads one component in full (description, materials, custom fields) when its screen opens. */
   async refresh(id: EntityId): Promise<void> {
     try {
-      const full = this.normalize(await this.repository.get(id));
+      const [full, attachments] = await Promise.all([this.repository.get(id), this.files.list({ type: 'bom-node', id }).catch(() => undefined)]);
       const current = this.find(id);
-      // Keep what the server does not hold yet (files are wired in their own part).
-      this.adopt(current ? { ...full, image: current.image, attachments: current.attachments } : full);
+      this.adopt(this.normalize({ ...full, image: current?.image ?? null, attachments: attachments ?? current?.attachments ?? [] }));
     } catch {
       // The record may have been deleted meanwhile; the next load puts the screen right.
     }
+  }
+
+  protected override async fetchOne(id: EntityId): Promise<BomNode> {
+    const [full, attachments] = await Promise.all([this.repository.get(id), this.files.list({ type: 'bom-node', id }).catch(() => undefined)]);
+    return attachments ? { ...full, attachments } : full;
   }
 
   /** Suggests a hierarchical code such as ATL-2.3.1 for a new child. */
@@ -64,12 +75,16 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
     this.command(id, changes, (latest) => this.repository.updateFields(latest, changes));
   }
 
-  addAttachments(id: EntityId, attachments: readonly Attachment[]): void {
-    this.replaceLocalWith(id, (node) => ({ ...node, attachments: [...node.attachments, ...attachments] }));
+  /** Uploads the picked files to the component; they show once the server has them. */
+  async addAttachments(id: EntityId, picked: readonly Attachment[]): Promise<number> {
+    const saved = await this.files.upload({ type: 'bom-node', id }, picked);
+    if (saved.length) this.replaceLocalWith(id, (node) => ({ ...node, attachments: [...node.attachments, ...saved] }));
+    return saved.length;
   }
 
-  removeAttachment(id: EntityId, attachmentId: EntityId): void {
-    this.replaceLocalWith(id, (node) => ({ ...node, attachments: node.attachments.filter((a) => a.id !== attachmentId) }));
+  async removeAttachment(id: EntityId, attachmentId: EntityId): Promise<void> {
+    const file = this.find(id)?.attachments.find((a) => a.id === attachmentId);
+    if (file && (await this.files.remove(file))) this.replaceLocalWith(id, (node) => ({ ...node, attachments: node.attachments.filter((a) => a.id !== attachmentId) }));
   }
 
   setMaterials(id: EntityId, materials: readonly MaterialAssignment[]): void {

@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { CustomFieldStore } from '@application/state/custom-field.store';
+import { AttachmentStore } from '@application/state/attachment.store';
 import { BomStore } from '@application/state/bom.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { ProjectStore } from '@application/state/project.store';
@@ -138,8 +139,10 @@ export class ItemDetailPage {
     return this.inventory.all().filter((m) => m.kind !== 'purchased' && !assigned.has(m.id));
   });
 
+  private readonly fileRevision = inject(AttachmentStore).revision;
   private readonly loadFull = effect(() => {
     const id = this.nodeId();
+    this.fileRevision();
     untracked(() => void this.bom.refresh(id));
   });
 
@@ -180,9 +183,9 @@ export class ItemDetailPage {
     this.toast.success('تم تحديث صورة المكون');
   }
 
-  protected addFiles(files: Attachment[]): void {
-    this.bom.addAttachments(this.nodeId(), files);
-    this.toast.success(`تم رفع ${files.length} ملف`);
+  protected async addFiles(files: Attachment[]): Promise<void> {
+    const count = await this.bom.addAttachments(this.nodeId(), files);
+    if (count) this.toast.success(`تم رفع ${count} ملف`);
   }
 
   protected rejectFiles(files: RejectedFile[]): void {

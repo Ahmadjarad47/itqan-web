@@ -1,6 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angular/core';
+import { AttachmentGateway } from '@domain/ports/attachment.gateway';
 import { AuthGateway } from '@domain/ports/auth.gateway';
+import { LiveGateway } from '@domain/ports/live.gateway';
+import { SignalRLiveGateway } from './live/signalr-live.gateway';
+import { HttpAttachmentGateway } from './http/files/attachment.gateway';
 import { apiInterceptor } from './http/api.interceptor';
 import { HttpAuthGateway } from './http/http-auth.gateway';
 import { HttpDepartmentRepository } from './http/people/department.repository';
@@ -71,6 +75,8 @@ export function provideInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideHttpClient(withInterceptors([apiInterceptor])),
     { provide: AuthGateway, useExisting: HttpAuthGateway },
+    { provide: LiveGateway, useExisting: SignalRLiveGateway },
+    { provide: AttachmentGateway, useExisting: HttpAttachmentGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },
     { provide: BomNodeRepository, useExisting: HttpBomNodeRepository },

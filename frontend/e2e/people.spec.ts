@@ -99,6 +99,7 @@ test.describe('People: users and roles', () => {
     await expect(page.locator('aside .role', { hasText: name })).toBeVisible();
 
     // the new role is selected: switch one permission on
+    await expect(page.locator('aside .role.active')).toContainText(name);
     const boxes = page.locator('input[type=checkbox]:not([disabled])');
     const target = boxes.nth(2);
     const was = await target.isChecked();

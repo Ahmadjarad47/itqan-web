@@ -2,13 +2,19 @@ import { EntityId, IsoDateTime } from './common';
 
 export type AttachmentKind = 'drawing2d' | 'model3d' | 'quality' | 'document';
 
-/** Metadata of an uploaded file. Binary content is out of scope for the UI-only build. */
+/** A file attached to a record: the bytes are in object storage, the server holds this metadata. */
 export interface Attachment {
   readonly id: EntityId;
   readonly name: string;
   readonly size: number;
   readonly kind: AttachmentKind;
   readonly uploadedAt: IsoDateTime;
+  /** The file the employee picked, until it has been uploaded. */
+  readonly file?: File;
+  /** Server version, sent as If-Match when the file is deleted. */
+  readonly version?: number;
+  /** The purchase stage a purchase request's file belongs to. */
+  readonly stage?: string;
 }
 
 export interface AttachmentRule {
