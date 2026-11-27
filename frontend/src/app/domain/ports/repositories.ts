@@ -4,6 +4,8 @@ import {
   CatalogOption,
   CompanyProfile,
   CustomFieldDefinition,
+  CustomFieldEntity,
+  CustomFieldValue,
   Department,
   Discipline,
   Employee,
@@ -229,7 +231,25 @@ export interface RoleDraft {
 export abstract class RoleRepository extends RemoteRepository<Role, RoleDraft> {
   abstract setPermissions(role: Role, permissions: readonly string[]): Promise<Role>;
 }
-export abstract class CustomFieldRepository extends Repository<CustomFieldDefinition> {}
+export type CustomFieldDraft = Omit<CustomFieldDefinition, 'id' | 'order' | 'version'>;
+
+export abstract class CustomFieldRepository extends RemoteRepository<CustomFieldDefinition, CustomFieldDraft> {
+  /** The entity's definitions in their new order (every one exactly once). */
+  abstract reorder(entity: CustomFieldEntity, ids: readonly EntityId[]): Promise<void>;
+}
+
+export interface CustomValuesSaved {
+  readonly values: Readonly<Record<string, CustomFieldValue>>;
+  /** Labels of the active required fields still without a value. */
+  readonly missing: readonly string[];
+  /** The record's new version. */
+  readonly version: number;
+}
+
+/** Saves the dynamic-field values a record carries. */
+export abstract class CustomValuesGateway {
+  abstract save(entity: CustomFieldEntity, id: EntityId, version: number, values: Readonly<Record<string, CustomFieldValue>>): Promise<CustomValuesSaved>;
+}
 export abstract class ProgramRepository extends RemoteRepository<Program, Pick<Program, 'code' | 'name' | 'description'>> {}
 export interface ProjectModelDraft {
   readonly projectId: EntityId;

@@ -10,6 +10,7 @@ export type NewBomNode = Pick<BomNode, 'name' | 'discipline' | 'quantity' | 'uni
 @Injectable({ providedIn: 'root' })
 export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
   protected readonly repository = inject(BomNodeRepository);
+  protected override readonly customFieldEntity = 'bomNode' as const;
 
   readonly tree = computed(() => new BomTree(this.all()));
 

@@ -13,6 +13,7 @@ export class WorkstationStore extends RemoteEntityStore<Workstation> {
 @Injectable({ providedIn: 'root' })
 export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationDraft> {
   protected readonly repository = inject(OperationRepository);
+  protected override readonly customFieldEntity = 'operation' as const;
 
   protected override normalize(op: RoutingOperation): RoutingOperation {
     return { ...op, departmentId: op.departmentId ?? null, companyHourlyRate: op.companyHourlyRate ?? 0 };

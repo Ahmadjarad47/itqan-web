@@ -22,6 +22,7 @@ export type NewPurchase = PurchaseDraft;
 @Injectable({ providedIn: 'root' })
 export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDraft> {
   protected readonly repository = inject(PurchaseRepository);
+  protected override readonly customFieldEntity = 'purchase' as const;
 
   readonly byNode = computed(() => {
     const map = new Map<EntityId, PurchaseRequest>();

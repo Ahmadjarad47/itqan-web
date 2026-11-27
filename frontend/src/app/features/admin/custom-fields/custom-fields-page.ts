@@ -97,7 +97,7 @@ export class CustomFieldsPage {
     this.dialogOpen.set(true);
   }
 
-  protected save(): void {
+  protected async save(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -122,7 +122,11 @@ export class CustomFieldsPage {
       this.store.update(id, draft);
       this.toast.success('تم تحديث الحقل', draft.label);
     } else {
-      this.store.create(draft);
+      const created = await this.store.create(draft).catch((error: Error) => {
+        this.toast.error('تعذّرت إضافة الحقل', error.message);
+        return null;
+      });
+      if (!created) return;
       this.toast.success('تمت إضافة الحقل', `${draft.label} — ${this.entityInfo[draft.entity].label}`);
     }
     this.dialogOpen.set(false);
@@ -140,7 +144,7 @@ export class CustomFieldsPage {
       danger: true,
     });
     if (!accepted) return;
-    this.store.remove(field.id);
+    if (!(await this.store.remove(field.id))) return;
     this.toast.info('تم حذف الحقل');
   }
 }

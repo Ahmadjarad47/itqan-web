@@ -1,13 +1,15 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, effect, inject, Injectable } from '@angular/core';
 import { CustomFieldDefinition, CustomFieldEntity, EntityId } from '@domain/models';
-import { CustomFieldRepository } from '@domain/ports/repositories';
-import { EntityStore, newId } from './entity-store';
+import { CustomFieldDraft, CustomFieldRepository } from '@domain/ports/repositories';
+import { CustomFieldRegistry } from './custom-field-registry';
+import { RemoteEntityStore } from './entity-store';
 
-export type CustomFieldDraft = Omit<CustomFieldDefinition, 'id' | 'order'>;
+export type { CustomFieldDraft };
 
 @Injectable({ providedIn: 'root' })
-export class CustomFieldStore extends EntityStore<CustomFieldDefinition> {
+export class CustomFieldStore extends RemoteEntityStore<CustomFieldDefinition, CustomFieldDraft> {
   protected readonly repository = inject(CustomFieldRepository);
+  private readonly registry = inject(CustomFieldRegistry);
 
   private readonly byEntity = computed(() => {
     const map = new Map<CustomFieldEntity, CustomFieldDefinition[]>();
@@ -19,6 +21,15 @@ export class CustomFieldStore extends EntityStore<CustomFieldDefinition> {
     for (const list of map.values()) list.sort((a, b) => a.order - b.order);
     return map;
   });
+
+  constructor() {
+    super();
+    effect(() => {
+      const active = new Map<CustomFieldEntity, ReadonlySet<string>>();
+      for (const [entity, list] of this.byEntity()) active.set(entity, new Set(list.filter((f) => f.active).map((f) => f.id)));
+      this.registry.activeIds.set(active);
+    });
+  }
 
   /** Every definition of an entity, active or not (admin view). */
   forEntity(entity: CustomFieldEntity): readonly CustomFieldDefinition[] {
@@ -34,13 +45,13 @@ export class CustomFieldStore extends EntityStore<CustomFieldDefinition> {
     return this.activeFor(entity).filter((f) => f.showInList);
   }
 
-  create(draft: CustomFieldDraft): CustomFieldDefinition {
-    const order = Math.max(0, ...this.forEntity(draft.entity).map((f) => f.order)) + 1;
-    return this.insert({ ...draft, id: newId('cf'), order });
+  /** A new definition goes last in its entity; the type and the entity never change afterwards. */
+  create(draft: CustomFieldDraft): Promise<CustomFieldDefinition> {
+    return this.add(draft);
   }
 
-  update(id: EntityId, changes: Partial<CustomFieldDraft>): void {
-    this.modify(id, changes);
+  update(id: EntityId, changes: Partial<Omit<CustomFieldDraft, 'entity' | 'type'>>): void {
+    this.edit(id, changes);
   }
 
   /** Swaps the position of a field with its neighbour. */
@@ -48,13 +59,18 @@ export class CustomFieldStore extends EntityStore<CustomFieldDefinition> {
     const field = this.find(id);
     if (!field) return;
     const list = this.forEntity(field.entity);
-    const neighbour = list[list.findIndex((f) => f.id === id) + direction];
+    const index = list.findIndex((f) => f.id === id);
+    const neighbour = list[index + direction];
     if (!neighbour) return;
-    this.modify(id, { order: neighbour.order });
-    this.modify(neighbour.id, { order: field.order });
+    const ids = list.map((f) => f.id);
+    [ids[index], ids[index + direction]] = [ids[index + direction], ids[index]];
+    // Show the new order at once, then tell the server.
+    this.replaceLocal(id, { ...field, order: neighbour.order });
+    this.replaceLocal(neighbour.id, { ...neighbour, order: field.order });
+    void this.repository.reorder(field.entity, ids).then(() => this.load()).catch((error) => this.recover(error));
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((f) => f.id === id);
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((f) => f.id === id);
   }
 }

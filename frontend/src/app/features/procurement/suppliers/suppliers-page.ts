@@ -119,10 +119,11 @@ export class SuppliersPage {
       this.toast.warning('حقول مخصصة إلزامية', missing.join('، '));
       return;
     }
-    const value = { ...this.form.getRawValue(), customFields: this.customValues() };
+    const { customFields, ...value } = { ...this.form.getRawValue(), customFields: this.customValues() };
     const id = this.editingId();
     if (id) {
       this.store.update(id, value);
+      this.store.saveCustomFields(id, customFields);
       this.toast.success('تم تحديث بيانات المورد');
     } else {
       const created = await this.store.create(value).catch((error: Error) => {
@@ -130,6 +131,7 @@ export class SuppliersPage {
       return null;
     });
       if (!created) return;
+      this.store.saveCustomFields(created.id, customFields);
       this.toast.success('تمت إضافة المورد', value.name);
     }
     this.dialogOpen.set(false);

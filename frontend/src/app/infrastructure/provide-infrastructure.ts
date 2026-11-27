@@ -16,6 +16,8 @@ import { HttpWarehouseRepository } from './http/inventory/warehouse.repository';
 import { HttpPurchaseRepository } from './http/procurement/purchase.repository';
 import { HttpSupplierRepository } from './http/procurement/supplier.repository';
 import { HttpTaskRepository } from './http/tasks/task.repository';
+import { HttpCustomFieldRepository } from './http/custom-fields/custom-field.repository';
+import { HttpCustomValuesGateway } from './http/custom-fields/custom-values.gateway';
 import { HttpRoleRepository } from './http/people/role.repository';
 import { HttpCompanyRepository } from './http/organization/company.repository';
 import { HttpProgramRepository } from './http/organization/program.repository';
@@ -26,6 +28,7 @@ import {
   BomNodeRepository,
   CatalogOptionRepository,
   CompanyRepository,
+  CustomValuesGateway,
   CustomFieldRepository,
   DepartmentRepository,
   EmployeeRepository,
@@ -81,7 +84,8 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: EmployeeRepository, useExisting: HttpEmployeeRepository },
     { provide: TaskRepository, useExisting: HttpTaskRepository },
     { provide: RoleRepository, useExisting: HttpRoleRepository },
-    localRepository(CustomFieldRepository, 'customFields'),
+    { provide: CustomFieldRepository, useExisting: HttpCustomFieldRepository },
+    { provide: CustomValuesGateway, useExisting: HttpCustomValuesGateway },
     { provide: ProgramRepository, useExisting: HttpProgramRepository },
     { provide: ProjectModelRepository, useExisting: HttpProjectModelRepository },
     { provide: WarehouseRepository, useExisting: HttpWarehouseRepository },

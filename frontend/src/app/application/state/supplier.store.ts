@@ -6,6 +6,7 @@ import { RemoteEntityStore } from './entity-store';
 @Injectable({ providedIn: 'root' })
 export class SupplierStore extends RemoteEntityStore<Supplier> {
   protected readonly repository = inject(SupplierRepository);
+  protected override readonly customFieldEntity = 'supplier' as const;
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.name.localeCompare(b.name, 'ar')));
 

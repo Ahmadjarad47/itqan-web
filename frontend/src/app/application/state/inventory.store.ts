@@ -22,6 +22,7 @@ export const DEFAULT_PURCHASED_WAREHOUSE = 'wh-purchased';
 @Injectable({ providedIn: 'root' })
 export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
   protected readonly repository = inject(MaterialRepository);
+  protected override readonly customFieldEntity = 'material' as const;
   private readonly movementRepository = inject(StockMovementRepository);
 
   private readonly movementState = signal<readonly StockMovement[]>([]);

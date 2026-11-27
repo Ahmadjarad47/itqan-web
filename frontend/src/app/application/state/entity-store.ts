@@ -1,7 +1,8 @@
 import { computed, inject, signal } from '@angular/core';
 import { ToastService } from '@core/feedback/toast.service';
-import { CustomFieldValue, Entity, EntityId, HasCustomFields } from '@domain/models';
-import { RemoteRepository, Repository } from '@domain/ports/repositories';
+import { CustomFieldEntity, CustomFieldValue, Entity, EntityId, HasCustomFields } from '@domain/models';
+import { CustomValuesGateway, RemoteRepository, Repository } from '@domain/ports/repositories';
+import { CustomFieldRegistry } from './custom-field-registry';
 
 /** Signal-based in-memory state shared by every aggregate store. */
 export abstract class EntityState<T extends Entity> {
@@ -90,11 +91,25 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
     return this.repository.getAll();
   }
 
-  /** Writes one dynamic (custom) field value on the entity (spec 08: its own endpoint, wired in the custom fields part). */
+  /** The kind of record in the custom-fields part; null when this record has no dynamic fields. */
+  protected readonly customFieldEntity: CustomFieldEntity | null = null;
+  private readonly customValues = inject(CustomValuesGateway);
+  private readonly fieldRegistry = inject(CustomFieldRegistry);
+
+  /** Writes one dynamic (custom) field value on the record: all its values are saved together. */
   setCustomField(id: EntityId, fieldId: EntityId, value: CustomFieldValue): void {
-    this.edit(id, (entity) => {
-      const current = (entity as HasCustomFields).customFields ?? {};
-      return { ...entity, customFields: { ...current, [fieldId]: value } };
+    const current = this.find(id) as (T & HasCustomFields) | undefined;
+    this.saveCustomFields(id, { ...(current?.customFields ?? {}), [fieldId]: value });
+  }
+
+  /** Replaces the record's dynamic values (only active definitions are sent; the server clears what is left out). */
+  saveCustomFields(id: EntityId, values: Readonly<Record<string, CustomFieldValue>>): void {
+    const entity = this.customFieldEntity;
+    if (!entity) return;
+    const sent = Object.fromEntries(Object.entries(values).filter(([fieldId]) => this.fieldRegistry.isActive(entity, fieldId)));
+    this.command(id, (record) => ({ ...record, customFields: { ...(record as HasCustomFields).customFields, ...values } }), async (latest) => {
+      const saved = await this.customValues.save(entity, id, latest.version ?? 0, sent);
+      return { ...latest, customFields: saved.values, version: saved.version };
     });
   }
 
