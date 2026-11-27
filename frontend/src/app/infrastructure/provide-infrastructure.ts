@@ -13,6 +13,8 @@ import { HttpMaterialRepository } from './http/inventory/material.repository';
 import { HttpRequisitionRepository } from './http/inventory/requisition.repository';
 import { HttpStockMovementRepository } from './http/inventory/stock-movement.repository';
 import { HttpWarehouseRepository } from './http/inventory/warehouse.repository';
+import { HttpPurchaseRepository } from './http/procurement/purchase.repository';
+import { HttpSupplierRepository } from './http/procurement/supplier.repository';
 import { HttpRoleRepository } from './http/people/role.repository';
 import { HttpCompanyRepository } from './http/organization/company.repository';
 import { HttpProgramRepository } from './http/organization/program.repository';
@@ -70,8 +72,8 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: BomNodeRepository, useExisting: HttpBomNodeRepository },
     { provide: MaterialRepository, useExisting: HttpMaterialRepository },
     { provide: StockMovementRepository, useExisting: HttpStockMovementRepository },
-    localRepository(SupplierRepository, 'suppliers'),
-    localRepository(PurchaseRepository, 'purchases'),
+    { provide: SupplierRepository, useExisting: HttpSupplierRepository },
+    { provide: PurchaseRepository, useExisting: HttpPurchaseRepository },
     { provide: WorkstationRepository, useExisting: HttpWorkstationRepository },
     { provide: OperationRepository, useExisting: HttpOperationRepository },
     { provide: DepartmentRepository, useExisting: HttpDepartmentRepository },

@@ -103,13 +103,13 @@ export class SuppliersPage {
 
   protected openEdit(supplier: Supplier): void {
     this.editingId.set(supplier.id);
-    const { id: _id, customFields, ...values } = supplier;
+    const { id: _id, version: _version, customFields, ...values } = supplier;
     this.form.setValue(values);
     this.customValues.set(customFields ?? {});
     this.dialogOpen.set(true);
   }
 
-  protected save(): void {
+  protected async save(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -125,7 +125,11 @@ export class SuppliersPage {
       this.store.update(id, value);
       this.toast.success('تم تحديث بيانات المورد');
     } else {
-      this.store.create(value);
+      const created = await this.store.create(value).catch((error: Error) => {
+      this.toast.error('تعذّرت إضافة المورد', error.message);
+      return null;
+    });
+      if (!created) return;
       this.toast.success('تمت إضافة المورد', value.name);
     }
     this.dialogOpen.set(false);
@@ -139,7 +143,7 @@ export class SuppliersPage {
       danger: true,
     });
     if (!accepted) return;
-    this.store.remove(supplier.id);
+    if (!(await this.store.remove(supplier.id))) return;
     this.toast.info('تم حذف المورد');
   }
 

@@ -180,19 +180,21 @@ export class SupplyRequestsPage implements OnInit {
     this.destination.set(m?.locations[0]?.warehouseId ?? null);
   }
 
-  protected create(): void {
+  protected async create(): Promise<void> {
     const m = this.selected();
     if (!m || this.quantity() <= 0) return;
-    const request = this.purchases.create({
+    const request = await this.purchases.create({
       title: m.name,
-      projectId: null,
-      nodeId: null,
       materialId: m.id,
       warehouseId: this.destination(),
       quantity: this.quantity(),
       unit: m.unit,
       priority: this.priority(),
+    }).catch((error: Error) => {
+      this.toast.error('تعذّر إنشاء طلب التوريد', error.message);
+      return null;
     });
+    if (!request) return;
     this.creating.set(false);
     this.toast.success('تم إنشاء طلب التوريد', `${request.number} — أكمل طلب العروض والشراء حتى فحص الجودة`);
     void this.router.navigate(['/procurement/requests', request.id]);

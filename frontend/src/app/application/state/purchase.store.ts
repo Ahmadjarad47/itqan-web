@@ -6,27 +6,21 @@ import {
   PurchaseRequest,
   PurchaseStage,
   PurchaseStageKey,
+  QualityResult,
   SupplierContact,
   SupplierQuote,
 } from '@domain/models';
-import { PurchaseRepository } from '@domain/ports/repositories';
-import { createPurchaseStages, DEFAULT_CRITERIA, todayIso } from '@domain/rules';
-import { EntityStore, newId } from './entity-store';
+import { PurchaseDraft, PurchaseRepository } from '@domain/ports/repositories';
+import { RemoteEntityStore } from './entity-store';
 
-const EMPTY_QUOTE_DETAILS: Omit<SupplierQuote, 'id' | 'supplierId' | 'unitPrice' | 'leadTimeDays' | 'note'> = {
-  receivedAt: null,
-  channel: 'email',
-  shippingCost: 0,
-  paymentTerms: '',
-  warranty: '',
-  validUntil: null,
-};
+export type NewPurchase = PurchaseDraft;
 
-export type NewPurchase = Pick<PurchaseRequest, 'title' | 'projectId' | 'nodeId' | 'quantity' | 'unit' | 'priority'> &
-  Partial<Pick<PurchaseRequest, 'materialId' | 'warehouseId'>>;
-
+/**
+ * Purchase requests. A component's request is opened by the server when the component is decided as «buy»;
+ * the stages, contacts, quotes and decision matrix are changed through their own commands.
+ */
 @Injectable({ providedIn: 'root' })
-export class PurchaseStore extends EntityStore<PurchaseRequest> {
+export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDraft> {
   protected readonly repository = inject(PurchaseRepository);
 
   readonly byNode = computed(() => {
@@ -37,131 +31,137 @@ export class PurchaseStore extends EntityStore<PurchaseRequest> {
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => b.number.localeCompare(a.number)));
 
-  create(data: NewPurchase): PurchaseRequest {
-    const sequence = this.all().length + 1;
-    return this.insert({
-      materialId: null,
-      warehouseId: null,
-      ...data,
-      id: newId('pr'),
-      number: `PR-${new Date().getFullYear()}-${String(sequence).padStart(3, '0')}`,
-      supplierId: null,
-      unitPrice: null,
-      stages: createPurchaseStages(),
-      contacts: [],
-      quotes: [],
-      mcdm: { criteria: [...DEFAULT_CRITERIA], scores: {} },
-      eta: null,
-      revisedEta: null,
-      qualityResult: null,
-      correctiveAction: '',
-      createdAt: todayIso(),
-    });
+  /** A standalone or supply request; the server numbers it (PR-<year>-NNN). */
+  create(data: NewPurchase): Promise<PurchaseRequest> {
+    return this.add(data);
   }
 
-  update(id: EntityId, changes: Partial<Omit<PurchaseRequest, 'id' | 'stages'>>): void {
-    this.modify(id, changes);
+  /** Planning fields only (title, quantity, unit, priority, warehouse, ETA); the winner and the quality have their own commands. */
+  update(id: EntityId, changes: Partial<Pick<PurchaseRequest, 'title' | 'quantity' | 'unit' | 'priority' | 'warehouseId' | 'eta' | 'revisedEta'>>): void {
+    this.edit(id, changes);
   }
 
-  updateStage(id: EntityId, key: PurchaseStageKey, changes: Partial<Omit<PurchaseStage, 'key'>>): void {
-    this.modify(id, (request) => ({
-      ...request,
-      stages: request.stages.map((stage) => (stage.key === key ? { ...stage, ...changes } : stage)),
-    }));
+  /** Closes or reopens a stage. The warehouse receipt also posts the stock on the server. */
+  updateStage(id: EntityId, key: PurchaseStageKey, changes: Partial<Omit<PurchaseStage, 'key' | 'attachments'>> & { done?: boolean }): void {
+    this.command(
+      id,
+      (request) => ({ ...request, stages: request.stages.map((stage) => (stage.key === key ? { ...stage, ...changes } : stage)) }),
+      (latest) => {
+        const stage = latest.stages.find((s) => s.key === key)!;
+        return this.repository.setStage(latest, key, {
+          done: changes.done ?? stage.done,
+          date: changes.date !== undefined ? changes.date : stage.date,
+          startDate: changes.startDate !== undefined ? changes.startDate : stage.startDate,
+          note: changes.note !== undefined ? changes.note : stage.note,
+        });
+      },
+    );
   }
 
   addStageAttachments(id: EntityId, key: PurchaseStageKey, attachments: readonly Attachment[]): void {
-    this.modify(id, (request) => ({
+    this.patchLocal(id, (request) => ({
       ...request,
-      stages: request.stages.map((stage) =>
-        stage.key === key ? { ...stage, attachments: [...stage.attachments, ...attachments] } : stage,
-      ),
+      stages: request.stages.map((stage) => (stage.key === key ? { ...stage, attachments: [...stage.attachments, ...attachments] } : stage)),
     }));
   }
 
   removeStageAttachment(id: EntityId, key: PurchaseStageKey, attachmentId: EntityId): void {
-    this.modify(id, (request) => ({
+    this.patchLocal(id, (request) => ({
       ...request,
-      stages: request.stages.map((stage) =>
-        stage.key === key ? { ...stage, attachments: stage.attachments.filter((a) => a.id !== attachmentId) } : stage,
-      ),
+      stages: request.stages.map((stage) => (stage.key === key ? { ...stage, attachments: stage.attachments.filter((a) => a.id !== attachmentId) } : stage)),
     }));
   }
 
-  protected override normalize(request: PurchaseRequest): PurchaseRequest {
-    return {
-      ...request,
-      materialId: request.materialId ?? null,
-      warehouseId: request.warehouseId ?? null,
-      contacts: request.contacts ?? [],
-      stages: request.stages.map((stage) => ({ ...stage, startDate: stage.startDate ?? null })),
-      quotes: request.quotes.map((quote) => ({ ...EMPTY_QUOTE_DETAILS, ...quote })),
-    };
-  }
-
-  /** Records the quote and marks the supplier's RFQ contact as replied. */
+  /** Records the quote; the server also marks the supplier's RFQ contact as replied. */
   addQuote(id: EntityId, quote: Omit<SupplierQuote, 'id'>): void {
-    this.modify(id, (request) => ({
-      ...request,
-      quotes: [...request.quotes, { ...quote, id: newId('q') }],
-      contacts: request.contacts.map((c) => (c.supplierId === quote.supplierId ? { ...c, replied: true } : c)),
-    }));
+    this.command(id, null, (latest) => this.repository.addQuote(latest, quote));
   }
 
   updateQuote(id: EntityId, quoteId: EntityId, changes: Partial<Omit<SupplierQuote, 'id' | 'supplierId'>>): void {
-    this.modify(id, (request) => ({
-      ...request,
-      quotes: request.quotes.map((q) => (q.id === quoteId ? { ...q, ...changes } : q)),
-      ...(changes.unitPrice !== undefined && request.quotes.find((q) => q.id === quoteId)?.supplierId === request.supplierId
-        ? { unitPrice: changes.unitPrice }
-        : {}),
-    }));
-  }
-
-  addContact(id: EntityId, contact: Omit<SupplierContact, 'id'>): void {
-    this.modify(id, (request) => ({ ...request, contacts: [...request.contacts, { ...contact, id: newId('c') }] }));
-  }
-
-  updateContact(id: EntityId, contactId: EntityId, changes: Partial<Omit<SupplierContact, 'id'>>): void {
-    this.modify(id, (request) => ({
-      ...request,
-      contacts: request.contacts.map((c) => (c.id === contactId ? { ...c, ...changes } : c)),
-    }));
-  }
-
-  removeContact(id: EntityId, contactId: EntityId): void {
-    this.modify(id, (request) => ({ ...request, contacts: request.contacts.filter((c) => c.id !== contactId) }));
+    const quote = this.find(id)?.quotes.find((q) => q.id === quoteId);
+    if (!quote) return;
+    const { id: _id, ...rest } = quote;
+    this.command(
+      id,
+      (request) => ({ ...request, quotes: request.quotes.map((q) => (q.id === quoteId ? { ...q, ...changes } : q)) }),
+      (latest) => this.repository.updateQuote(latest, quoteId, { ...rest, ...changes }),
+    );
   }
 
   removeQuote(id: EntityId, quoteId: EntityId): void {
-    this.modify(id, (request) => {
-      const { [quoteId]: _removed, ...scores } = request.mcdm.scores;
-      const removedSupplier = request.quotes.find((q) => q.id === quoteId)?.supplierId;
-      return {
-        ...request,
-        quotes: request.quotes.filter((q) => q.id !== quoteId),
-        mcdm: { ...request.mcdm, scores },
-        ...(removedSupplier === request.supplierId ? { supplierId: null, unitPrice: null } : {}),
-      };
-    });
+    this.command(
+      id,
+      (request) => ({ ...request, quotes: request.quotes.filter((q) => q.id !== quoteId) }),
+      (latest) => this.repository.removeQuote(latest, quoteId),
+    );
+  }
+
+  /** Approves a quote as the winner: the supplier and the price follow it. */
+  chooseQuote(id: EntityId, quoteId: EntityId): void {
+    const quote = this.find(id)?.quotes.find((q) => q.id === quoteId);
+    if (!quote) return;
+    this.command(id, { supplierId: quote.supplierId, unitPrice: quote.unitPrice }, (latest) => this.repository.chooseQuote(latest, quoteId));
+  }
+
+  setQuality(id: EntityId, result: QualityResult | null, correctiveAction = ''): void {
+    this.command(id, { qualityResult: result, correctiveAction }, (latest) => this.repository.setQuality(latest, result, correctiveAction));
+  }
+
+  addContact(id: EntityId, contact: Omit<SupplierContact, 'id'>): void {
+    this.command(id, null, (latest) => this.repository.addContact(latest, contact));
+  }
+
+  updateContact(id: EntityId, contactId: EntityId, changes: Partial<Omit<SupplierContact, 'id'>>): void {
+    const contact = this.find(id)?.contacts.find((c) => c.id === contactId);
+    if (!contact) return;
+    const { id: _id, ...rest } = contact;
+    this.command(
+      id,
+      (request) => ({ ...request, contacts: request.contacts.map((c) => (c.id === contactId ? { ...c, ...changes } : c)) }),
+      (latest) => this.repository.updateContact(latest, contactId, { ...rest, ...changes }),
+    );
+  }
+
+  removeContact(id: EntityId, contactId: EntityId): void {
+    this.command(
+      id,
+      (request) => ({ ...request, contacts: request.contacts.filter((c) => c.id !== contactId) }),
+      (latest) => this.repository.removeContact(latest, contactId),
+    );
   }
 
   setScore(id: EntityId, quoteId: EntityId, criterionId: EntityId, score: number): void {
     const value = Math.min(10, Math.max(0, Math.round(score) || 0));
-    this.modify(id, (request) => ({
-      ...request,
-      mcdm: {
-        ...request.mcdm,
-        scores: { ...request.mcdm.scores, [quoteId]: { ...request.mcdm.scores[quoteId], [criterionId]: value } },
-      },
-    }));
+    this.command(
+      id,
+      (request) => ({
+        ...request,
+        mcdm: { ...request.mcdm, scores: { ...request.mcdm.scores, [quoteId]: { ...request.mcdm.scores[quoteId], [criterionId]: value } } },
+      }),
+      (latest) => this.repository.setMcdm(latest, latest.mcdm),
+    );
   }
 
   setCriteria(id: EntityId, criteria: readonly McdmCriterion[]): void {
-    this.modify(id, (request) => ({ ...request, mcdm: { ...request.mcdm, criteria } }));
+    this.command(
+      id,
+      (request) => ({ ...request, mcdm: { ...request.mcdm, criteria } }),
+      (latest) => this.repository.setMcdm(latest, latest.mcdm),
+    );
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((request) => request.id === id);
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((request) => request.id === id);
+  }
+
+  /** The server removed or detached these components' requests together with them. */
+  forgetNodes(nodeIds: readonly EntityId[]): void {
+    const ids = new Set(nodeIds);
+    this.state.update((items) => items.filter((request) => !request.nodeId || !ids.has(request.nodeId)));
+  }
+
+  private patchLocal(id: EntityId, change: (request: PurchaseRequest) => PurchaseRequest): void {
+    const current = this.find(id);
+    if (current) this.replaceLocal(id, change(current));
   }
 }

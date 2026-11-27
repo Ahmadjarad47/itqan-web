@@ -44,24 +44,19 @@ export class ProjectSetupUseCase {
     return project;
   }
 
-  /** Deletes a component with its subtree (the server also removes its routings, tasks and unstarted purchases). */
-  removeComponent(node: BomNode): void {
-    this.cleanUp(this.bom.removeSubtree(node.id));
+  /** Deletes a component with its subtree (the server also removes its routings, tasks and unstarted purchases). False when refused. */
+  async removeComponent(node: BomNode): Promise<boolean> {
+    const removed = await this.bom.removeSubtree(node.id);
+    if (!removed.length) return false;
+    await this.cleanUp(removed);
+    return true;
   }
 
-  /** Clears what hangs on the removed components in the stores that are not connected to the server yet. */
-  private cleanUp(removed: readonly EntityId[]): void {
+  /** Clears what hangs on the removed components in the stores that are not connected to the server yet and reads the purchases again. */
+  private async cleanUp(removed: readonly EntityId[]): Promise<void> {
     this.routing.removeForNodes(removed);
     this.tasks.removeForNodes(removed);
-    for (const id of removed) {
-      const request = this.purchases.byNode().get(id);
-      if (!request) continue;
-      if (request.stages.some((s) => s.done)) {
-        this.purchases.update(request.id, { nodeId: null, projectId: null });
-      } else {
-        this.purchases.remove(request.id);
-      }
-    }
+    await this.purchases.load().catch(() => undefined);
   }
 
   /** False when the server refuses (for example a project already in production). */
@@ -70,7 +65,7 @@ export class ProjectSetupUseCase {
     if (!(await this.projects.remove(projectId))) return false;
     const removed = this.bom.all().filter((node) => node.projectId === projectId).map((node) => node.id);
     this.bom.forgetProject(projectId);
-    this.cleanUp(removed);
+    await this.cleanUp(removed);
     this.models.forgetProject(projectId);
     return true;
   }

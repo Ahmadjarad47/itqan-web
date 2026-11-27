@@ -119,12 +119,17 @@ export class PurchaseListPage {
     this.creating.set(true);
   }
 
-  protected create(): void {
+  protected async create(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    const request = this.purchases.create({ ...this.form.getRawValue(), projectId: null, nodeId: null });
+    const { title, quantity, unit, priority } = this.form.getRawValue();
+    const request = await this.purchases.create({ title, quantity, unit, priority }).catch((error: Error) => {
+      this.toast.error('تعذّر فتح سجل الشراء', error.message);
+      return null;
+    });
+    if (!request) return;
     this.creating.set(false);
     this.toast.success('تم فتح سجل شراء مستقل', request.number);
     void this.router.navigate(['/procurement/requests', request.id]);

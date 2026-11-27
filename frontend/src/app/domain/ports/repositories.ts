@@ -12,10 +12,13 @@ import {
   IsoDate,
   Material,
   MaterialAssignment,
+  McdmMatrix,
   Program,
   Project,
   ProjectModel,
   PurchaseRequest,
+  PurchaseStageKey,
+  QualityResult,
   ReceiptSource,
   Requisition,
   RequisitionLine,
@@ -28,6 +31,8 @@ import {
   StockMovement,
   StockMovementType,
   Supplier,
+  SupplierContact,
+  SupplierQuote,
   Unit,
   Warehouse,
   WorkTask,
@@ -147,8 +152,30 @@ export abstract class StockMovementRepository {
   abstract issue(input: IssueInput): Promise<StockPosted>;
   abstract transfer(input: TransferInput): Promise<StockPosted>;
 }
-export abstract class SupplierRepository extends Repository<Supplier> {}
-export abstract class PurchaseRepository extends Repository<PurchaseRequest> {}
+export abstract class SupplierRepository extends RemoteRepository<Supplier> {}
+/** A standalone or supply request; component requests are opened by the server when a component is decided as «buy». */
+export type PurchaseDraft = Pick<PurchaseRequest, 'title' | 'quantity' | 'unit' | 'priority'> & Partial<Pick<PurchaseRequest, 'materialId' | 'warehouseId'>>;
+
+export interface PurchaseStageChange {
+  readonly done: boolean;
+  readonly date?: IsoDate | null;
+  readonly startDate?: IsoDate | null;
+  readonly note?: string | null;
+}
+
+export abstract class PurchaseRepository extends RemoteRepository<PurchaseRequest, PurchaseDraft> {
+  abstract get(id: EntityId): Promise<PurchaseRequest>;
+  abstract setStage(purchase: PurchaseRequest, key: PurchaseStageKey, change: PurchaseStageChange): Promise<PurchaseRequest>;
+  abstract setMcdm(purchase: PurchaseRequest, mcdm: McdmMatrix): Promise<PurchaseRequest>;
+  abstract setQuality(purchase: PurchaseRequest, result: QualityResult | null, correctiveAction: string): Promise<PurchaseRequest>;
+  abstract addQuote(purchase: PurchaseRequest, quote: Omit<SupplierQuote, 'id'>): Promise<PurchaseRequest>;
+  abstract updateQuote(purchase: PurchaseRequest, quoteId: EntityId, quote: Omit<SupplierQuote, 'id'>): Promise<PurchaseRequest>;
+  abstract removeQuote(purchase: PurchaseRequest, quoteId: EntityId): Promise<PurchaseRequest>;
+  abstract chooseQuote(purchase: PurchaseRequest, quoteId: EntityId): Promise<PurchaseRequest>;
+  abstract addContact(purchase: PurchaseRequest, contact: Omit<SupplierContact, 'id'>): Promise<PurchaseRequest>;
+  abstract updateContact(purchase: PurchaseRequest, contactId: EntityId, contact: Omit<SupplierContact, 'id'>): Promise<PurchaseRequest>;
+  abstract removeContact(purchase: PurchaseRequest, contactId: EntityId): Promise<PurchaseRequest>;
+}
 export abstract class WorkstationRepository extends RemoteRepository<Workstation> {}
 export interface OperationDraft {
   /** The component whose route the operation joins; the server fills the rest with the new-operation defaults. */

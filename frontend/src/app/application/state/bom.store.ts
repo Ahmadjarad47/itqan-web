@@ -76,10 +76,9 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
   }
 
   /** Removes the node together with its whole subtree. The server deletes the subtree from its top node. */
-  removeSubtree(id: EntityId): EntityId[] {
+  async removeSubtree(id: EntityId): Promise<EntityId[]> {
     const ids = new Set([id, ...this.tree().descendants(id).map((node) => node.id)]);
-    void this.drop((node) => ids.has(node.id));
-    return [...ids];
+    return (await this.drop((node) => ids.has(node.id))) ? [...ids] : [];
   }
 
   /** The server deleted the project's components with it: drop them from the screen only. */

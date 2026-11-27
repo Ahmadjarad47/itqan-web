@@ -1,23 +1,24 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { EntityId, Supplier } from '@domain/models';
 import { SupplierRepository } from '@domain/ports/repositories';
-import { EntityStore, newId } from './entity-store';
+import { RemoteEntityStore } from './entity-store';
 
 @Injectable({ providedIn: 'root' })
-export class SupplierStore extends EntityStore<Supplier> {
+export class SupplierStore extends RemoteEntityStore<Supplier> {
   protected readonly repository = inject(SupplierRepository);
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.name.localeCompare(b.name, 'ar')));
 
-  create(data: Omit<Supplier, 'id'>): Supplier {
-    return this.insert({ ...data, id: newId('s') });
+  create(data: Omit<Supplier, 'id' | 'version'>): Promise<Supplier> {
+    return this.add(data);
   }
 
-  update(id: EntityId, changes: Partial<Omit<Supplier, 'id'>>): void {
-    this.modify(id, changes);
+  update(id: EntityId, changes: Partial<Omit<Supplier, 'id' | 'version'>>): void {
+    this.edit(id, changes);
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((supplier) => supplier.id === id);
+  /** False when the server refuses (for example the supplier is used by a purchase request). */
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((supplier) => supplier.id === id);
   }
 }

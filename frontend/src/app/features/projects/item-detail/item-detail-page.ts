@@ -213,9 +213,9 @@ export class ItemDetailPage {
     this.bom.setMaterials(this.nodeId(), (this.node()?.materials ?? []).filter((m) => m.materialId !== materialId));
   }
 
-  protected decide(decision: SourcingDecision): void {
+  protected async decide(decision: SourcingDecision): Promise<void> {
     if (this.node()?.decision === decision) return;
-    const outcome = this.sourcing.decide(this.nodeId(), decision);
+    const outcome = await this.sourcing.decide(this.nodeId(), decision);
     if (decision === 'buy') {
       this.toast.success(
         'تم تحويل المكون إلى حوض الشراء',
@@ -241,7 +241,7 @@ export class ItemDetailPage {
     });
     if (!accepted) return;
     const parentId = node.parentId;
-    this.setup.removeComponent(node);
+    if (!(await this.setup.removeComponent(node))) return;
     this.toast.info('تم حذف المكون');
     void this.router.navigate(['/projects', this.projectId()], {
       queryParams: parentId === this.project()?.rootNodeId ? {} : { node: parentId },

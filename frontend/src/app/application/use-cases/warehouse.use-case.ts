@@ -27,13 +27,15 @@ export class WarehouseUseCase {
    * final stage («الاستلام في المستودع») is closed at the same time.
    */
   async receive(input: ReceiptInput): Promise<boolean> {
-    const movement = await this.inventory.receive(input);
-    if (!movement) return false;
     const request = this.purchases.find(input.purchaseId);
     if (request && !isStageDone(request, 'warehouseReceipt')) {
+      // The server posts the receipt itself when this last stage closes (quantity, price and warehouse of the request).
       this.purchases.updateStage(request.id, 'warehouseReceipt', { done: true, date: input.date });
+      await this.purchases.settled();
+      await this.inventory.reload();
+      return isStageDone(this.purchases.find(request.id) ?? request, 'warehouseReceipt');
     }
-    return true;
+    return !!(await this.inventory.receive(input));
   }
 
   /** Issues the prepared lines of a requisition from the places chosen; the server posts the stock and closes it. */

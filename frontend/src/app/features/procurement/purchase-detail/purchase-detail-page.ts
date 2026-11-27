@@ -151,7 +151,7 @@ export class PurchaseDetailPage {
   }
 
   protected setCorrectiveAction(text: string): void {
-    this.purchases.update(this.requestId(), { correctiveAction: text });
+    this.purchases.setQuality(this.requestId(), this.request()?.qualityResult ?? null, text);
   }
 
   protected async remove(): Promise<void> {
@@ -162,7 +162,7 @@ export class PurchaseDetailPage {
       danger: true,
     });
     if (!accepted) return;
-    this.purchases.remove(this.requestId());
+    if (!(await this.purchases.remove(this.requestId()))) return;
     this.toast.info('تم حذف الطلب');
     void this.router.navigate(['/procurement/requests']);
   }
