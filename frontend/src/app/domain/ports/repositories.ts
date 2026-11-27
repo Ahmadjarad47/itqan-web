@@ -2,12 +2,14 @@ import {
   BomNode,
   CatalogOption,
   CompanyProfile,
+  Discipline,
   CustomFieldDefinition,
   Department,
   Employee,
   Entity,
   EntityId,
   Material,
+  MaterialAssignment,
   Program,
   Project,
   ProjectModel,
@@ -18,6 +20,7 @@ import {
   RoutingOperation,
   StockMovement,
   Supplier,
+  Unit,
   WorkTask,
   Warehouse,
   Workstation,
@@ -44,10 +47,32 @@ export abstract class RemoteRepository<T extends Entity, TDraft = Omit<T, 'id' |
   abstract delete(entity: T): Promise<void>;
 }
 
-export type ProjectDraft = Pick<Project, 'code' | 'name' | 'customer' | 'programId' | 'productionQuantity' | 'dueDate'>;
+export type ProjectDraft = Pick<Project, 'code' | 'name' | 'customer' | 'programId' | 'productionQuantity' | 'dueDate'> & {
+  /** Discipline and description of the project's level 0 node, which the server creates with it. */
+  readonly discipline: Discipline;
+  readonly description: string;
+};
 
 export abstract class ProjectRepository extends RemoteRepository<Project, ProjectDraft> {}
-export abstract class BomNodeRepository extends Repository<BomNode> {}
+export interface BomNodeDraft {
+  readonly parentId: EntityId;
+  /** Left empty, the server suggests the next code. */
+  readonly code: string;
+  readonly name: string;
+  readonly description: string;
+  readonly discipline: Discipline;
+  readonly ownerId: EntityId | null;
+  readonly quantity: number;
+  readonly unit: Unit;
+}
+
+export abstract class BomNodeRepository extends RemoteRepository<BomNode, BomNodeDraft> {
+  /** Reads one component in full (the tree list leaves out description, materials and custom fields). */
+  abstract get(id: EntityId): Promise<BomNode>;
+  /** Saves only the fields in `changes`, on top of the server's current copy. */
+  abstract updateFields(node: BomNode, changes: Partial<BomNode>): Promise<BomNode>;
+  abstract setMaterials(node: BomNode, materials: readonly MaterialAssignment[]): Promise<BomNode>;
+}
 export abstract class MaterialRepository extends Repository<Material> {}
 export abstract class StockMovementRepository extends Repository<StockMovement> {}
 export abstract class SupplierRepository extends Repository<Supplier> {}

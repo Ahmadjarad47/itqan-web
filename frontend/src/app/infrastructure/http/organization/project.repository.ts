@@ -45,6 +45,8 @@ export class HttpProjectRepository extends HttpRepository<Project, ProjectDto, P
       programId: draft.programId,
       productionQuantity: draft.productionQuantity,
       dueDate: draft.dueDate,
+      discipline: draft.discipline,
+      description: draft.description,
     };
   }
 

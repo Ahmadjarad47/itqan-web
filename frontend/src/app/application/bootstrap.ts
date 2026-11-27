@@ -39,7 +39,7 @@ export class ApplicationState {
     [inject(ProjectStore), ['projects.view']],
     [inject(ProgramStore), ['projects.view']],
     [inject(ProjectModelStore), ['projects.view']],
-    [inject(BomStore)],
+    [inject(BomStore), ['projects.view']],
     [inject(InventoryStore)],
     [inject(SupplierStore)],
     [inject(PurchaseStore)],

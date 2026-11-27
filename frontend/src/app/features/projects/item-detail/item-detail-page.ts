@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, effect, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
@@ -136,6 +136,11 @@ export class ItemDetailPage {
   protected readonly availableMaterials = computed(() => {
     const assigned = new Set(this.node()?.materials.map((m) => m.materialId));
     return this.inventory.all().filter((m) => m.kind !== 'purchased' && !assigned.has(m.id));
+  });
+
+  private readonly loadFull = effect(() => {
+    const id = this.nodeId();
+    untracked(() => void this.bom.refresh(id));
   });
 
   protected filesOf(kind: AttachmentKind): readonly Attachment[] {

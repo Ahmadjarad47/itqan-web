@@ -5,6 +5,7 @@ import { apiInterceptor } from './http/api.interceptor';
 import { HttpAuthGateway } from './http/http-auth.gateway';
 import { HttpDepartmentRepository } from './http/people/department.repository';
 import { HttpEmployeeRepository } from './http/people/employee.repository';
+import { HttpBomNodeRepository } from './http/bom/bom-node.repository';
 import { HttpRoleRepository } from './http/people/role.repository';
 import { HttpCompanyRepository } from './http/organization/company.repository';
 import { HttpProgramRepository } from './http/organization/program.repository';
@@ -59,7 +60,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: AuthGateway, useExisting: HttpAuthGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },
-    localRepository(BomNodeRepository, 'nodes'),
+    { provide: BomNodeRepository, useExisting: HttpBomNodeRepository },
     localRepository(MaterialRepository, 'materials'),
     localRepository(StockMovementRepository, 'movements'),
     localRepository(SupplierRepository, 'suppliers'),

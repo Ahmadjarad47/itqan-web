@@ -37,18 +37,20 @@ export class ProjectSetupUseCase {
       programId: draft.programId,
       productionQuantity: Math.max(1, draft.productionQuantity),
       dueDate: draft.dueDate,
+      discipline: draft.discipline,
+      description: draft.description,
     });
-    this.bom.createRoot(
-      project.id,
-      { code: draft.code, name: draft.name, description: draft.description, discipline: draft.discipline, quantity: 1, unit: 'pcs', image: draft.image },
-      project.rootNodeId,
-    );
+    await this.bom.adoptRoot(project.rootNodeId);
     return project;
   }
 
-  /** Deletes a component with its subtree, routings, tasks and unstarted purchases. */
+  /** Deletes a component with its subtree (the server also removes its routings, tasks and unstarted purchases). */
   removeComponent(node: BomNode): void {
-    const removed = this.bom.removeSubtree(node.id);
+    this.cleanUp(this.bom.removeSubtree(node.id));
+  }
+
+  /** Clears what hangs on the removed components in the stores that are not connected to the server yet. */
+  private cleanUp(removed: readonly EntityId[]): void {
     this.routing.removeForNodes(removed);
     this.tasks.removeForNodes(removed);
     for (const id of removed) {
@@ -66,8 +68,9 @@ export class ProjectSetupUseCase {
   async removeProject(projectId: EntityId): Promise<boolean> {
     const project = this.projects.find(projectId);
     if (!(await this.projects.remove(projectId))) return false;
-    const root = this.bom.find(project?.rootNodeId);
-    if (root) this.removeComponent(root);
+    const removed = this.bom.all().filter((node) => node.projectId === projectId).map((node) => node.id);
+    this.bom.forgetProject(projectId);
+    this.cleanUp(removed);
     this.models.forgetProject(projectId);
     return true;
   }

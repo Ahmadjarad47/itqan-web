@@ -105,7 +105,7 @@ export class AddComponentDialog {
     });
   }
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -116,7 +116,11 @@ export class AddComponentDialog {
       this.toast.error('رمز الجزء مستخدم مسبقاً', 'يجب أن يكون معرف الجزء فريداً');
       return;
     }
-    const node = this.bom.addChild(this.parentId(), { ...value, code, ownerId: value.ownerId || null });
+    const node = await this.bom.addChild(this.parentId(), { ...value, code, ownerId: value.ownerId || null }).catch((error: Error) => {
+      this.toast.error('تعذّرت إضافة المكون', error.message);
+      return null;
+    });
+    if (!node) return;
     this.toast.success('تمت إضافة المكون', `${node.code} — ${node.name}`);
     this.open.set(false);
     this.created.emit(node);
