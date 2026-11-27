@@ -45,7 +45,7 @@ export class ApplicationState {
     [inject(PurchaseStore), ['procurement.view', 'inventory.view']],
     [inject(WorkstationStore), ['production.view']],
     [inject(RoutingStore), ['production.view']],
-    [inject(TaskStore)],
+    [inject(TaskStore), ['tasks.manage', 'tasks.own']],
     [inject(CustomFieldStore)],
     [inject(WarehouseStore), ['inventory.view']],
     [inject(CatalogOptionStore), ['inventory.view']],

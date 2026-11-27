@@ -85,4 +85,6 @@ export interface WorkTask extends Entity {
   readonly progress: readonly TaskProgressEntry[];
   readonly history: readonly TaskEvent[];
   readonly createdAt: IsoDateTime;
+  /** Messages from others the signed-in employee has not read yet (the server counts them for the caller). */
+  readonly unread?: number;
 }

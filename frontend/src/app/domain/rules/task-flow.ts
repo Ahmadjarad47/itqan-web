@@ -28,6 +28,7 @@ export function isTaskOverdue(task: WorkTask, today: IsoDate): boolean {
 
 /** Messages written by others since the user last opened the task chat. */
 export function unreadMessages(task: WorkTask, userId: EntityId): number {
+  if (task.unread !== undefined) return task.unread;
   const readAt = task.chatReadAt[userId] ?? '';
   return task.messages.filter((m) => m.authorId !== userId && m.at > readAt).length;
 }

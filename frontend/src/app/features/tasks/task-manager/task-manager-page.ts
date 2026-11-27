@@ -24,7 +24,6 @@ import { PURCHASE_STAGES, todayIso, unreadMessages } from '@domain/rules';
 import { TaskChat } from '../shared/task-chat';
 
 type TaskScope = 'project' | 'standalone';
-const PROCUREMENT_DEPARTMENT = 'd-procurement';
 import { ArDatePipe, NumPipe } from '@shared/pipes/format.pipes';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
@@ -200,7 +199,7 @@ export class TaskManagerPage {
         ...(dept ? { departmentId: dept } : {}),
       });
     } else if (activity.startsWith('pr:')) {
-      const dept = this.departments.all().find((d) => d.id === PROCUREMENT_DEPARTMENT);
+      const dept = this.departments.all().find((d) => d.name.includes('المشتريات'));
       this.form.patchValue({ targetQuantity: 1, ...(dept ? { departmentId: dept.id } : {}) });
     } else if (activity === 'custom') {
       this.form.patchValue({ targetQuantity: 1 });
@@ -212,7 +211,7 @@ export class TaskManagerPage {
     this.creating.set(true);
   }
 
-  protected send(): void {
+  protected async send(): Promise<void> {
     const value = this.form.getRawValue();
     const standalone = value.scope === 'standalone';
     const missing =
@@ -230,7 +229,7 @@ export class TaskManagerPage {
     }
     const activity = standalone ? 'custom' : value.activity;
     const kind: TaskKind = activity.startsWith('op:') ? 'operation' : activity.startsWith('pr:') ? 'purchase' : 'custom';
-    const task = this.tasks.create({
+    const task = await this.tasks.create({
       kind,
       projectId: standalone ? null : value.projectId,
       nodeId: standalone ? null : value.nodeId,
@@ -246,7 +245,11 @@ export class TaskManagerPage {
       end: value.end,
       notes: value.notes,
       targetQuantity: kind === 'operation' ? value.targetQuantity : 1,
+    }).catch((error: Error) => {
+      this.toast.error('تعذّر إرسال المهمة', error.message);
+      return null;
     });
+    if (!task) return;
     this.creating.set(false);
     this.toast.success('تم إرسال المهمة', `${task.number} إلى ${this.employees.find(task.assigneeId)?.name}`);
   }

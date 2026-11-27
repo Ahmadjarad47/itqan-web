@@ -20,6 +20,7 @@ import {
   PurchaseStageKey,
   QualityResult,
   ReceiptSource,
+  RejectReason,
   Requisition,
   RequisitionLine,
   RequisitionStatus,
@@ -33,6 +34,7 @@ import {
   Supplier,
   SupplierContact,
   SupplierQuote,
+  TaskMessage,
   Unit,
   Warehouse,
   WorkTask,
@@ -195,7 +197,27 @@ export abstract class EmployeeRepository extends RemoteRepository<Employee, Empl
   abstract setActive(employee: Employee, active: boolean): Promise<Employee>;
   abstract resetPassword(employee: Employee, newPassword: string): Promise<Employee>;
 }
-export abstract class TaskRepository extends Repository<WorkTask> {}
+export type TaskDraft = Pick<
+  WorkTask,
+  'kind' | 'projectId' | 'nodeId' | 'operationId' | 'purchaseId' | 'purchaseStage' | 'title' | 'description' | 'createdById' | 'departmentId' | 'assigneeId' | 'start' | 'end' | 'notes' | 'targetQuantity'
+>;
+
+export abstract class TaskRepository extends RemoteRepository<WorkTask, TaskDraft> {
+  abstract get(id: EntityId): Promise<WorkTask>;
+  abstract listManaged(): Promise<WorkTask[]>;
+  abstract listMine(): Promise<WorkTask[]>;
+  abstract seen(task: WorkTask): Promise<WorkTask>;
+  abstract accept(task: WorkTask): Promise<WorkTask>;
+  abstract start(task: WorkTask): Promise<WorkTask>;
+  abstract complete(task: WorkTask): Promise<WorkTask>;
+  abstract logProgress(task: WorkTask, completedQuantity: number, qualityOk: boolean, note: string): Promise<WorkTask>;
+  abstract returnTask(task: WorkTask, reason: RejectReason, note: string): Promise<WorkTask>;
+  abstract resend(task: WorkTask, departmentId: EntityId, assigneeId: EntityId, note: string): Promise<WorkTask>;
+  abstract setArchived(task: WorkTask, archived: boolean): Promise<WorkTask>;
+  abstract messages(taskId: EntityId): Promise<TaskMessage[]>;
+  abstract postMessage(taskId: EntityId, text: string): Promise<TaskMessage>;
+  abstract markRead(taskId: EntityId): Promise<void>;
+}
 export interface RoleDraft {
   readonly name: string;
   readonly description: string;

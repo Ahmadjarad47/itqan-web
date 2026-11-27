@@ -1,129 +1,129 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { EntityId, RejectReason, TaskProgressEntry, TaskStatus, WorkTask } from '@domain/models';
-import { TaskRepository } from '@domain/ports/repositories';
-import { canTransition, nowIso, unreadMessages } from '@domain/rules';
-import { EntityStore, newId } from './entity-store';
+import { TaskDraft, TaskRepository } from '@domain/ports/repositories';
+import { canTransition, nowIso } from '@domain/rules';
+import { AuthorizationService } from '../auth/authorization.service';
+import { RemoteEntityStore } from './entity-store';
 
-export type NewTask = Pick<
-  WorkTask,
-  | 'kind'
-  | 'projectId'
-  | 'nodeId'
-  | 'operationId'
-  | 'purchaseId'
-  | 'purchaseStage'
-  | 'title'
-  | 'description'
-  | 'createdById'
-  | 'departmentId'
-  | 'assigneeId'
-  | 'start'
-  | 'end'
-  | 'notes'
-  | 'targetQuantity'
->;
+export type NewTask = TaskDraft;
 
+/** Tasks sent to employees. The server keeps the lifecycle and the link with the routing operation or purchase stage. */
 @Injectable({ providedIn: 'root' })
-export class TaskStore extends EntityStore<WorkTask> {
+export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
   protected readonly repository = inject(TaskRepository);
+  private readonly auth = inject(AuthorizationService);
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   readonly active = computed(() => this.sorted().filter((task) => !task.archived));
   readonly archived = computed(() => this.sorted().filter((task) => task.archived));
+
+  /** A manager sees every task; an employee sees their own. */
+  protected override fetchAll(): Promise<WorkTask[]> {
+    return this.auth.can('tasks.manage') ? this.repository.listManaged() : this.repository.listMine();
+  }
 
   forAssignee(employeeId: EntityId): readonly WorkTask[] {
     return this.active().filter((task) => task.assigneeId === employeeId);
   }
 
   protected override normalize(task: WorkTask): WorkTask {
-    return {
-      ...task,
-      kind: task.kind ?? (task.operationId ? 'operation' : 'custom'),
-      purchaseId: task.purchaseId ?? null,
-      purchaseStage: task.purchaseStage ?? null,
-      title: task.title ?? '',
-      description: task.description ?? '',
-      createdById: task.createdById ?? null,
-      messages: task.messages ?? [],
-      chatReadAt: task.chatReadAt ?? {},
-    };
+    return { ...task, messages: task.messages ?? [], chatReadAt: task.chatReadAt ?? {} };
   }
 
-  create(data: NewTask): WorkTask {
-    const at = nowIso();
-    return this.insert({
-      ...data,
-      id: newId('t'),
-      number: `TSK-${101 + this.all().length}`,
-      status: 'sent',
-      archived: false,
-      seenByAssignee: false,
-      rejectReason: null,
-      rejectNote: '',
-      progress: [],
-      messages: [],
-      chatReadAt: {},
-      history: [{ status: 'sent', at, note: '' }],
-      createdAt: at,
-    });
+  create(data: NewTask): Promise<WorkTask> {
+    return this.add(data);
   }
 
+  /** accepted → active → completed. Returns false when the move is not allowed from the task's current status. */
   transition(id: EntityId, status: TaskStatus, note = ''): boolean {
     const task = this.find(id);
     if (!task || !canTransition(task.status, status)) return false;
-    this.modify(id, {
-      status,
-      seenByAssignee: status === 'sent' ? false : task.seenByAssignee,
-      history: [...task.history, { status, at: nowIso(), note }],
-    });
-    return true;
+    const change = { status, history: [...task.history, { status, at: nowIso(), note }] };
+    switch (status) {
+      case 'accepted':
+        this.command(id, change, (latest) => this.repository.accept(latest));
+        return true;
+      case 'active':
+        this.command(id, change, (latest) => this.repository.start(latest));
+        return true;
+      case 'completed':
+        this.command(id, change, (latest) => this.repository.complete(latest));
+        return true;
+      default:
+        return false;
+    }
   }
 
+  /** The assignee returns the task with a reason. */
   reject(id: EntityId, reason: RejectReason, note: string): boolean {
-    if (!this.transition(id, 'rejected', note)) return false;
-    this.modify(id, { rejectReason: reason, rejectNote: note });
+    const task = this.find(id);
+    if (!task || !canTransition(task.status, 'rejected')) return false;
+    this.command(
+      id,
+      { status: 'rejected', rejectReason: reason, rejectNote: note, history: [...task.history, { status: 'rejected', at: nowIso(), note }] },
+      (latest) => this.repository.returnTask(latest, reason, note),
+    );
     return true;
   }
 
   /** Manager re-sends a returned task, optionally to another department/person. */
   reassign(id: EntityId, departmentId: EntityId, assigneeId: EntityId): void {
-    this.modify(id, { departmentId, assigneeId, rejectReason: null, rejectNote: '' });
-    this.transition(id, 'sent', 'إعادة إسناد');
+    this.command(id, { departmentId, assigneeId, rejectReason: null, rejectNote: '', status: 'sent' }, (latest) =>
+      this.repository.resend(latest, departmentId, assigneeId, 'إعادة إسناد'),
+    );
   }
 
+  /** Logs a batch of work (only while the task is active). The server also raises the operation's progress. */
   addProgress(id: EntityId, entry: Omit<TaskProgressEntry, 'id' | 'at'>): WorkTask | undefined {
-    return this.modify(id, (task) => ({
-      ...task,
-      progress: [...task.progress, { ...entry, id: newId('tp'), at: nowIso() }],
-    }));
+    return this.command(
+      id,
+      (task) => ({ ...task, progress: [...task.progress, { ...entry, id: `pending-${task.progress.length}`, at: nowIso() }] }),
+      (latest) => this.repository.logProgress(latest, entry.completedQuantity, entry.qualityOk, entry.note),
+    );
   }
 
-  postMessage(id: EntityId, authorId: EntityId, text: string): void {
+  /** Reads the chat of one task (when its conversation opens). */
+  async loadMessages(id: EntityId): Promise<void> {
+    const task = this.find(id);
+    if (!task) return;
+    try {
+      this.replaceLocal(id, { ...task, messages: await this.repository.messages(id) });
+    } catch {
+      // The chat is read again the next time it opens.
+    }
+  }
+
+  async postMessage(id: EntityId, authorId: EntityId, text: string): Promise<void> {
     const body = text.trim();
     if (!body) return;
-    this.modify(id, (task) => ({
-      ...task,
-      messages: [...task.messages, { id: newId('tm'), authorId, at: nowIso(), text: body }],
-      chatReadAt: { ...task.chatReadAt, [authorId]: nowIso() },
-    }));
+    try {
+      const message = await this.repository.postMessage(id, body);
+      const task = this.find(id);
+      if (task) this.replaceLocal(id, { ...task, messages: [...task.messages, message], unread: 0, chatReadAt: { ...task.chatReadAt, [authorId]: nowIso() } });
+    } catch (error) {
+      await this.recover(error);
+    }
   }
 
   markChatRead(id: EntityId, userId: EntityId): void {
     const task = this.find(id);
-    if (!task || !userId || unreadMessages(task, userId) === 0) return;
-    this.modify(id, { chatReadAt: { ...task.chatReadAt, [userId]: nowIso() } });
+    if (!task || !userId || !(task.unread ?? 0)) return;
+    this.replaceLocal(id, { ...task, unread: 0, chatReadAt: { ...task.chatReadAt, [userId]: nowIso() } });
+    void this.repository.markRead(id).catch(() => undefined);
   }
 
+  /** Opening a new task clears the assignee's «new task» notice. */
   markSeen(id: EntityId): void {
-    if (this.find(id)?.seenByAssignee === false) this.modify(id, { seenByAssignee: true });
+    if (this.find(id)?.seenByAssignee === false) this.command(id, { seenByAssignee: true }, (latest) => this.repository.seen(latest));
   }
 
   setArchived(id: EntityId, archived: boolean): void {
-    this.modify(id, { archived });
+    this.command(id, { archived }, (latest) => this.repository.setArchived(latest, archived));
   }
 
+  /** The server removed these components' tasks with them: drop them from the screen only. */
   removeForNodes(nodeIds: readonly EntityId[]): void {
     const ids = new Set(nodeIds);
-    this.removeWhere((task) => !!task.nodeId && ids.has(task.nodeId));
+    this.state.update((items) => items.filter((task) => !task.nodeId || !ids.has(task.nodeId)));
   }
 }

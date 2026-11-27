@@ -1,16 +1,19 @@
 import { inject, Injectable } from '@angular/core';
 import { EntityId } from '@domain/models';
-import { taskProgress } from '@domain/rules';
+import { InventoryStore } from '../state/inventory.store';
 import { RoutingStore } from '../state/routing.store';
 import { TaskStore } from '../state/task.store';
-import { ProductionUseCase } from './production.use-case';
 
-/** Employee task lifecycle, kept in sync with the routing operation it executes. */
+/**
+ * Employee task lifecycle. The server keeps the routing operation in step: logged work raises its progress,
+ * and completing an operation task completes the operation and posts its consumables to the warehouse.
+ * The operation and the stock are read again once the task's change has been saved.
+ */
 @Injectable({ providedIn: 'root' })
 export class TaskWorkflowUseCase {
   private readonly tasks = inject(TaskStore);
   private readonly routing = inject(RoutingStore);
-  private readonly production = inject(ProductionUseCase);
+  private readonly inventory = inject(InventoryStore);
 
   accept(taskId: EntityId): boolean {
     return this.tasks.transition(taskId, 'accepted');
@@ -22,21 +25,21 @@ export class TaskWorkflowUseCase {
 
   logProgress(taskId: EntityId, completedQuantity: number, qualityOk: boolean, note: string): void {
     const task = this.tasks.addProgress(taskId, { completedQuantity, qualityOk, note });
-    if (!task) return;
-    const op = this.routing.find(task.operationId);
-    if (op && !op.completed) {
-      this.routing.update(op.id, {
-        progressPercent: Math.max(op.progressPercent, Math.round(taskProgress(task))),
-        qcStatus: qualityOk ? op.qcStatus : 'rejected',
-        qcNote: qualityOk ? op.qcNote : note,
-      });
-    }
+    if (task?.operationId && task.nodeId) this.refreshOperation(task.nodeId, false);
   }
 
   complete(taskId: EntityId): boolean {
     const task = this.tasks.find(taskId);
     if (!task || !this.tasks.transition(taskId, 'completed')) return false;
-    if (task.operationId) this.production.setCompleted(task.operationId, true);
+    if (task.operationId && task.nodeId) this.refreshOperation(task.nodeId, true);
     return true;
+  }
+
+  private refreshOperation(nodeId: EntityId, stockMoved: boolean): void {
+    void this.tasks
+      .settled()
+      .then(() => this.routing.reloadNode(nodeId))
+      .then(() => (stockMoved ? this.inventory.reload() : undefined))
+      .catch(() => undefined);
   }
 }

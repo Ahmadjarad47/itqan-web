@@ -15,6 +15,7 @@ import { HttpStockMovementRepository } from './http/inventory/stock-movement.rep
 import { HttpWarehouseRepository } from './http/inventory/warehouse.repository';
 import { HttpPurchaseRepository } from './http/procurement/purchase.repository';
 import { HttpSupplierRepository } from './http/procurement/supplier.repository';
+import { HttpTaskRepository } from './http/tasks/task.repository';
 import { HttpRoleRepository } from './http/people/role.repository';
 import { HttpCompanyRepository } from './http/organization/company.repository';
 import { HttpProgramRepository } from './http/organization/program.repository';
@@ -78,7 +79,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: OperationRepository, useExisting: HttpOperationRepository },
     { provide: DepartmentRepository, useExisting: HttpDepartmentRepository },
     { provide: EmployeeRepository, useExisting: HttpEmployeeRepository },
-    localRepository(TaskRepository, 'tasks'),
+    { provide: TaskRepository, useExisting: HttpTaskRepository },
     { provide: RoleRepository, useExisting: HttpRoleRepository },
     localRepository(CustomFieldRepository, 'customFields'),
     { provide: ProgramRepository, useExisting: HttpProgramRepository },

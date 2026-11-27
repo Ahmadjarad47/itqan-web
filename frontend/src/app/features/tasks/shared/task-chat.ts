@@ -168,6 +168,11 @@ export class TaskChat {
       this.messages();
       untracked(() => this.tasks.markChatRead(id, me));
     });
+    // The conversation is read from the server when it opens.
+    effect(() => {
+      const id = this.taskId();
+      untracked(() => void this.tasks.loadMessages(id));
+    });
     afterRenderEffect(() => {
       this.messages();
       const el = this.log()?.nativeElement;
