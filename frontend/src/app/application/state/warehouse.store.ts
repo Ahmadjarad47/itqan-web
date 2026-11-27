@@ -1,8 +1,15 @@
 import { computed, inject, Injectable } from '@angular/core';
-import { CatalogList, CatalogOption, EntityId, Requisition, RequisitionLine, RequisitionStatus, Shelf, Warehouse } from '@domain/models';
-import { CatalogOptionRepository, RequisitionRepository, WarehouseRepository } from '@domain/ports/repositories';
-import { todayIso } from '@domain/rules';
-import { EntityStore, newId } from './entity-store';
+import { CatalogList, CatalogOption, EntityId, IsoDate, Requisition, RequisitionLine, RequisitionStatus, Shelf, Warehouse } from '@domain/models';
+import {
+  CatalogOptionDraft,
+  CatalogOptionRepository,
+  RequisitionDraft,
+  RequisitionIssueLine,
+  RequisitionRepository,
+  WarehouseDraft,
+  WarehouseRepository,
+} from '@domain/ports/repositories';
+import { RemoteEntityStore } from './entity-store';
 
 export interface WarehouseTreeRow {
   readonly warehouse: Warehouse;
@@ -10,7 +17,7 @@ export interface WarehouseTreeRow {
 }
 
 @Injectable({ providedIn: 'root' })
-export class WarehouseStore extends EntityStore<Warehouse> {
+export class WarehouseStore extends RemoteEntityStore<Warehouse, WarehouseDraft> {
   protected readonly repository = inject(WarehouseRepository);
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
@@ -82,51 +89,57 @@ export class WarehouseStore extends EntityStore<Warehouse> {
     return this.all().some((w) => w.id !== exceptId && w.code.toUpperCase() === wanted);
   }
 
-  create(data: Omit<Warehouse, 'id' | 'shelves' | 'createdAt'>): Warehouse {
-    return this.insert({ ...data, id: newId('wh'), shelves: [], createdAt: todayIso() });
+  create(data: WarehouseDraft): Promise<Warehouse> {
+    return this.add(data);
   }
 
-  update(id: EntityId, changes: Partial<Omit<Warehouse, 'id' | 'shelves'>>): void {
+  update(id: EntityId, changes: Partial<Omit<Warehouse, 'id' | 'shelves' | 'version'>>): void {
     // A warehouse can never become its own ancestor.
     if (changes.parentId && this.subtreeIds(id).has(changes.parentId)) return;
-    this.modify(id, changes);
+    this.edit(id, changes);
   }
 
   addShelf(id: EntityId, shelf: Omit<Shelf, 'id'>): void {
-    this.modify(id, (w) => ({ ...w, shelves: [...w.shelves, { ...shelf, id: newId('sh') }] }));
+    this.command(id, null, (latest) => this.repository.addShelf(latest, shelf));
   }
 
   /** Creates `count` shelves coded `<prefix>-01`, `<prefix>-02`, ... after the existing ones. */
   addShelfRange(id: EntityId, prefix: string, count: number): void {
-    this.modify(id, (w) => {
-      const taken = new Set(w.shelves.map((s) => s.code.toUpperCase()));
-      const shelves = [...w.shelves];
-      let n = 1;
-      while (shelves.length < w.shelves.length + count) {
-        const code = `${prefix}-${String(n++).padStart(2, '0')}`;
-        if (!taken.has(code.toUpperCase())) shelves.push({ id: newId('sh'), code, name: '' });
-      }
-      return { ...w, shelves };
-    });
+    this.command(id, null, (latest) => this.repository.addShelfRange(latest, prefix, count));
   }
 
   updateShelf(id: EntityId, shelfId: EntityId, changes: Partial<Omit<Shelf, 'id'>>): void {
-    this.modify(id, (w) => ({ ...w, shelves: w.shelves.map((s) => (s.id === shelfId ? { ...s, ...changes } : s)) }));
+    const current = this.find(id)?.shelves.find((s) => s.id === shelfId);
+    if (!current) return;
+    const next = { code: changes.code ?? current.code, name: changes.name ?? current.name };
+    this.command(
+      id,
+      (w) => ({ ...w, shelves: w.shelves.map((s) => (s.id === shelfId ? { ...s, ...next } : s)) }),
+      (latest) => this.repository.updateShelf(latest, shelfId, next),
+    );
   }
 
   removeShelf(id: EntityId, shelfId: EntityId): void {
-    this.modify(id, (w) => ({ ...w, shelves: w.shelves.filter((s) => s.id !== shelfId) }));
+    this.command(
+      id,
+      (w) => ({ ...w, shelves: w.shelves.filter((s) => s.id !== shelfId) }),
+      (latest) => this.repository.removeShelf(latest, shelfId),
+    );
   }
 
-  remove(id: EntityId): void {
+  /** The sub-warehouses move up to the removed one's parent (the server does the same). */
+  async remove(id: EntityId): Promise<boolean> {
     const parentId = this.find(id)?.parentId ?? null;
-    this.children(id).forEach((child) => this.modify(child.id, { parentId }));
-    this.removeWhere((w) => w.id === id);
+    const removed = await this.drop((w) => w.id === id);
+    if (removed) {
+      this.state.update((items) => items.map((w) => (w.parentId === id ? { ...w, parentId } : w)));
+    }
+    return removed;
   }
 }
 
 @Injectable({ providedIn: 'root' })
-export class CatalogOptionStore extends EntityStore<CatalogOption> {
+export class CatalogOptionStore extends RemoteEntityStore<CatalogOption, CatalogOptionDraft> {
   protected readonly repository = inject(CatalogOptionRepository);
 
   readonly categories = computed(() => this.list('category'));
@@ -142,50 +155,54 @@ export class CatalogOptionStore extends EntityStore<CatalogOption> {
     return this.find(id)?.name ?? '—';
   }
 
-  create(list: CatalogList, name: string, code: string): CatalogOption {
-    return this.insert({ id: newId('opt'), list, name: name.trim(), code: code.trim().toUpperCase() });
+  create(list: CatalogList, name: string, code: string): Promise<CatalogOption> {
+    return this.add({ list, name: name.trim(), code: code.trim().toUpperCase() });
   }
 
   update(id: EntityId, changes: Partial<Pick<CatalogOption, 'name' | 'code'>>): void {
-    this.modify(id, { ...changes, ...(changes.code ? { code: changes.code.toUpperCase() } : {}) });
+    this.edit(id, { ...changes, ...(changes.code ? { code: changes.code.toUpperCase() } : {}) });
   }
 
-  remove(id: EntityId): void {
-    this.removeWhere((o) => o.id === id);
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((o) => o.id === id);
   }
 }
 
-export type NewRequisition = Omit<Requisition, 'id' | 'number' | 'status' | 'deliveredAt' | 'lines'> & {
+export type NewRequisition = Omit<Requisition, 'id' | 'number' | 'status' | 'deliveredAt' | 'lines' | 'version'> & {
   readonly lines: readonly Omit<RequisitionLine, 'id'>[];
 };
 
 @Injectable({ providedIn: 'root' })
-export class RequisitionStore extends EntityStore<Requisition> {
+export class RequisitionStore extends RemoteEntityStore<Requisition, RequisitionDraft> {
   protected readonly repository = inject(RequisitionRepository);
 
   readonly open = computed(() => this.all().filter((r) => r.status !== 'delivered' && r.status !== 'cancelled'));
 
-  create(data: NewRequisition, paperNumber?: string): Requisition {
-    const sequence = this.all().filter((r) => r.origin === data.origin).length + 1;
-    const number =
-      data.origin === 'paper' && paperNumber?.trim()
-        ? paperNumber.trim()
-        : `${data.origin === 'paper' ? 'MRP' : 'MR'}-${new Date().getFullYear()}-${String(sequence).padStart(3, '0')}`;
-    return this.insert({
-      ...data,
-      id: newId('rq'),
-      number,
-      status: 'new',
-      deliveredAt: null,
-      lines: data.lines.map((line) => ({ ...line, id: newId('rl') })),
-    });
+  /** The server numbers system requisitions (MR-<year>-NNN); a paper requisition brings its own number. */
+  create(data: NewRequisition, paperNumber?: string): Promise<Requisition> {
+    return this.add({ ...data, number: data.origin === 'paper' ? paperNumber?.trim() : undefined });
   }
 
+  /** `delivered` is reached only by issuing the requisition's lines. */
   setStatus(id: EntityId, status: RequisitionStatus): void {
-    this.modify(id, { status, deliveredAt: status === 'delivered' ? todayIso() : null });
+    this.command(id, { status }, (latest) => this.repository.setStatus(latest, status));
   }
 
-  update(id: EntityId, changes: Partial<Omit<Requisition, 'id' | 'number'>>): void {
-    this.modify(id, changes);
+  update(id: EntityId, changes: Partial<Omit<Requisition, 'id' | 'number' | 'version'>>): void {
+    this.edit(id, changes);
+  }
+
+  /** Issues the lines from the places chosen; the server posts the stock movements and closes the requisition. */
+  async issue(id: EntityId, date: IsoDate, lines: readonly RequisitionIssueLine[]): Promise<boolean> {
+    await this.settled();
+    const current = this.find(id);
+    if (!current) return false;
+    try {
+      this.replaceLocal(id, this.normalize(await this.repository.issue(current, date, lines)));
+      return true;
+    } catch (error) {
+      await this.recover(error);
+      return false;
+    }
   }
 }

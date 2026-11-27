@@ -229,11 +229,15 @@ export class ItemWizard {
     this.step.update((s) => Math.max(0, s - 1));
   }
 
-  protected addOption(list: CatalogList): void {
+  protected async addOption(list: CatalogList): Promise<void> {
     const name = this.newOptionName().trim();
     const code = this.newOptionCode().trim() || name.slice(0, 3);
     if (!name) return;
-    const option = this.options.create(list, name, code);
+    const option = await this.options.create(list, name, code).catch((error: Error) => {
+      this.toast.error('تعذّرت إضافة الخيار', error.message);
+      return null;
+    });
+    if (!option) return;
     if (list === 'category') this.categoryId.set(option.id);
     else this.natureId.set(option.id);
     this.newOptionName.set('');
@@ -283,8 +287,8 @@ export class ItemWizard {
     this.specFiles.update((list) => list.filter((f) => f.id !== id));
   }
 
-  protected save(): void {
-    const material = this.inventory.create({
+  protected async save(): Promise<void> {
+    const material = await this.inventory.create({
       code: this.code().trim().toUpperCase(),
       name: this.name().trim(),
       kind: this.kind(),
@@ -304,7 +308,11 @@ export class ItemWizard {
       storage: this.storage()
         .filter((r) => r.warehouseId)
         .map((r) => ({ warehouseId: r.warehouseId!, shelfId: r.shelfId })),
+    }).catch((error: Error) => {
+      this.toast.error('تعذّر إنشاء البطاقة', error.message);
+      return null;
     });
+    if (!material) return;
     this.toast.success(this.hasStock() ? 'تم إنشاء البطاقة مع الرصيد الحالي' : 'تم إنشاء البطاقة برصيد صفري', `${material.code} — ${material.name}`);
     this.created.emit(material);
     this.open.set(false);

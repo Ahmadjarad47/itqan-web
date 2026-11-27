@@ -40,16 +40,16 @@ export class ApplicationState {
     [inject(ProgramStore), ['projects.view']],
     [inject(ProjectModelStore), ['projects.view']],
     [inject(BomStore), ['projects.view']],
-    [inject(InventoryStore)],
+    [inject(InventoryStore), ['inventory.view']],
     [inject(SupplierStore)],
     [inject(PurchaseStore)],
     [inject(WorkstationStore), ['production.view']],
     [inject(RoutingStore), ['production.view']],
     [inject(TaskStore)],
     [inject(CustomFieldStore)],
-    [inject(WarehouseStore)],
-    [inject(CatalogOptionStore)],
-    [inject(RequisitionStore)],
+    [inject(WarehouseStore), ['inventory.view']],
+    [inject(CatalogOptionStore), ['inventory.view']],
+    [inject(RequisitionStore), ['inventory.view']],
   ];
 
   async load(): Promise<void> {

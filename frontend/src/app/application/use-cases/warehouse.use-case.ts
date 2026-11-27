@@ -1,18 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import { EntityId, IsoDate } from '@domain/models';
+import { RequisitionIssueLine } from '@domain/ports/repositories';
 import { isStageDone, todayIso } from '@domain/rules';
-import { IssueInput, InventoryStore, ReceiptInput } from '../state/inventory.store';
+import { InventoryStore, ReceiptInput } from '../state/inventory.store';
 import { PurchaseStore } from '../state/purchase.store';
 import { RequisitionStore } from '../state/warehouse.store';
 
-export interface RequisitionIssueLine {
-  readonly lineId: EntityId;
-  readonly materialId: EntityId;
-  readonly warehouseId: EntityId | null;
-  readonly shelfId: EntityId | null;
-  readonly quantity: number;
-  readonly sellPrice: number | null;
-}
+export type { RequisitionIssueLine };
 
 /** Warehouse flows that span several stores. */
 @Injectable({ providedIn: 'root' })
@@ -32,35 +26,24 @@ export class WarehouseUseCase {
    * Records an incoming quantity. When it comes from a supply request, that request's
    * final stage («الاستلام في المستودع») is closed at the same time.
    */
-  receive(input: ReceiptInput): void {
-    this.inventory.receive(input);
+  async receive(input: ReceiptInput): Promise<boolean> {
+    const movement = await this.inventory.receive(input);
+    if (!movement) return false;
     const request = this.purchases.find(input.purchaseId);
     if (request && !isStageDone(request, 'warehouseReceipt')) {
       this.purchases.updateStage(request.id, 'warehouseReceipt', { done: true, date: input.date });
     }
+    return true;
   }
 
-  /** Issues the prepared lines of a requisition and closes it. */
-  issueRequisition(requisitionId: EntityId, lines: readonly RequisitionIssueLine[], date: IsoDate = todayIso()): void {
-    const requisition = this.requisitions.find(requisitionId);
-    if (!requisition) return;
-    lines
-      .filter((line) => line.quantity > 0)
-      .forEach((line) => {
-        const input: IssueInput = {
-          materialId: line.materialId,
-          type: 'issue',
-          warehouseId: line.warehouseId,
-          shelfId: line.shelfId,
-          quantity: line.quantity,
-          date,
-          reference: `طلب احتياج ${requisition.number}`,
-          documentNo: requisition.number,
-          sellPrice: line.sellPrice,
-          requisitionId,
-        };
-        this.inventory.issue(input);
-      });
-    this.requisitions.setStatus(requisitionId, 'delivered');
+  /** Issues the prepared lines of a requisition from the places chosen; the server posts the stock and closes it. */
+  async issueRequisition(requisitionId: EntityId, lines: readonly RequisitionIssueLine[], date: IsoDate = todayIso()): Promise<boolean> {
+    const issued = await this.requisitions.issue(
+      requisitionId,
+      date,
+      lines.filter((line) => line.quantity > 0),
+    );
+    if (issued) await this.inventory.reload();
+    return issued;
   }
 }

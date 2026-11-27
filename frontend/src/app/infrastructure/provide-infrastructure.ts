@@ -8,6 +8,11 @@ import { HttpEmployeeRepository } from './http/people/employee.repository';
 import { HttpBomNodeRepository } from './http/bom/bom-node.repository';
 import { HttpOperationRepository } from './http/production/operation.repository';
 import { HttpWorkstationRepository } from './http/production/workstation.repository';
+import { HttpCatalogOptionRepository } from './http/inventory/catalog-option.repository';
+import { HttpMaterialRepository } from './http/inventory/material.repository';
+import { HttpRequisitionRepository } from './http/inventory/requisition.repository';
+import { HttpStockMovementRepository } from './http/inventory/stock-movement.repository';
+import { HttpWarehouseRepository } from './http/inventory/warehouse.repository';
 import { HttpRoleRepository } from './http/people/role.repository';
 import { HttpCompanyRepository } from './http/organization/company.repository';
 import { HttpProgramRepository } from './http/organization/program.repository';
@@ -63,8 +68,8 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },
     { provide: BomNodeRepository, useExisting: HttpBomNodeRepository },
-    localRepository(MaterialRepository, 'materials'),
-    localRepository(StockMovementRepository, 'movements'),
+    { provide: MaterialRepository, useExisting: HttpMaterialRepository },
+    { provide: StockMovementRepository, useExisting: HttpStockMovementRepository },
     localRepository(SupplierRepository, 'suppliers'),
     localRepository(PurchaseRepository, 'purchases'),
     { provide: WorkstationRepository, useExisting: HttpWorkstationRepository },
@@ -76,8 +81,8 @@ export function provideInfrastructure(): EnvironmentProviders {
     localRepository(CustomFieldRepository, 'customFields'),
     { provide: ProgramRepository, useExisting: HttpProgramRepository },
     { provide: ProjectModelRepository, useExisting: HttpProjectModelRepository },
-    localRepository(WarehouseRepository, 'warehouses'),
-    localRepository(CatalogOptionRepository, 'catalogOptions'),
-    localRepository(RequisitionRepository, 'requisitions'),
+    { provide: WarehouseRepository, useExisting: HttpWarehouseRepository },
+    { provide: CatalogOptionRepository, useExisting: HttpCatalogOptionRepository },
+    { provide: RequisitionRepository, useExisting: HttpRequisitionRepository },
   ]);
 }

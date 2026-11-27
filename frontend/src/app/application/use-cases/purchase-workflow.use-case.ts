@@ -43,7 +43,7 @@ export class PurchaseWorkflowUseCase {
   }
 
   /** Receiving a quality-approved part opens (or increases) its inventory record. */
-  private receiveIntoWarehouse(requestId: EntityId): void {
+  private async receiveIntoWarehouse(requestId: EntityId): Promise<void> {
     const request = this.purchases.find(requestId)!;
     // Supply requests of a product card are received into that card and its destination warehouse.
     const linked = this.inventory.find(request.materialId);
@@ -51,7 +51,7 @@ export class PurchaseWorkflowUseCase {
       const location = request.warehouseId
         ? { warehouseId: request.warehouseId, shelfId: linked.locations.find((l) => l.warehouseId === request.warehouseId)?.shelfId ?? null }
         : (linked.locations[0] ?? { warehouseId: DEFAULT_PURCHASED_WAREHOUSE, shelfId: null });
-      this.inventory.receive({
+      await this.inventory.receive({
         materialId: linked.id,
         ...location,
         quantity: request.quantity,
@@ -69,7 +69,7 @@ export class PurchaseWorkflowUseCase {
     const code = node?.code ?? request.number;
     const material =
       this.inventory.all().find((m) => m.kind === 'purchased' && m.code === code) ??
-      this.inventory.create({
+      (await this.inventory.create({
         code,
         name: request.title,
         kind: 'purchased',
@@ -84,9 +84,9 @@ export class PurchaseWorkflowUseCase {
         specFiles: [],
         notes: '',
         storage: [{ warehouseId: DEFAULT_PURCHASED_WAREHOUSE, shelfId: null }],
-      });
+      }));
     const location = material.locations[0] ?? { warehouseId: DEFAULT_PURCHASED_WAREHOUSE, shelfId: null };
-    this.inventory.receive({
+    await this.inventory.receive({
       materialId: material.id,
       warehouseId: location.warehouseId,
       shelfId: location.shelfId,

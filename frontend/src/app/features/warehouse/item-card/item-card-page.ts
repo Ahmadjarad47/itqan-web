@@ -223,10 +223,10 @@ export class ItemCardPage {
     return null;
   }
 
-  protected confirmTransfer(): void {
+  protected async confirmTransfer(): Promise<void> {
     const from = this.transferFrom();
     if (!from || this.transferError()) return;
-    this.inventory.transfer({
+    const moved = await this.inventory.transfer({
       materialId: this.materialId(),
       from,
       to: { warehouseId: this.toWarehouse()!, shelfId: this.toShelf() },
@@ -234,6 +234,7 @@ export class ItemCardPage {
       date: todayIso(),
       reference: this.transferRef().trim() || 'مناقلة بين المستودعات',
     });
+    if (!moved) return;
     this.transferOpen.set(false);
     this.toast.success('تمت المناقلة', `${this.transferQty()} ← ${this.warehouses.locationLabel(this.toWarehouse(), this.toShelf())}`);
   }

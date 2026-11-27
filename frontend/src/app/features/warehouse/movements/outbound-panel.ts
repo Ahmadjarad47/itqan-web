@@ -235,10 +235,10 @@ export class OutboundPanel {
     return m && ledger && line.quantity > 0 ? previewIssueCost(ledger, m.costMethod, line.quantity) / line.quantity : (m?.unitCost ?? 0);
   }
 
-  protected confirmIssue(): void {
+  protected async confirmIssue(): Promise<void> {
     const requisition = this.issuing();
     if (!requisition || this.issueError()) return;
-    this.flows.issueRequisition(requisition.id, this.issueLines(), this.issueDate());
+    if (!(await this.flows.issueRequisition(requisition.id, this.issueLines(), this.issueDate()))) return;
     this.issueOpen.set(false);
     this.toast.success('تم الصرف وتحديث المخزون وسجل العناصر', requisition.number);
   }
@@ -250,11 +250,11 @@ export class OutboundPanel {
     this.fromShelf.set(place?.shelfId ?? null);
   }
 
-  protected confirmMove(): void {
+  protected async confirmMove(): Promise<void> {
     if (this.moveError()) return;
     const m = this.material()!;
     if (this.reason() === 'transfer') {
-      this.inventory.transfer({
+      const moved = await this.inventory.transfer({
         materialId: m.id,
         from: { warehouseId: this.fromWarehouse()!, shelfId: this.fromShelf() },
         to: { warehouseId: this.toWarehouse()!, shelfId: this.toShelf() },
@@ -262,9 +262,10 @@ export class OutboundPanel {
         date: this.date(),
         reference: this.reference().trim() || 'مناقلة بين المستودعات',
       });
+      if (!moved) return;
       this.toast.success('تمت المناقلة', `${m.name} → ${this.warehouses.locationLabel(this.toWarehouse(), this.toShelf())}`);
     } else {
-      this.inventory.issue({
+      const written = await this.inventory.issue({
         materialId: m.id,
         type: 'writeoff',
         warehouseId: this.fromWarehouse(),
@@ -273,6 +274,7 @@ export class OutboundPanel {
         date: this.date(),
         reference: `شطب: ${this.reference().trim()}`,
       });
+      if (!written) return;
       this.toast.success('تم شطب الكمية من المخزون', m.name);
     }
     this.itemId.set(null);

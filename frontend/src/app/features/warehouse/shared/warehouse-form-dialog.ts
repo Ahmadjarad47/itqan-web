@@ -131,7 +131,7 @@ export class WarehouseFormDialog {
     this.draft.update((d) => ({ ...d, ...changes }));
   }
 
-  protected save(): void {
+  protected async save(): Promise<void> {
     if (!this.valid()) return;
     const d = this.draft();
     const data = {
@@ -148,7 +148,11 @@ export class WarehouseFormDialog {
       this.toast.success('تم تحديث المستودع', data.name);
       this.saved.emit(this.store.find(editing.id)!);
     } else {
-      const created = this.store.create(data);
+      const created = await this.store.create(data).catch((error: Error) => {
+      this.toast.error('تعذّر إنشاء المستودع', error.message);
+      return null;
+    });
+      if (!created) return;
       if (d.shelfCount > 0) this.store.addShelfRange(created.id, d.shelfPrefix.trim() || 'S', Math.min(200, Math.floor(d.shelfCount)));
       this.toast.success('تم إنشاء المستودع', `${created.code} — ${created.name}`);
       this.saved.emit(this.store.find(created.id)!);

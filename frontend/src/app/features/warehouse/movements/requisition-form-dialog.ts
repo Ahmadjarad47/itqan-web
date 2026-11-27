@@ -188,9 +188,9 @@ export class RequisitionFormDialog {
     this.lines.update((ls) => ls.filter((l) => l.id !== id));
   }
 
-  protected save(): void {
+  protected async save(): Promise<void> {
     if (this.error()) return;
-    const requisition = this.requisitions.create(
+    const requisition = await this.requisitions.create(
       {
         origin: this.origin(),
         departmentId: this.departmentId(),
@@ -205,7 +205,11 @@ export class RequisitionFormDialog {
           .map((l) => ({ materialId: l.materialId!, quantity: l.quantity, note: l.note.trim() })),
       },
       this.paperNumber(),
-    );
+    ).catch((error: Error) => {
+      this.toast.error('تعذّر حفظ طلب الاحتياج', error.message);
+      return null;
+    });
+    if (!requisition) return;
     this.toast.success('تم حفظ طلب الاحتياج', requisition.number);
     this.saved.emit(requisition);
     this.open.set(false);

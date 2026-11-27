@@ -83,9 +83,11 @@ export abstract class HttpRepository<T extends Entity, TDto, TDraft = Omit<T, 'i
     return this.fromDto(await firstValueFrom(this.http.get<TDto>(this.url(`/${id}`))));
   }
 
-  private page(page: number): Promise<TDto[] | PagedDto<TDto>> {
+  private async page(page: number): Promise<TDto[] | PagedDto<TDto>> {
     const query = this.listQuery();
     const separator = query ? '&' : '';
-    return firstValueFrom(this.http.get<TDto[] | PagedDto<TDto>>(this.url(`?${query}${separator}page=${page}&pageSize=200`)));
+    const response = await firstValueFrom(this.http.get<TDto[] | PagedDto<TDto> | { page: PagedDto<TDto> }>(this.url(`?${query}${separator}page=${page}&pageSize=200`)));
+    // Some lists carry counters next to the page: { counts, page: { items, ... } }.
+    return !Array.isArray(response) && 'page' in response && typeof response.page === 'object' ? response.page : (response as TDto[] | PagedDto<TDto>);
   }
 }

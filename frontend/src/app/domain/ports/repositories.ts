@@ -1,28 +1,36 @@
 import {
+  Attachment,
   BomNode,
   CatalogOption,
   CompanyProfile,
-  Discipline,
   CustomFieldDefinition,
   Department,
+  Discipline,
   Employee,
   Entity,
   EntityId,
+  IsoDate,
   Material,
   MaterialAssignment,
   Program,
   Project,
   ProjectModel,
   PurchaseRequest,
+  ReceiptSource,
   Requisition,
+  RequisitionLine,
+  RequisitionStatus,
   Role,
-  SerialUnitStatus,
   RoutingOperation,
+  SerialUnitStatus,
+  Shelf,
+  StockLocation,
   StockMovement,
+  StockMovementType,
   Supplier,
   Unit,
-  WorkTask,
   Warehouse,
+  WorkTask,
   Workstation,
 } from '../models';
 
@@ -73,8 +81,72 @@ export abstract class BomNodeRepository extends RemoteRepository<BomNode, BomNod
   abstract updateFields(node: BomNode, changes: Partial<BomNode>): Promise<BomNode>;
   abstract setMaterials(node: BomNode, materials: readonly MaterialAssignment[]): Promise<BomNode>;
 }
-export abstract class MaterialRepository extends Repository<Material> {}
-export abstract class StockMovementRepository extends Repository<StockMovement> {}
+export type MaterialDraft = Omit<Material, 'id' | 'stock' | 'locations' | 'createdAt' | 'version'> & {
+  /** Opening quantities per location, each with its own purchase price. */
+  readonly opening?: readonly (StockLocation & { unitCost: number; expiryDate?: IsoDate | null })[];
+  /** Designated storage places without stock. */
+  readonly storage?: readonly Pick<StockLocation, 'warehouseId' | 'shelfId'>[];
+};
+
+export abstract class MaterialRepository extends RemoteRepository<Material, MaterialDraft> {
+  abstract get(id: EntityId): Promise<Material>;
+  abstract addLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
+  abstract removeLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
+}
+export interface ReceiptInput {
+  readonly materialId: EntityId;
+  readonly warehouseId: EntityId;
+  readonly shelfId: EntityId | null;
+  readonly quantity: number;
+  readonly unitCost: number;
+  readonly date: IsoDate;
+  readonly source: ReceiptSource;
+  readonly documentNo: string;
+  readonly reference?: string;
+  readonly supplierId?: EntityId | null;
+  readonly purchaseId?: EntityId | null;
+  readonly expiryDate?: IsoDate | null;
+  readonly attachments?: readonly Attachment[];
+}
+
+export interface IssueInput {
+  readonly materialId: EntityId;
+  readonly type: Extract<StockMovementType, 'issue' | 'writeoff' | 'consumption'>;
+  /** Null takes the quantity from the fullest locations. */
+  readonly warehouseId: EntityId | null;
+  readonly shelfId: EntityId | null;
+  readonly quantity: number;
+  readonly date: IsoDate;
+  readonly reference: string;
+  readonly documentNo?: string;
+  readonly sellPrice?: number | null;
+  readonly requisitionId?: EntityId | null;
+}
+
+export interface TransferInput {
+  readonly materialId: EntityId;
+  readonly from: Pick<StockLocation, 'warehouseId' | 'shelfId'>;
+  readonly to: Pick<StockLocation, 'warehouseId' | 'shelfId'>;
+  readonly quantity: number;
+  readonly date: IsoDate;
+  readonly reference: string;
+}
+
+/** What a stock operation recorded, and the card's stock and unit cost after it. */
+export interface StockPosted {
+  readonly materialId: EntityId;
+  readonly stock: number;
+  readonly unitCost: number;
+  readonly movements: readonly StockMovement[];
+}
+
+/** The movement log is read from the server; movements are only created through these operations. */
+export abstract class StockMovementRepository {
+  abstract getAll(): Promise<StockMovement[]>;
+  abstract receive(input: ReceiptInput): Promise<StockPosted>;
+  abstract issue(input: IssueInput): Promise<StockPosted>;
+  abstract transfer(input: TransferInput): Promise<StockPosted>;
+}
 export abstract class SupplierRepository extends Repository<Supplier> {}
 export abstract class PurchaseRepository extends Repository<PurchaseRequest> {}
 export abstract class WorkstationRepository extends RemoteRepository<Workstation> {}
@@ -129,6 +201,33 @@ export abstract class CompanyRepository {
   abstract get(): Promise<CompanyProfile & { readonly version: number }>;
   abstract save(profile: CompanyProfile, version: number): Promise<CompanyProfile & { readonly version: number }>;
 }
-export abstract class WarehouseRepository extends Repository<Warehouse> {}
-export abstract class CatalogOptionRepository extends Repository<CatalogOption> {}
-export abstract class RequisitionRepository extends Repository<Requisition> {}
+export type WarehouseDraft = Omit<Warehouse, 'id' | 'shelves' | 'createdAt' | 'version'>;
+
+export abstract class WarehouseRepository extends RemoteRepository<Warehouse, WarehouseDraft> {
+  abstract addShelf(warehouse: Warehouse, shelf: Omit<Shelf, 'id'>): Promise<Warehouse>;
+  abstract addShelfRange(warehouse: Warehouse, prefix: string, count: number): Promise<Warehouse>;
+  abstract updateShelf(warehouse: Warehouse, shelfId: EntityId, changes: Omit<Shelf, 'id'>): Promise<Warehouse>;
+  abstract removeShelf(warehouse: Warehouse, shelfId: EntityId): Promise<Warehouse>;
+}
+export type CatalogOptionDraft = Pick<CatalogOption, 'list' | 'name' | 'code'>;
+
+export abstract class CatalogOptionRepository extends RemoteRepository<CatalogOption, CatalogOptionDraft> {}
+export type RequisitionDraft = Omit<Requisition, 'id' | 'version' | 'number' | 'status' | 'deliveredAt' | 'lines'> & {
+  /** Paper requisitions bring their own number; system ones are numbered by the server. */
+  readonly number?: string;
+  readonly lines: readonly Omit<RequisitionLine, 'id'>[];
+};
+
+export interface RequisitionIssueLine {
+  readonly lineId: EntityId;
+  readonly materialId: EntityId;
+  readonly warehouseId: EntityId | null;
+  readonly shelfId: EntityId | null;
+  readonly quantity: number;
+  readonly sellPrice: number | null;
+}
+
+export abstract class RequisitionRepository extends RemoteRepository<Requisition, RequisitionDraft> {
+  abstract setStatus(requisition: Requisition, status: RequisitionStatus): Promise<Requisition>;
+  abstract issue(requisition: Requisition, date: IsoDate, lines: readonly RequisitionIssueLine[]): Promise<Requisition>;
+}
