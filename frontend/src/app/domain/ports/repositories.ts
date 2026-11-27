@@ -44,17 +44,6 @@ import {
 } from '../models';
 
 /**
- * Persistence port. Abstract classes double as Angular DI tokens, so the
- * application layer depends on these contracts and never on a storage technology.
- */
-export abstract class Repository<T extends Entity> {
-  abstract getAll(): Promise<T[]>;
-  abstract save(entity: T): Promise<void>;
-  abstract saveMany(entities: readonly T[]): Promise<void>;
-  abstract remove(id: EntityId): Promise<void>;
-}
-
-/**
  * Server-backed contract: the server assigns ids and versions, so a create returns the saved record.
  */
 export abstract class RemoteRepository<T extends Entity, TDraft = Omit<T, 'id' | 'version'>> {

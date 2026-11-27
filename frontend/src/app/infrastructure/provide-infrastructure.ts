@@ -27,7 +27,6 @@ import { HttpCompanyRepository } from './http/organization/company.repository';
 import { HttpProgramRepository } from './http/organization/program.repository';
 import { HttpProjectModelRepository } from './http/organization/project-model.repository';
 import { HttpProjectRepository } from './http/organization/project.repository';
-import { Entity } from '@domain/models';
 import {
   BomNodeRepository,
   CatalogOptionRepository,
@@ -42,7 +41,6 @@ import {
   ProjectModelRepository,
   ProjectRepository,
   PurchaseRepository,
-  Repository,
   RequisitionRepository,
   RoleRepository,
   StockMovementRepository,
@@ -51,26 +49,8 @@ import {
   WarehouseRepository,
   WorkstationRepository,
 } from '@domain/ports/repositories';
-import { LocalStorageRepository } from './persistence/local-storage.repository';
-import type { SeedData } from './seed/seed-data';
 
-type RepositoryToken<T extends Entity> = abstract new () => Repository<T>;
-
-function localRepository<T extends Entity>(
-  token: RepositoryToken<T>,
-  collection: keyof SeedData,
-): Provider {
-  return {
-    provide: token,
-    useFactory: () =>
-      new LocalStorageRepository<T>(collection, () =>
-        // The seed dataset is only downloaded the first time the browser has no data.
-        import('./seed/seed-data').then((m) => m.seedData()[collection] as unknown as T[]),
-      ),
-  };
-}
-
-/** Binds every repository port to its browser-storage adapter. */
+/** Binds every port to its REST/SignalR adapter. */
 export function provideInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideHttpClient(withInterceptors([apiInterceptor])),

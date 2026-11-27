@@ -14,11 +14,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroupDirective } from '@angular/forms';
-import { STORAGE_NAMESPACE } from '@infrastructure/persistence/local-storage.repository';
 import { debounceTime } from 'rxjs';
 import { Icon } from '../icon/icon';
 
-const DRAFT_PREFIX = `${STORAGE_NAMESPACE}draft.`;
+/** Drafts of open forms live in this browser only (a convenience, never the record itself). */
+const DRAFT_PREFIX = 'erp101.v2.draft.';
 
 interface StoredDraft {
   readonly value: unknown;
