@@ -68,6 +68,7 @@
             </td>
             <td>
               <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل" (click)="openEdit(row.user)"><app-icon name="edit" [size]="15" /></button>
+              <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعيين كلمة سر" title="تعيين كلمة سر جديدة" (click)="openReset(row.user)"><app-icon name="shield" [size]="15" /></button>
             </td>
           </tr>
         } @empty {
@@ -109,10 +110,28 @@
         }
       </select>
     </label>
+    @if (!editingId()) {
+      <label class="field span-full">
+        <span class="field__label">كلمة السر الأولى * (8 أحرف على الأقل، فيها حرف ورقم)</span>
+        <input class="input ltr" type="password" autocomplete="new-password" formControlName="password" />
+      </label>
+    }
     <label class="checkbox span-full"><input type="checkbox" formControlName="active" /> الحساب نشط</label>
   </form>
   <ng-container modal-actions>
     <button type="button" class="btn" (click)="dialogOpen.set(false)">إلغاء</button>
     <button type="submit" class="btn btn--primary" form="user-form"><app-icon name="check" [size]="16" /> حفظ</button>
+  </ng-container>
+</app-modal>
+
+<app-modal [(open)]="resetOpen" title="تعيين كلمة سر جديدة" [subtitle]="resetting()?.name ?? ''" width="460px">
+  <label class="field">
+    <span class="field__label">كلمة السر الجديدة *</span>
+    <input class="input ltr" id="reset-password" type="password" autocomplete="new-password" [value]="newPassword()" (input)="newPassword.set($any($event.target).value)" />
+    <span class="field__hint">ينقطع دخول الموظف الحالي، ويُطلب منه تغييرها عند أول دخول.</span>
+  </label>
+  <ng-container modal-actions>
+    <button type="button" class="btn" (click)="resetOpen.set(false)">إلغاء</button>
+    <button type="button" class="btn btn--primary" (click)="confirmReset()"><app-icon name="check" [size]="16" /> تعيين</button>
   </ng-container>
 </app-modal>

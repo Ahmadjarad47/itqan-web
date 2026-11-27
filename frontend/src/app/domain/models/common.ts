@@ -9,6 +9,8 @@ export type IsoDateTime = string;
 
 export interface Entity {
   readonly id: EntityId;
+  /** Server version of the record (its ETag); sent back as If-Match on every change. */
+  readonly version?: number;
 }
 
 export type Unit = 'pcs' | 'kg' | 'm' | 'm2' | 'l' | 'set' | 'pack';

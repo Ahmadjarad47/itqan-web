@@ -1,31 +1,29 @@
 import { computed, inject, Injectable } from '@angular/core';
-import { ADMIN_ROLE_ID, ALL_PERMISSIONS, EntityId, Permission, Role } from '@domain/models';
-import { RoleRepository } from '@domain/ports/repositories';
-import { EntityStore, newId } from './entity-store';
+import { ALL_PERMISSIONS, EntityId, Permission, Role } from '@domain/models';
+import { RoleDraft, RoleRepository } from '@domain/ports/repositories';
+import { RemoteEntityStore } from './entity-store';
 
 @Injectable({ providedIn: 'root' })
-export class RoleStore extends EntityStore<Role> {
+export class RoleStore extends RemoteEntityStore<Role, RoleDraft> {
   protected readonly repository = inject(RoleRepository);
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => Number(b.system) - Number(a.system) || a.name.localeCompare(b.name, 'ar')));
 
-  create(data: Pick<Role, 'name' | 'description' | 'color' | 'permissions'>): Role {
-    return this.insert({ ...data, id: newId('r'), system: false });
+  /** `copyFromRoleId` makes the new role start with that role's permissions; otherwise it starts with `dashboard.view` only. */
+  async create(data: RoleDraft): Promise<Role> {
+    return this.add(data);
   }
 
   update(id: EntityId, changes: Partial<Pick<Role, 'name' | 'description' | 'color'>>): void {
-    this.modify(id, changes);
-  }
-
-  /** Permissions added in later releases are granted to the stored administrator role too. */
-  protected override normalize(role: Role): Role {
-    return role.id === ADMIN_ROLE_ID ? { ...role, permissions: [...ALL_PERMISSIONS] } : role;
+    this.edit(id, changes);
   }
 
   /** The administrator role always keeps the full permission set. */
   setPermissions(id: EntityId, permissions: readonly Permission[]): void {
-    if (id === ADMIN_ROLE_ID) return;
-    this.modify(id, { permissions: ALL_PERMISSIONS.filter((p) => permissions.includes(p)) });
+    const role = this.find(id);
+    if (!role || role.isAdministrator) return;
+    const next = ALL_PERMISSIONS.filter((p) => permissions.includes(p));
+    this.command(id, { permissions: next }, (latest) => this.repository.setPermissions(latest, next));
   }
 
   togglePermission(id: EntityId, permission: Permission): void {
@@ -35,10 +33,10 @@ export class RoleStore extends EntityStore<Role> {
     this.setPermissions(id, has ? role.permissions.filter((p) => p !== permission) : [...role.permissions, permission]);
   }
 
-  remove(id: EntityId): boolean {
+  /** False when the role is built in or the server refuses (for example employees still hold it). */
+  async remove(id: EntityId): Promise<boolean> {
     const role = this.find(id);
     if (!role || role.system) return false;
-    this.removeWhere((r) => r.id === id);
-    return true;
+    return this.drop((r) => r.id === id);
   }
 }

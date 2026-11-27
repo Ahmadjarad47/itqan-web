@@ -12,4 +12,6 @@ export interface Employee extends Entity {
   readonly roleId: EntityId;
   readonly email: string;
   readonly active: boolean;
+  /** True after an administrator reset the password, until the employee picks their own. */
+  readonly mustChangePassword?: boolean;
 }

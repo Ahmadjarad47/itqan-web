@@ -4,7 +4,7 @@ import { EmployeeStore } from '@application/state/organization.store';
 import { RoleStore } from '@application/state/role.store';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
-import { ADMIN_ROLE_ID, ALL_PERMISSIONS, EntityId, Permission, PERMISSION_GROUPS, PermissionGroup, Role, ROLE_COLORS } from '@domain/models';
+import { ALL_PERMISSIONS, EntityId, Permission, PERMISSION_GROUPS, PermissionGroup, Role, ROLE_COLORS } from '@domain/models';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -28,12 +28,11 @@ export class RolesPage {
   protected readonly groups = PERMISSION_GROUPS;
   protected readonly colors = ROLE_COLORS;
   protected readonly total = ALL_PERMISSIONS.length;
-  protected readonly adminRoleId = ADMIN_ROLE_ID;
 
   protected readonly view = signal<'editor' | 'matrix'>('editor');
   protected readonly selectedId = linkedSignal<EntityId>(() => this.roles.sorted()[0]?.id ?? '');
   protected readonly selected = computed(() => this.roles.find(this.selectedId()));
-  protected readonly locked = computed(() => this.selectedId() === ADMIN_ROLE_ID);
+  protected readonly locked = computed(() => this.selected()?.isAdministrator ?? false);
   protected readonly members = computed(() => this.employees.withRole(this.selectedId()));
   protected readonly creating = signal(false);
 
@@ -54,12 +53,12 @@ export class RolesPage {
   }
 
   protected toggle(role: Role, permission: Permission): void {
-    if (role.id === ADMIN_ROLE_ID) return;
+    if (role.isAdministrator) return;
     this.roles.togglePermission(role.id, permission);
   }
 
   protected toggleGroup(role: Role, group: PermissionGroup): void {
-    if (role.id === ADMIN_ROLE_ID) return;
+    if (role.isAdministrator) return;
     const keys = group.permissions.map((p) => p.key);
     const next =
       this.groupState(role, group) === 'all'
@@ -82,13 +81,14 @@ export class RolesPage {
     this.creating.set(true);
   }
 
-  protected create(): void {
+  protected async create(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const { name, description, color, copyFrom } = this.form.getRawValue();
-    const role = this.roles.create({ name, description, color, permissions: this.roles.find(copyFrom)?.permissions ?? ['dashboard.view'] });
+    const role = await this.roles.create({ name, description, color, copyFromRoleId: copyFrom || undefined }).catch(() => null);
+    if (!role) return;
     this.selectedId.set(role.id);
     this.creating.set(false);
     this.toast.success('تم إنشاء الدور', role.name);
@@ -101,6 +101,6 @@ export class RolesPage {
       return;
     }
     const accepted = await this.confirm.ask({ title: 'حذف الدور', message: `حذف الدور «${role.name}» نهائياً؟`, confirmLabel: 'حذف', danger: true });
-    if (accepted && this.roles.remove(role.id)) this.toast.info('تم حذف الدور');
+    if (accepted && (await this.roles.remove(role.id))) this.toast.info('تم حذف الدور');
   }
 }

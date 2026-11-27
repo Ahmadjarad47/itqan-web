@@ -9,7 +9,7 @@ export const ROLES: Role[] = [
     description: 'صلاحيات كاملة على جميع الوحدات وإدارة النظام',
     color: '#054239',
     permissions: [...ALL_PERMISSIONS],
-    system: true,
+    system: true, isAdministrator: true,
   },
   {
     id: 'r-production-manager',
@@ -17,7 +17,7 @@ export const ROLES: Role[] = [
     description: 'التخطيط، قرارات التوريد، المسارات وإدارة المهام',
     color: '#428177',
     permissions: [...VIEW_ALL, 'projects.manage', 'bom.edit', 'bom.decide', 'costing.simulate', 'routing.edit', 'tasks.manage', 'tasks.own'],
-    system: true,
+    system: true, isAdministrator: false,
   },
   {
     id: 'r-planner',
@@ -25,7 +25,7 @@ export const ROLES: Role[] = [
     description: 'بناء شجرة المنتج ومسارات الإنتاج',
     color: '#33658a',
     permissions: [...VIEW_ALL, 'bom.edit', 'routing.edit', 'tasks.own'],
-    system: false,
+    system: false, isAdministrator: false,
   },
   {
     id: 'r-buyer',
@@ -33,7 +33,7 @@ export const ROLES: Role[] = [
     description: 'تدفق الشراء وعروض الأسعار والموردون',
     color: '#988561',
     permissions: ['dashboard.view', 'projects.view', 'procurement.view', 'procurement.manage', 'suppliers.manage', 'inventory.view', 'costing.view'],
-    system: false,
+    system: false, isAdministrator: false,
   },
   {
     id: 'r-storekeeper',
@@ -41,7 +41,7 @@ export const ROLES: Role[] = [
     description: 'أرصدة المخزون وحركات الاستلام والصرف',
     color: '#a8741a',
     permissions: ['dashboard.view', 'inventory.view', 'inventory.manage', 'warehouses.manage', 'procurement.view'],
-    system: false,
+    system: false, isAdministrator: false,
   },
   {
     id: 'r-operator',
@@ -49,7 +49,7 @@ export const ROLES: Role[] = [
     description: 'لوحة المهام الشخصية فقط',
     color: '#6b1f2a',
     permissions: ['tasks.own', 'production.view'],
-    system: true,
+    system: true, isAdministrator: false,
   },
 ];
 

@@ -131,7 +131,7 @@
                       type="button"
                       class="cell"
                       [class.on]="has(role, p.key)"
-                      [disabled]="role.id === adminRoleId"
+                      [disabled]="role.isAdministrator"
                       [attr.aria-label]="role.name + ': ' + p.label"
                       (click)="toggle(role, p.key)"
                     >

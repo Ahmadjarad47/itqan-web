@@ -113,9 +113,8 @@ export interface Role extends Entity {
   readonly permissions: readonly Permission[];
   /** Built-in roles cannot be deleted. */
   readonly system: boolean;
+  /** The administrator role always keeps every permission and cannot be edited that way. */
+  readonly isAdministrator: boolean;
 }
-
-/** Id of the built-in administrator role; it always keeps every permission. */
-export const ADMIN_ROLE_ID = 'r-admin';
 
 export const ROLE_COLORS = ['#054239', '#428177', '#988561', '#6b1f2a', '#3d3a3b', '#33658a', '#a8741a'] as const;

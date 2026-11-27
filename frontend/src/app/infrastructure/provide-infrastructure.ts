@@ -3,6 +3,9 @@ import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angul
 import { AuthGateway } from '@domain/ports/auth.gateway';
 import { apiInterceptor } from './http/api.interceptor';
 import { HttpAuthGateway } from './http/http-auth.gateway';
+import { HttpDepartmentRepository } from './http/people/department.repository';
+import { HttpEmployeeRepository } from './http/people/employee.repository';
+import { HttpRoleRepository } from './http/people/role.repository';
 import { Entity } from '@domain/models';
 import {
   BomNodeRepository,
@@ -57,10 +60,10 @@ export function provideInfrastructure(): EnvironmentProviders {
     localRepository(PurchaseRepository, 'purchases'),
     localRepository(WorkstationRepository, 'workstations'),
     localRepository(OperationRepository, 'operations'),
-    localRepository(DepartmentRepository, 'departments'),
-    localRepository(EmployeeRepository, 'employees'),
+    { provide: DepartmentRepository, useExisting: HttpDepartmentRepository },
+    { provide: EmployeeRepository, useExisting: HttpEmployeeRepository },
     localRepository(TaskRepository, 'tasks'),
-    localRepository(RoleRepository, 'roles'),
+    { provide: RoleRepository, useExisting: HttpRoleRepository },
     localRepository(CustomFieldRepository, 'customFields'),
     localRepository(ProgramRepository, 'programs'),
     localRepository(ProjectModelRepository, 'models'),

@@ -4,7 +4,7 @@ import { DepartmentStore, EmployeeStore } from '@application/state/organization.
 import { RoleStore } from '@application/state/role.store';
 import { SessionStore } from '@application/state/session.store';
 import { ToastService } from '@core/feedback/toast.service';
-import { ADMIN_ROLE_ID, Employee, EntityId } from '@domain/models';
+import { Employee, EntityId } from '@domain/models';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -54,7 +54,16 @@ export class UsersPage {
     departmentId: ['', Validators.required],
     roleId: ['', Validators.required],
     active: [true],
+    password: [''],
   });
+
+  protected readonly resetting = signal<Employee | null>(null);
+  protected readonly resetOpen = signal(false);
+  protected readonly newPassword = signal('');
+
+  private isAdminRole(roleId: EntityId): boolean {
+    return this.roles.find(roleId)?.isAdministrator ?? false;
+  }
 
   protected isSelf(user: Employee): boolean {
     return user.id === this.session.userId();
@@ -62,12 +71,12 @@ export class UsersPage {
 
   /** Prevents locking the system out of its last active administrator. */
   private isLastAdmin(user: Employee): boolean {
-    return user.roleId === ADMIN_ROLE_ID && this.employees.activeUsers().filter((e) => e.roleId === ADMIN_ROLE_ID).length <= 1;
+    return this.isAdminRole(user.roleId) && this.employees.activeUsers().filter((e) => this.isAdminRole(e.roleId)).length <= 1;
   }
 
   protected changeRole(user: Employee, select: HTMLSelectElement): void {
     const roleId = select.value;
-    if (this.isLastAdmin(user) && roleId !== ADMIN_ROLE_ID) {
+    if (this.isLastAdmin(user) && !this.isAdminRole(roleId)) {
       this.toast.warning('لا يمكن تغيير الدور', 'يجب أن يبقى مدير نظام واحد نشط على الأقل');
       select.value = user.roleId;
       return;
@@ -86,18 +95,26 @@ export class UsersPage {
 
   protected openCreate(): void {
     this.editingId.set(null);
-    this.form.reset({ active: true, roleId: 'r-operator', departmentId: '' });
+    this.form.reset({
+      active: true,
+      roleId: this.roles.sorted().find((r) => !r.isAdministrator && r.permissions.includes('tasks.own'))?.id ?? '',
+      departmentId: '',
+      password: '',
+    });
+    this.form.controls.password.setValidators([Validators.required, Validators.minLength(8)]);
+    this.form.controls.password.updateValueAndValidity();
     this.dialogOpen.set(true);
   }
 
   protected openEdit(user: Employee): void {
     this.editingId.set(user.id);
-    const { id: _id, ...values } = user;
-    this.form.setValue(values);
+    this.form.setValue({ name: user.name, title: user.title, email: user.email, departmentId: user.departmentId, roleId: user.roleId, active: user.active, password: '' });
+    this.form.controls.password.clearValidators();
+    this.form.controls.password.updateValueAndValidity();
     this.dialogOpen.set(true);
   }
 
-  protected save(): void {
+  protected async save(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -106,16 +123,40 @@ export class UsersPage {
     const id = this.editingId();
     if (id) {
       const current = this.employees.find(id)!;
-      if (this.isLastAdmin(current) && (value.roleId !== ADMIN_ROLE_ID || !value.active)) {
+      if (this.isLastAdmin(current) && (!this.isAdminRole(value.roleId) || !value.active)) {
         this.toast.warning('لا يمكن الحفظ', 'يجب أن يبقى مدير نظام واحد نشط على الأقل');
         return;
       }
-      this.employees.update(id, value);
+      const { password: _password, ...changes } = value;
+      this.employees.update(id, changes);
       this.toast.success('تم تحديث المستخدم');
     } else {
-      this.employees.create(value);
+      const created = await this.employees.create({ ...value, active: true }).catch((error: Error) => {
+        this.toast.error('تعذّرت إضافة المستخدم', error.message);
+        return null;
+      });
+      if (!created) return;
+      if (!value.active) this.employees.update(created.id, { active: false });
       this.toast.success('تمت إضافة المستخدم', value.name);
     }
     this.dialogOpen.set(false);
+  }
+  protected openReset(user: Employee): void {
+    this.resetting.set(user);
+    this.newPassword.set('');
+    this.resetOpen.set(true);
+  }
+
+  protected async confirmReset(): Promise<void> {
+    const user = this.resetting();
+    if (!user) return;
+    if (this.newPassword().length < 8) {
+      this.toast.warning('كلمة السر قصيرة', '8 أحرف على الأقل، فيها حرف ورقم');
+      return;
+    }
+    if (await this.employees.resetPassword(user.id, this.newPassword())) {
+      this.toast.success('تم تعيين كلمة سر جديدة', 'سيُطلب من الموظف تغييرها عند الدخول');
+      this.resetOpen.set(false);
+    }
   }
 }

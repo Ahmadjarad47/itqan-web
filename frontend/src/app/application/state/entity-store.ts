@@ -1,21 +1,19 @@
-import { computed, signal } from '@angular/core';
+import { computed, inject, signal } from '@angular/core';
+import { ToastService } from '@core/feedback/toast.service';
 import { CustomFieldValue, Entity, EntityId, HasCustomFields } from '@domain/models';
-import { Repository } from '@domain/ports/repositories';
+import { RemoteRepository, Repository } from '@domain/ports/repositories';
 
-/**
- * Signal-based in-memory state for one aggregate type. Mutations are applied
- * optimistically to the signal and then written through the repository port.
- */
-export abstract class EntityStore<T extends Entity> {
-  protected abstract readonly repository: Repository<T>;
-
-  private readonly state = signal<readonly T[]>([]);
+/** Signal-based in-memory state shared by every aggregate store. */
+export abstract class EntityState<T extends Entity> {
+  protected readonly state = signal<readonly T[]>([]);
 
   readonly all = this.state.asReadonly();
   readonly byId = computed(() => new Map(this.state().map((entity) => [entity.id, entity] as const)));
 
+  protected abstract fetchAll(): Promise<T[]>;
+
   async load(): Promise<void> {
-    this.state.set((await this.repository.getAll()).map((entity) => this.normalize(entity)));
+    this.state.set((await this.fetchAll()).map((entity) => this.normalize(entity)));
   }
 
   /** Fills defaults for fields added after the entity was first stored. */
@@ -25,6 +23,22 @@ export abstract class EntityStore<T extends Entity> {
 
   find(id: EntityId | null | undefined): T | undefined {
     return id ? this.byId().get(id) : undefined;
+  }
+
+  protected replaceLocal(id: EntityId, next: T): void {
+    this.state.update((items) => items.map((item) => (item.id === id ? next : item)));
+  }
+}
+
+/**
+ * Browser-storage store (modules not yet connected to the server). Mutations are applied
+ * optimistically to the signal and then written through the repository port.
+ */
+export abstract class EntityStore<T extends Entity> extends EntityState<T> {
+  protected abstract readonly repository: Repository<T>;
+
+  protected fetchAll(): Promise<T[]> {
+    return this.repository.getAll();
   }
 
   /** Writes one dynamic (custom) field value on the entity. */
@@ -45,7 +59,7 @@ export abstract class EntityStore<T extends Entity> {
     const current = this.find(id);
     if (!current) return undefined;
     const next = typeof change === 'function' ? change(current) : { ...current, ...change };
-    this.state.update((items) => items.map((item) => (item.id === id ? next : item)));
+    this.replaceLocal(id, next);
     void this.repository.save(next);
     return next;
   }
@@ -58,6 +72,112 @@ export abstract class EntityStore<T extends Entity> {
   }
 }
 
+/**
+ * Server-backed store. The server owns ids and versions:
+ *  - `add` waits for the server and returns the saved record (with its real id);
+ *  - `edit`, `command` and `drop` update the screen at once, then send the change in order.
+ *    When the server refuses (stale version, a rule, permissions) the store reloads from the server and tells the user.
+ */
+export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' | 'version'>> extends EntityState<T> {
+  protected abstract readonly repository: RemoteRepository<T, TDraft>;
+  protected readonly toast = inject(ToastService);
+
+  /** Calls to the server for one record run one after another, each with the version the previous one returned. */
+  private readonly queues = new Map<EntityId, Promise<unknown>>();
+  private readonly pending = new Map<EntityId, number>();
+
+  protected fetchAll(): Promise<T[]> {
+    return this.repository.getAll();
+  }
+
+  /** Writes one dynamic (custom) field value on the entity (spec 08: its own endpoint, wired in the custom fields part). */
+  setCustomField(id: EntityId, fieldId: EntityId, value: CustomFieldValue): void {
+    this.edit(id, (entity) => {
+      const current = (entity as HasCustomFields).customFields ?? {};
+      return { ...entity, customFields: { ...current, [fieldId]: value } };
+    });
+  }
+
+  protected async add(draft: TDraft): Promise<T> {
+    const saved = this.normalize(await this.repository.create(draft));
+    this.state.update((items) => [...items, saved]);
+    return saved;
+  }
+
+  /** Adds a record the server already created (for example as part of another command). */
+  protected adopt(entity: T): T {
+    const saved = this.normalize(entity);
+    this.state.update((items) => (items.some((i) => i.id === saved.id) ? items.map((i) => (i.id === saved.id ? saved : i)) : [...items, saved]));
+    return saved;
+  }
+
+  protected edit(id: EntityId, change: Partial<T> | ((entity: T) => T)): T | undefined {
+    return this.command(id, change, (latest) => this.repository.update(latest));
+  }
+
+  /**
+   * Applies `change` on screen now, then runs `call` with the latest local copy.
+   * `call` returns the record as the server now has it.
+   */
+  protected command(id: EntityId, change: Partial<T> | ((entity: T) => T) | null, call: (latest: T) => Promise<T>): T | undefined {
+    const current = this.find(id);
+    if (!current) return undefined;
+    const next = change === null ? current : typeof change === 'function' ? change(current) : { ...current, ...change };
+    if (change !== null) this.replaceLocal(id, next);
+
+    this.pending.set(id, (this.pending.get(id) ?? 0) + 1);
+    const run = async () => {
+      try {
+        const latest = this.find(id);
+        if (!latest) return;
+        const saved = this.normalize(await call(latest));
+        // Later edits are still queued: keep them on screen and only take the new version.
+        const rest = (this.pending.get(id) ?? 1) - 1;
+        const local = this.find(id);
+        this.replaceLocal(id, rest > 0 && local ? { ...local, version: saved.version } : saved);
+      } catch (error) {
+        await this.recover(error);
+      } finally {
+        this.pending.set(id, (this.pending.get(id) ?? 1) - 1);
+      }
+    };
+    this.queues.set(id, (this.queues.get(id) ?? Promise.resolve()).then(run));
+    return next;
+  }
+
+  /** Waits until every change made so far has reached the server. */
+  async settled(): Promise<void> {
+    await Promise.all([...this.queues.values()]);
+  }
+
+  protected async drop(predicate: (entity: T) => boolean): Promise<boolean> {
+    const removed = this.state().filter(predicate);
+    if (!removed.length) return true;
+    this.state.update((items) => items.filter((item) => !predicate(item)));
+    try {
+      // The server deletes a record together with what hangs under it, so a missing child is not an error.
+      for (const entity of removed) {
+        await this.repository.delete(entity).catch((error: unknown) => {
+          if (!(error instanceof Error && 'status' in error && error.status === 404)) throw error;
+        });
+      }
+      return true;
+    } catch (error) {
+      await this.recover(error);
+      return false;
+    }
+  }
+
+  /** Puts the screen back in line with the server after a refused change and tells the user why. */
+  protected async recover(error: unknown): Promise<void> {
+    const status = typeof error === 'object' && error && 'status' in error ? (error as { status: number }).status : 0;
+    const message = error instanceof Error ? error.message : 'تعذّر حفظ التغيير.';
+    this.toast.error(status === 412 ? 'تغيّر هذا السجل من مستخدم آخر' : 'تعذّر حفظ التغيير', status === 412 ? 'أُعيد تحميل أحدث نسخة.' : message);
+    await this.load().catch(() => undefined);
+  }
+}
+
+/** Client-side id for records that live only in browser storage (modules not yet connected to the server). */
 export function newId(prefix: string): EntityId {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
