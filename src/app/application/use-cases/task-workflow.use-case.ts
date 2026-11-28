@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { EntityId } from '@domain/models';
-import { taskProgress } from '@domain/rules';
+import { Guard, taskProgress } from '@domain/rules';
 import { RoutingStore } from '../state/routing.store';
 import { TaskStore } from '../state/task.store';
 import { ProductionUseCase } from './production.use-case';
@@ -34,9 +34,15 @@ export class TaskWorkflowUseCase {
     }
   }
 
+  /** Why the task cannot be completed yet, when its operation still has stock to deduct. */
+  completionGuard(taskId: EntityId): Guard {
+    const operationId = this.tasks.find(taskId)?.operationId;
+    return operationId ? this.production.completionGuard(operationId) : { allowed: true };
+  }
+
   complete(taskId: EntityId): boolean {
     const task = this.tasks.find(taskId);
-    if (!task || !this.tasks.transition(taskId, 'completed')) return false;
+    if (!task || !this.completionGuard(taskId).allowed || !this.tasks.transition(taskId, 'completed')) return false;
     if (task.operationId) this.production.setCompleted(task.operationId, true);
     return true;
   }

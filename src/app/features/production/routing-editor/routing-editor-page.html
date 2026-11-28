@@ -93,7 +93,7 @@
               <td class="num"><strong>{{ row.cost | money }}</strong></td>
               <td style="min-width: 130px"><app-progress-bar [value]="row.progress" /></td>
               <td>
-                <input type="checkbox" class="check" [disabled]="!canEdit()" [checked]="row.op.completed" (change)="toggleCompleted(row.op, $any($event.target).checked)" aria-label="تم التنفيذ" />
+                <input type="checkbox" class="check" [disabled]="!canEdit()" [checked]="row.op.completed" (change)="toggleCompleted(row.op, $any($event.target).checked); $any($event.target).checked = row.op.completed" aria-label="تم التنفيذ" />
               </td>
               <td>
                 <span class="badge" [class.badge--success]="row.op.qcStatus === 'passed'" [class.badge--danger]="row.op.qcStatus === 'rejected'">

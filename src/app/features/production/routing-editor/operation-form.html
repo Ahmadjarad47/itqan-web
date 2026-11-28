@@ -184,7 +184,7 @@
 <h3 class="section-title"><app-icon name="trending" [size]="15" /> التقدم وتتبع الإنتاج</h3>
 <div class="form-grid">
   <div class="field span-full checks">
-    <label class="checkbox"><input type="checkbox" [checked]="op.completed" (change)="setCompleted($any($event.target).checked)" /> تم تنفيذ العملية</label>
+    <label class="checkbox"><input type="checkbox" [checked]="op.completed" (change)="setCompleted($any($event.target).checked); $any($event.target).checked = operation().completed" /> تم تنفيذ العملية</label>
     <label class="checkbox"><input type="checkbox" [checked]="op.onTime" (change)="setOnTime($any($event.target).checked)" /> نُفذت في الوقت المحدد</label>
   </div>
   @if (!op.onTime) {

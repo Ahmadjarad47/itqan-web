@@ -161,6 +161,11 @@
           </div>
           @if (hasStock()) {
             <p class="subtle">يمكن توزيع الكمية على أكثر من مستودع، ولكل مستودع كمية مختلفة.</p>
+            <label class="field">
+              <span class="field__label">تاريخ الرصيد الافتتاحي *</span>
+              <input class="input" type="date" [max]="today" [value]="openingDate()" (change)="openingDate.set($any($event.target).value)" />
+              <small class="subtle">لا يمكن تسجيل صرف من هذا الرصيد بتاريخ يسبقه.</small>
+            </label>
             <div class="table-wrap">
               <table class="table lines">
                 <thead><tr><th>المستودع والرف</th><th>الكمية</th><th>سعر الوحدة</th><th>انتهاء الصلاحية</th><th></th></tr></thead>

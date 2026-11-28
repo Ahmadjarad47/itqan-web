@@ -25,6 +25,7 @@ import {
   WarehouseRepository,
   WorkstationRepository,
 } from '@domain/ports/repositories';
+import { StorageHealth } from '@domain/ports/storage-health';
 
 class InMemoryRepository<T extends Entity> implements Repository<T> {
   async getAll(): Promise<T[]> {
@@ -35,9 +36,17 @@ class InMemoryRepository<T extends Entity> implements Repository<T> {
   async remove(): Promise<void> {}
 }
 
+/** Storage that saves until a test says otherwise. */
+export class FakeStorageHealth implements StorageHealth {
+  saving = true;
+  isSaving(): boolean {
+    return this.saving;
+  }
+}
+
 /** Empty, side-effect free persistence for store tests. */
 export function inMemoryRepositories(): Provider[] {
-  return [
+  return [{ provide: StorageHealth, useClass: FakeStorageHealth }, ...[
     BomNodeRepository,
     CatalogOptionRepository,
     CustomFieldRepository,
@@ -56,7 +65,7 @@ export function inMemoryRepositories(): Provider[] {
     TaskRepository,
     WarehouseRepository,
     WorkstationRepository,
-  ].map((provide) => ({ provide, useFactory: () => new InMemoryRepository() }));
+  ].map((provide) => ({ provide, useFactory: () => new InMemoryRepository() }))];
 }
 
 /** Signs in a user whose role holds exactly these permissions. */

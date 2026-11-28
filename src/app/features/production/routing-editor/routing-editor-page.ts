@@ -87,7 +87,11 @@ export class RoutingEditorPage {
   }
 
   protected toggleCompleted(op: RoutingOperation, done: boolean): void {
-    this.production.setCompleted(op.id, done);
+    const result = this.production.setCompleted(op.id, done);
+    if (!result.allowed) {
+      this.toast.warning('لم تُنجز العملية', result.reason);
+      return;
+    }
     if (done && op.consumables.length && !op.consumablesPosted) {
       this.toast.info('تم خصم المواد المستهلكة من المستودع', op.name);
     }

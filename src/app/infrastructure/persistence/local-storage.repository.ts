@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { Entity, EntityId } from '@domain/models';
 import { Repository } from '@domain/ports/repositories';
+import { StorageHealth } from '@domain/ports/storage-health';
 
 export const STORAGE_NAMESPACE = 'erp101.v2.';
 
@@ -44,6 +45,9 @@ function scheduleFlush(key: string, write: () => void): void {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });
   else setTimeout(run, 50);
 }
+
+/** Writes that failed, kept so they can be tried again. */
+const failed = new Map<string, () => void>();
 
 /** Writes every pending collection to storage immediately. */
 export function flushPendingWrites(): void {
@@ -156,20 +160,36 @@ export class LocalStorageRepository<T extends Entity> implements Repository<T> {
       reportIssue('write', this.collection);
       return;
     }
-    scheduleFlush(this.key, () => {
+    const write = () => {
       try {
         localStorage.setItem(this.key, JSON.stringify(this.cache ?? items));
+        failed.delete(this.key);
         resolveWriteIssue(this.collection);
       } catch {
         // Quota exceeded or private mode: keep working from memory, and say so.
+        failed.set(this.key, write);
         reportIssue('write', this.collection);
       }
-    });
+    };
+    scheduleFlush(this.key, write);
+  }
+}
+
+/**
+ * Without the retry a blocked action would never write again, and the failure could never
+ * clear. Read-only collections have nothing to retry, so they stay reported until a reload.
+ */
+export class LocalStorageHealth implements StorageHealth {
+  isSaving(): boolean {
+    flushPendingWrites();
+    [...failed.values()].forEach((write) => write());
+    return !storageIssues().some((issue) => issue.kind === 'write');
   }
 }
 
 export function clearLocalStorageData(): void {
   dirty.clear();
+  failed.clear();
   try {
     Object.keys(localStorage)
       // Copies of unreadable data were promised to the user, so a reset leaves them alone.

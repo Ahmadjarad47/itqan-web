@@ -21,7 +21,8 @@ import {
   WarehouseRepository,
   WorkstationRepository,
 } from '@domain/ports/repositories';
-import { LocalStorageRepository } from './persistence/local-storage.repository';
+import { StorageHealth } from '@domain/ports/storage-health';
+import { LocalStorageHealth, LocalStorageRepository } from './persistence/local-storage.repository';
 import type { SeedData } from './seed/seed-data';
 
 type RepositoryToken<T extends Entity> = abstract new () => Repository<T>;
@@ -43,6 +44,7 @@ function localRepository<T extends Entity>(
 /** Binds every repository port to its browser-storage adapter. */
 export function provideInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
+    { provide: StorageHealth, useClass: LocalStorageHealth },
     localRepository(ProjectRepository, 'projects'),
     localRepository(BomNodeRepository, 'nodes'),
     localRepository(MaterialRepository, 'materials'),

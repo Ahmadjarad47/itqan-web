@@ -2,6 +2,7 @@ import { Entity } from '@domain/models';
 import {
   clearLocalStorageData,
   flushPendingWrites,
+  LocalStorageHealth,
   LocalStorageRepository,
   STORAGE_NAMESPACE,
   storageIssues,
@@ -23,6 +24,20 @@ describe('LocalStorageRepository: unreadable or unwritable storage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+  });
+
+  it('reports not saving, then retries the failed write and recovers', async () => {
+    const health = new LocalStorageHealth();
+    const repository = new LocalStorageRepository('rows', seed);
+    await repository.getAll();
+    flushPendingWrites();
+    const failing = failWrites();
+    await repository.save({ id: 'mine' });
+    expect(health.isSaving()).toBe(false);
+    failing.mockRestore();
+    expect(health.isSaving()).toBe(true);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual([{ id: 'seed' }, { id: 'mine' }]);
+    expect(storageIssues()).toEqual([]);
   });
 
   it('keeps the copy of unreadable data when the demo data is reset', async () => {

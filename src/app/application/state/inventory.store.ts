@@ -10,6 +10,7 @@ import {
   StockMovementType,
 } from '@domain/models';
 import { MaterialRepository, StockMovementRepository } from '@domain/ports/repositories';
+import { StorageHealth } from '@domain/ports/storage-health';
 import {
   adjustLocations,
   availableQuantity,
@@ -38,6 +39,8 @@ const LEGACY_WAREHOUSES: Record<string, string> = {
 export const DEFAULT_PURCHASED_WAREHOUSE = 'wh-purchased';
 
 export type NewMaterial = Omit<Material, 'id' | 'stock' | 'locations' | 'createdAt'> & {
+  /** Business date of the opening quantities; today when omitted. */
+  readonly openingDate?: IsoDate;
   /** Opening quantities per location, each with its own purchase price. */
   readonly opening?: readonly (StockLocation & { unitCost: number; expiryDate?: IsoDate | null })[];
   /** Designated storage places without stock. */
@@ -104,6 +107,7 @@ const EMPTY_MOVEMENT: Omit<StockMovement, 'id' | 'materialId' | 'type' | 'quanti
 export class InventoryStore extends EntityStore<Material> {
   protected readonly repository = inject(MaterialRepository);
   private readonly movementRepository = inject(StockMovementRepository);
+  private readonly storage = inject(StorageHealth);
 
   private readonly movementState = signal<readonly StockMovement[]>([]);
 
@@ -167,6 +171,13 @@ export class InventoryStore extends EntityStore<Material> {
     return this.all().find((m) => m.code.toUpperCase() === wanted);
   }
 
+  /** Stock stays still while changes cannot be saved. */
+  stockLock(): Guard {
+    return this.storage.isSaving()
+      ? { allowed: true }
+      : { allowed: false, reason: 'تعذّر حفظ البيانات، فحركات المخزون متوقفة حتى ينجح الحفظ' };
+  }
+
   /** A supply request is received once: reopening its stage does not take the stock back. */
   hasReceiptFor(purchaseId: EntityId): boolean {
     return this.movementState().some((m) => m.type === 'receipt' && m.purchaseId === purchaseId);
@@ -177,13 +188,14 @@ export class InventoryStore extends EntityStore<Material> {
   }
 
   create(data: NewMaterial): Material {
-    const { opening = [], storage = [], ...card } = data;
-    const date = todayIso();
+    const { opening = [], storage = [], openingDate, ...card } = data;
+    const today = todayIso();
+    const date = openingDate || today;
     const locations: StockLocation[] = [];
     storage.forEach((s) => {
       if (!locations.some((l) => l.warehouseId === s.warehouseId && l.shelfId === s.shelfId)) locations.push({ ...s, quantity: 0 });
     });
-    const material = this.insert({ ...card, id: newId('m'), stock: 0, locations, createdAt: date });
+    const material = this.insert({ ...card, id: newId('m'), stock: 0, locations, createdAt: today });
     opening
       .filter((o) => o.quantity > 0)
       .forEach((o) =>
@@ -241,7 +253,8 @@ export class InventoryStore extends EntityStore<Material> {
   }
 
   /** Incoming quantity (تسجيل الوارد); refreshes the unit cost with the item's method. */
-  receive(input: ReceiptInput): StockMovement {
+  receive(input: ReceiptInput): StockMovement | undefined {
+    if (!this.stockLock().allowed) return undefined;
     const movement = this.record({
       materialId: input.materialId,
       type: 'receipt',
@@ -264,6 +277,8 @@ export class InventoryStore extends EntityStore<Material> {
 
   /** Whether the stock covers a withdrawal, both now and on its date. */
   canIssue(materialId: EntityId, warehouseId: EntityId | null, shelfId: EntityId | null, quantity: number, date: IsoDate): Guard {
+    const lock = this.stockLock();
+    if (!lock.allowed) return lock;
     const material = this.find(materialId);
     if (!material) return { allowed: false, reason: 'العنصر غير موجود' };
     const onHand = canWithdraw(material.locations, warehouseId, shelfId, quantity);
@@ -306,6 +321,8 @@ export class InventoryStore extends EntityStore<Material> {
 
   /** Moves stock between two locations (مناقلة بين المستودعات). */
   transfer(input: TransferInput): Guard {
+    const lock = this.stockLock();
+    if (!lock.allowed) return lock;
     const material = this.find(input.materialId);
     if (!material) return { allowed: false, reason: 'العنصر غير موجود' };
     const quantity = Math.abs(input.quantity);
@@ -340,7 +357,7 @@ export class InventoryStore extends EntityStore<Material> {
       return;
     }
     const material = this.find(materialId);
-    if (!material) return;
+    if (!material || !this.stockLock().allowed) return;
     // Production is never blocked by a stock gap: take what is on hand and record the shortage.
     const requested = Math.abs(quantity);
     const taken = Math.min(requested, availableQuantity(material.locations, null, null));

@@ -15,7 +15,7 @@ import {
   Unit,
   UNIT_LABELS,
 } from '@domain/models';
-import { generateItemCode, normalizeText, sellingPrice, textSimilarity } from '@domain/rules';
+import { generateItemCode, normalizeText, sellingPrice, textSimilarity, todayIso } from '@domain/rules';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
 import { FileDrop } from '@shared/ui/file-drop/file-drop';
@@ -102,6 +102,8 @@ export class ItemWizard {
   // Step 6
   protected readonly hasStock = signal<boolean | null>(null);
   protected readonly opening = signal<OpeningRow[]>([]);
+  protected readonly today = todayIso();
+  protected readonly openingDate = signal<IsoDate>(todayIso());
   // Step 7
   protected readonly minStock = signal(0);
   protected readonly maxStock = signal(0);
@@ -166,6 +168,8 @@ export class ItemWizard {
           if (!this.opening().length) return 'أضف موقعاً واحداً على الأقل مع الكمية';
           if (this.opening().some((r) => !r.warehouseId || r.quantity <= 0)) return 'حدد المستودع والكمية لكل سطر';
           if (this.opening().some((r) => r.unitCost < 0)) return 'سعر الوحدة غير صالح';
+          if (!this.openingDate()) return 'حدد تاريخ الرصيد الافتتاحي';
+          if (this.openingDate() > this.today) return 'تاريخ الرصيد الافتتاحي لا يمكن أن يكون في المستقبل';
         }
         return null;
       case 'critical':
@@ -284,7 +288,15 @@ export class ItemWizard {
   }
 
   protected save(): void {
+    if (this.hasStock()) {
+      const lock = this.inventory.stockLock();
+      if (!lock.allowed) {
+        this.toast.warning('لم تُنشأ البطاقة', lock.reason);
+        return;
+      }
+    }
     const material = this.inventory.create({
+      openingDate: this.openingDate(),
       code: this.code().trim().toUpperCase(),
       name: this.name().trim(),
       kind: this.kind(),
@@ -325,6 +337,7 @@ export class ItemWizard {
     this.duplicateAccepted.set(false);
     this.hasStock.set(null);
     this.opening.set([]);
+    this.openingDate.set(this.today);
     this.minStock.set(0);
     this.maxStock.set(0);
     this.storage.set([]);

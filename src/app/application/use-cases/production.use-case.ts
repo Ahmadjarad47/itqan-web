@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { EntityId } from '@domain/models';
-import { todayIso } from '@domain/rules';
+import { Guard, todayIso } from '@domain/rules';
 import { ProjectInsightsQuery } from '../queries/project-insights.query';
 import { InventoryStore } from '../state/inventory.store';
 import { RoutingStore } from '../state/routing.store';
@@ -11,19 +11,28 @@ export class ProductionUseCase {
   private readonly inventory = inject(InventoryStore);
   private readonly insights = inject(ProjectInsightsQuery);
 
+  /** Whether the operation can be completed now: its consumables must be deductible. */
+  completionGuard(operationId: EntityId): Guard {
+    const op = this.routing.find(operationId);
+    return op && !op.consumablesPosted && op.consumables.length ? this.inventory.stockLock() : { allowed: true };
+  }
+
   /**
    * Marks an operation as executed. Completion date drives the on-time flag and
    * consumables are deducted from the warehouse once per operation.
    */
-  setCompleted(operationId: EntityId, completed: boolean): void {
+  setCompleted(operationId: EntityId, completed: boolean): Guard {
     const op = this.routing.find(operationId);
-    if (!op) return;
+    if (!op) return { allowed: false };
     const today = todayIso();
 
     if (!completed) {
       this.routing.update(operationId, { completed: false, actualFinish: null });
-      return;
+      return { allowed: true };
     }
+
+    const guard = this.completionGuard(operationId);
+    if (!guard.allowed) return guard;
 
     const actualFinish = op.actualFinish ?? today;
     this.routing.update(operationId, {
@@ -40,6 +49,7 @@ export class ProductionUseCase {
       }
       this.routing.update(operationId, { consumablesPosted: true });
     }
+    return guard;
   }
 
   /** QC rejection sends the work back to the selected sequence. */

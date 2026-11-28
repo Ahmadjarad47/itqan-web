@@ -43,6 +43,8 @@ export class WarehouseUseCase {
    * final stage («الاستلام في المستودع») is closed at the same time.
    */
   receive(input: ReceiptInput): Guard {
+    const lock = this.inventory.stockLock();
+    if (!lock.allowed) return lock;
     if (input.purchaseId) {
       const guard = this.canReceiveFor(input.purchaseId, input.materialId);
       if (!guard.allowed) return guard;
@@ -96,6 +98,8 @@ export class WarehouseUseCase {
     if (!this.auth.can('inventory.manage')) return NOT_ALLOWED;
     const requisition = this.requisitions.find(requisitionId);
     if (!requisition) return { allowed: false, reason: 'طلب الاحتياج غير موجود' };
+    const lock = this.inventory.stockLock();
+    if (!lock.allowed) return lock;
     const issued = lines.filter((line) => line.quantity > 0);
     const guard = this.checkStock(issued, date);
     if (!guard.allowed) return guard;

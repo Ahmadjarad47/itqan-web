@@ -120,7 +120,8 @@ export class OperationForm {
   }
 
   protected setCompleted(done: boolean): void {
-    this.production.setCompleted(this.operation().id, done);
+    const result = this.production.setCompleted(this.operation().id, done);
+    if (!result.allowed) this.toast.warning('لم تُنجز العملية', result.reason);
   }
 
   protected setOnTime(onTime: boolean): void {

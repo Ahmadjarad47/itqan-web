@@ -136,6 +136,11 @@ export class MyTasksPage {
   }
 
   protected complete(id: EntityId): void {
+    const guard = this.workflow.completionGuard(id);
+    if (!guard.allowed) {
+      this.toast.warning('لم تُنهَ المهمة', guard.reason);
+      return;
+    }
     if (this.workflow.complete(id)) this.toast.success('تم إنهاء المهمة', 'حالة المهمة: مكتمل');
   }
 }

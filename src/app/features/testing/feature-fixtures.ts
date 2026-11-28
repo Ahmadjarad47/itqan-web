@@ -5,6 +5,8 @@ import { BomStore } from '@application/state/bom.store';
 import { ProjectStore } from '@application/state/project.store';
 import { Entity, Project } from '@domain/models';
 import * as ports from '@domain/ports/repositories';
+import { StorageHealth } from '@domain/ports/storage-health';
+import { FakeStorageHealth } from '../../testing/stores';
 
 class EmptyRepository<T extends Entity> {
   async getAll(): Promise<T[]> {
@@ -20,7 +22,7 @@ export function featureProviders() {
   const repositories: Provider[] = Object.entries(ports)
     .filter(([name]) => name !== 'Repository')
     .map(([, provide]) => ({ provide, useFactory: () => new EmptyRepository() }));
-  return [provideRouter([]), ...repositories];
+  return [provideRouter([]), { provide: StorageHealth, useClass: FakeStorageHealth }, ...repositories];
 }
 
 /** A project with a three level product tree: root → child → grandchild. */

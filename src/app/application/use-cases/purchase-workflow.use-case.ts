@@ -20,6 +20,10 @@ export class PurchaseWorkflowUseCase {
 
     const stage = findStage(request, key)!;
     const done = !stage.done;
+    if (key === 'warehouseReceipt' && done && !this.inventory.hasReceiptFor(requestId)) {
+      const lock = this.inventory.stockLock();
+      if (!lock.allowed) return lock;
+    }
     this.purchases.updateStage(requestId, key, { done, date: done ? (stage.date ?? todayIso()) : stage.date });
 
     if (key === 'warehouseReceipt' && done) {
