@@ -14,6 +14,9 @@ export interface StorageIssue {
 /** Persistence problems the user has to know about. */
 export const storageIssues = signal<readonly StorageIssue[]>([]);
 
+/** True when unreadable data could not be copied aside: retrying cannot help. */
+export const writesBlockedUntilReload = signal(false);
+
 function reportIssue(kind: StorageIssue['kind'], collection: string): void {
   storageIssues.update((issues) =>
     issues.some((i) => i.kind === kind && i.collection === collection) ? issues : [...issues, { kind, collection }],
@@ -21,7 +24,9 @@ function reportIssue(kind: StorageIssue['kind'], collection: string): void {
 }
 
 function resolveWriteIssue(collection: string): void {
-  storageIssues.update((issues) => issues.filter((i) => !(i.kind === 'write' && i.collection === collection)));
+  const matches = (i: StorageIssue) => i.kind === 'write' && i.collection === collection;
+  // Leave the signal alone when nothing changes: every successful flush comes through here.
+  if (storageIssues().some(matches)) storageIssues.update((issues) => issues.filter((i) => !matches(i)));
 }
 
 function parseCollection<T>(raw: string): T[] | null {
@@ -150,6 +155,7 @@ export class LocalStorageRepository<T extends Entity> implements Repository<T> {
       localStorage.setItem(`${this.key}.corrupt-${Date.now()}`, raw);
     } catch {
       this.readOnly = true;
+      writesBlockedUntilReload.set(true);
     }
     reportIssue('corrupt', this.collection);
   }
@@ -178,6 +184,8 @@ export class LocalStorageRepository<T extends Entity> implements Repository<T> {
 /**
  * Without the retry a blocked action would never write again, and the failure could never
  * clear. Read-only collections have nothing to retry, so they stay reported until a reload.
+ * `isSaving` writes to storage and updates signals: call it from actions, never from a
+ * `computed` or a template.
  */
 export class LocalStorageHealth implements StorageHealth {
   isSaving(): boolean {
@@ -190,6 +198,7 @@ export class LocalStorageHealth implements StorageHealth {
 export function clearLocalStorageData(): void {
   dirty.clear();
   failed.clear();
+  writesBlockedUntilReload.set(false);
   try {
     Object.keys(localStorage)
       // Copies of unreadable data were promised to the user, so a reset leaves them alone.

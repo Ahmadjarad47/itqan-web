@@ -6,6 +6,7 @@ import {
   LocalStorageRepository,
   STORAGE_NAMESPACE,
   storageIssues,
+  writesBlockedUntilReload,
 } from './local-storage.repository';
 
 const KEY = `${STORAGE_NAMESPACE}rows`;
@@ -38,6 +39,16 @@ describe('LocalStorageRepository: unreadable or unwritable storage', () => {
     expect(health.isSaving()).toBe(true);
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual([{ id: 'seed' }, { id: 'mine' }]);
     expect(storageIssues()).toEqual([]);
+  });
+
+  it('says when retrying cannot help because the original could not be copied aside', async () => {
+    localStorage.setItem(KEY, '[{"id":"mine"');
+    const failing = failWrites();
+    await new LocalStorageRepository('rows', seed).getAll();
+    failing.mockRestore();
+    expect(new LocalStorageHealth().isSaving()).toBe(false);
+    expect(writesBlockedUntilReload()).toBe(true);
+    expect(localStorage.getItem(KEY)).toBe('[{"id":"mine"');
   });
 
   it('keeps the copy of unreadable data when the demo data is reset', async () => {

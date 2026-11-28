@@ -49,7 +49,7 @@ export class WarehouseUseCase {
       const guard = this.canReceiveFor(input.purchaseId, input.materialId);
       if (!guard.allowed) return guard;
     }
-    this.inventory.receive(input);
+    if (!this.inventory.receive(input)) return { allowed: false, reason: 'تعذّر تسجيل الوارد' };
     const request = this.purchases.find(input.purchaseId);
     // A project purchase received here is linked to the chosen card.
     if (request && !request.materialId) this.purchases.update(request.id, { materialId: input.materialId });

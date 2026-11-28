@@ -125,6 +125,20 @@ describe('stock movements while changes cannot be saved', () => {
     expect(tasks.find(task.id)!.status).toBe('active');
   });
 
+  it('does not close the purchase stage when the receipt itself is refused', () => {
+    const { health, id } = setup();
+    const purchases = TestBed.inject(PurchaseStore);
+    const request = purchases.create({ title: 'x', projectId: null, nodeId: null, quantity: 5, unit: 'pcs', priority: 'normal', materialId: id } as unknown as NewPurchase);
+    purchases.update(request.id, { qualityResult: 'passed' });
+    purchases.updateStage(request.id, 'qualityControl', { done: true });
+    // storage passes the first check and fails by the time the movement is recorded
+    let checks = 0;
+    health.isSaving = () => ++checks === 1;
+    const result = TestBed.inject(WarehouseUseCase).receive({ ...movement(id), ...A, quantity: 5, unitCost: 5, source: 'supply', documentNo: '', purchaseId: request.id });
+    expect(result.allowed).toBe(false);
+    expect(purchases.find(request.id)!.stages.at(-1)!.done).toBe(false);
+  });
+
   it('moves stock again once saving works', () => {
     const { health, id, snapshot } = setup();
     const flows = TestBed.inject(WarehouseUseCase);
