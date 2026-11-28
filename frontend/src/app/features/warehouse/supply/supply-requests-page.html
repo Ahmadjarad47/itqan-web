@@ -15,15 +15,18 @@
   <app-stat-card label="قيمة الالتزامات" [value]="(t.committed | money: true)" icon="coins" tone="accent" />
 </section>
 
+@if (suggestionsPending()) {
+  <p class="loading-note" role="status">جارٍ تحميل اقتراحات التوريد…</p>
+}
 @if (suggestions().length) {
   <section class="card suggest" *appCan="'inventory.manage'">
     <div class="card__header">
       <h3 class="card__title"><app-icon name="alert" [size]="16" /> عناصر تحت الحد الأدنى بدون طلب توريد</h3>
     </div>
     <div class="card__body chips">
-      @for (s of suggestions(); track s.material.id) {
-        <button type="button" class="chip" (click)="openCreate(s.material.id, s.quantity)">
-          <span class="code">{{ s.material.code }}</span> {{ s.material.name }} — اقتراح {{ s.quantity | num }} {{ unitLabels[s.material.unit] }}
+      @for (s of suggestions(); track s.item.materialId) {
+        <button type="button" class="chip" (click)="openCreate(s.item.materialId, s.suggestedQuantity)">
+          <span class="code">{{ s.item.code }}</span> {{ s.item.name }} — اقتراح {{ s.suggestedQuantity | num }} {{ unitLabels[s.item.unit] }}
         </button>
       }
     </div>

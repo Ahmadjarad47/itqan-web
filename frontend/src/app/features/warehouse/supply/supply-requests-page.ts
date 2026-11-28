@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { SupplierStore } from '@application/state/supplier.store';
 import { WarehouseStore } from '@application/state/warehouse.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
-import { EntityId, PRIORITY_LABELS, PurchasePriority, PurchaseRequest, UNIT_LABELS } from '@domain/models';
+import { EntityId, Material, PRIORITY_LABELS, PurchasePriority, PurchaseRequest, UNIT_LABELS } from '@domain/models';
 import {
   currentStageIndex,
   etaDelayDays,
@@ -45,6 +46,7 @@ export class SupplyRequestsPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly purchases = inject(PurchaseStore);
+  private readonly reports = inject(InventoryReportsStore);
   protected readonly inventory = inject(InventoryStore);
   protected readonly warehouses = inject(WarehouseStore);
   protected readonly suppliers = inject(SupplierStore);
@@ -121,14 +123,24 @@ export class SupplyRequestsPage implements OnInit {
     );
   });
 
+  /** The server's suggestions: low or empty items, each with the quantity that refills it (and its open supply request, if any). */
+  private readonly serverSuggestions = computed(() => this.reports.supplySuggestions.data() ?? []);
+
   /** Items under their minimum that have no open supply request yet. */
-  protected readonly suggestions = computed(() => {
-    const open = new Set(this.supplyRequests().filter((r) => !isStageDone(r, 'warehouseReceipt')).map((r) => r.materialId));
-    return this.inventory
-      .all()
-      .filter((m) => !open.has(m.id) && ['low', 'empty'].includes(stockLevel(m.stock, m.minStock, m.maxStock)))
-      .map((m) => ({ material: m, quantity: suggestedSupply(m) }));
-  });
+  protected readonly suggestions = computed(() => this.serverSuggestions().filter((s) => !s.openRequestId));
+  protected readonly suggestionsPending = computed(() => this.reports.supplySuggestions.loading() && this.reports.supplySuggestions.data() === undefined);
+
+  constructor() {
+    const report = this.reports.supplySuggestions;
+    report.attach();
+    void report.load();
+    inject(DestroyRef).onDestroy(() => report.detach());
+  }
+
+  /** Quantity that refills the item up to its maximum: the server's figure when it listed the item, else the same rule on the loaded card. */
+  private suggestedFor(m: Material): number {
+    return this.serverSuggestions().find((s) => s.item.materialId === m.id)?.suggestedQuantity ?? suggestedSupply(m);
+  }
 
   protected readonly totals = computed(() => {
     const all = this.supplyRequests();
@@ -149,7 +161,7 @@ export class SupplyRequestsPage implements OnInit {
     return {
       material: m,
       level: stockLevel(m.stock, m.minStock, m.maxStock),
-      suggested: suggestedSupply(m),
+      suggested: this.suggestedFor(m),
       lastPrice: lastPurchase?.unitPrice ?? null,
       lastDate: lastPurchase?.movement.date ?? null,
       places: m.locations.filter((l) => l.quantity > 0).map((l) => `${this.warehouses.locationLabel(l.warehouseId, l.shelfId)}: ${l.quantity}`),
@@ -176,7 +188,7 @@ export class SupplyRequestsPage implements OnInit {
 
   private applyItemDefaults(quantity?: number): void {
     const m = this.selected();
-    this.quantity.set(quantity ?? (m ? suggestedSupply(m) : 0));
+    this.quantity.set(quantity ?? (m ? this.suggestedFor(m) : 0));
     this.destination.set(m?.locations[0]?.warehouseId ?? null);
   }
 

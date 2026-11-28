@@ -32,15 +32,19 @@
             @if (probeMatches().length) {
               <div class="matches">
                 <p class="subtle">عناصر مشابهة موجودة — إن كان أحدها هو المطلوب فلا تنشئ بطاقة جديدة:</p>
-                @for (m of probeMatches(); track m.material.id) {
-                  <a class="match" [href]="'/warehouse/items/' + m.material.id" target="_blank">
-                    <span class="code">{{ m.material.code }}</span>
-                    <strong>{{ m.material.name }}</strong>
-                    <span class="subtle">{{ m.material.stock | num }} {{ unitLabels[m.material.unit] }} · {{ options.name(m.material.categoryId) }}</span>
+                @for (m of probeMatches(); track m.id) {
+                  <a class="match" [href]="'/warehouse/items/' + m.id" target="_blank">
+                    <span class="code">{{ m.code }}</span>
+                    <strong>{{ m.name }}</strong>
+                    @if (m.material; as card) {
+                      <span class="subtle">{{ card.stock | num }} {{ unitLabels[card.unit] }} · {{ options.name(card.categoryId) }}</span>
+                    }
                     <span class="badge" [class.badge--danger]="m.score >= 0.8" [class.badge--warning]="m.score < 0.8">تشابه {{ m.score * 100 | num: '%' }}</span>
                   </a>
                 }
               </div>
+            } @else if (probeChecking()) {
+              <p class="loading-note" role="status">جارٍ البحث…</p>
             } @else {
               <div class="hint-box"><app-icon name="check-circle" [size]="18" /> لا توجد بطاقات مطابقة لعبارة البحث.</div>
             }
@@ -137,8 +141,8 @@
               <app-icon name="alert" [size]="18" />
               <div>
                 <strong>تحذير: يوجد عناصر بأسماء مشابهة</strong>
-                @for (m of nameMatches(); track m.material.id) {
-                  <div class="row"><span class="code">{{ m.material.code }}</span> {{ m.material.name }} <span class="subtle">({{ m.score * 100 | num: '%' }})</span></div>
+                @for (m of nameMatches(); track m.id) {
+                  <div class="row"><span class="code">{{ m.code }}</span> {{ m.name }} <span class="subtle">({{ m.score * 100 | num: '%' }})</span></div>
                 }
                 <label class="checkbox"><input type="checkbox" [checked]="duplicateAccepted()" (change)="duplicateAccepted.set($any($event.target).checked)" /> راجعتها والعنصر الجديد مختلف عنها</label>
               </div>

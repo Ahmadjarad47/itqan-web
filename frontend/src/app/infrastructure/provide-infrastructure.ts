@@ -2,7 +2,9 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angular/core';
 import { AttachmentGateway } from '@domain/ports/attachment.gateway';
 import { AuthGateway } from '@domain/ports/auth.gateway';
+import { InventoryReportsGateway } from '@domain/ports/inventory-reports.gateway';
 import { LiveGateway } from '@domain/ports/live.gateway';
+import { HttpInventoryReportsGateway } from './http/inventory/inventory-reports.gateway';
 import { SignalRLiveGateway } from './live/signalr-live.gateway';
 import { HttpAttachmentGateway } from './http/files/attachment.gateway';
 import { apiInterceptor } from './http/api.interceptor';
@@ -12,6 +14,8 @@ import { HttpEmployeeRepository } from './http/people/employee.repository';
 import { HttpBomNodeRepository } from './http/bom/bom-node.repository';
 import { HttpOperationRepository } from './http/production/operation.repository';
 import { HttpWorkstationRepository } from './http/production/workstation.repository';
+import { ProductionReportsGateway } from '@domain/ports/production-reports.gateway';
+import { HttpProductionReportsGateway } from './http/production/production-reports.gateway';
 import { HttpCatalogOptionRepository } from './http/inventory/catalog-option.repository';
 import { HttpMaterialRepository } from './http/inventory/material.repository';
 import { HttpRequisitionRepository } from './http/inventory/requisition.repository';
@@ -56,6 +60,8 @@ export function provideInfrastructure(): EnvironmentProviders {
     provideHttpClient(withInterceptors([apiInterceptor])),
     { provide: AuthGateway, useExisting: HttpAuthGateway },
     { provide: LiveGateway, useExisting: SignalRLiveGateway },
+    { provide: ProductionReportsGateway, useExisting: HttpProductionReportsGateway },
+    { provide: InventoryReportsGateway, useExisting: HttpInventoryReportsGateway },
     { provide: AttachmentGateway, useExisting: HttpAttachmentGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },

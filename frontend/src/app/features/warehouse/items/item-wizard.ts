@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, model, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, model, output, signal, untracked } from '@angular/core';
+import { InventoryReportsStore, Report } from '@application/state/inventory-reports.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { CatalogOptionStore, WarehouseStore } from '@application/state/warehouse.store';
 import { ToastService } from '@core/feedback/toast.service';
@@ -15,7 +16,8 @@ import {
   Unit,
   UNIT_LABELS,
 } from '@domain/models';
-import { generateItemCode, normalizeText, sellingPrice, textSimilarity } from '@domain/rules';
+import { SimilarMaterial } from '@domain/ports/inventory-reports.gateway';
+import { generateItemCode, normalizeText, sellingPrice } from '@domain/rules';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
 import { FileDrop } from '@shared/ui/file-drop/file-drop';
@@ -37,6 +39,8 @@ const STEPS: { key: StepKey; label: string }[] = [
   { key: 'pricing', label: 'التكلفة والتسعير' },
   { key: 'review', label: 'المراجعة والحفظ' },
 ];
+
+const SEARCH_DELAY_MS = 300;
 
 interface OpeningRow {
   id: number;
@@ -64,6 +68,7 @@ interface StorageRow {
 export class ItemWizard {
   private readonly toast = inject(ToastService);
   private readonly inventory = inject(InventoryStore);
+  private readonly reports = inject(InventoryReportsStore);
   protected readonly options = inject(CatalogOptionStore);
   protected readonly warehouses = inject(WarehouseStore);
 
@@ -114,8 +119,12 @@ export class ItemWizard {
 
   private rowId = 0;
 
-  protected readonly probeMatches = computed(() => this.similarTo(this.probe(), 0.5));
-  protected readonly nameMatches = computed(() => this.similarTo(`${this.name()}`, 0.6));
+  // Cards that look like the typed text: the server scores the names (and notes), once the typing paused.
+  private readonly probeSearch = this.reports.similarSearch();
+  private readonly nameSearch = this.reports.similarSearch();
+  protected readonly probeMatches = computed(() => this.matches(this.probeSearch, this.probe(), 0.5));
+  protected readonly nameMatches = computed(() => this.matches(this.nameSearch, this.name(), 0.6));
+  protected readonly probeChecking = computed(() => this.probeSearch.loading() && !this.probeSearch.data());
 
   protected readonly category = computed(() => this.options.find(this.categoryId()));
   protected readonly nature = computed(() => this.options.find(this.natureId()));
@@ -183,6 +192,8 @@ export class ItemWizard {
     effect(() => {
       if (this.open()) this.reset();
     });
+    this.search(this.probeSearch, () => this.probe());
+    this.search(this.nameSearch, () => this.name());
     // Keep the generated code in sync until the user switches to manual entry.
     effect(() => {
       const suggested = this.suggestedCode();
@@ -190,19 +201,31 @@ export class ItemWizard {
     });
   }
 
-  private similarTo(text: string, threshold: number) {
+  /** Asks the server for similar cards once the text stops changing (the server needs at least two letters). */
+  private search(report: Report<string, SimilarMaterial[]>, text: () => string): void {
+    effect((onCleanup) => {
+      const value = text().trim();
+      if (normalizeText(value).length < 2) {
+        untracked(() => report.clear());
+        return;
+      }
+      const timer = setTimeout(() => void report.load(value), SEARCH_DELAY_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  /** The server's similar cards, plus the cards whose code contains the text (the server compares names and notes only). */
+  private matches(report: Report<string, SimilarMaterial[]>, text: string, threshold: number) {
     const probe = normalizeText(text);
     if (probe.length < 2) return [];
-    return this.inventory
-      .all()
-      .map((m) => {
-        const byCode = m.code.toLowerCase().includes(probe) ? 1 : 0;
-        const byName = normalizeText(m.name).includes(probe) ? 1 : textSimilarity(text, `${m.name} ${m.notes}`);
-        return { material: m, score: Math.max(byCode, byName) };
-      })
-      .filter((r) => r.score >= threshold)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
+    const found = new Map<EntityId, { id: EntityId; code: string; name: string; score: number; material: Material | undefined }>();
+    for (const s of report.data() ?? []) {
+      if (s.score >= threshold) found.set(s.id, { ...s, material: this.inventory.find(s.id) });
+    }
+    for (const m of this.inventory.all()) {
+      if (m.code.toLowerCase().includes(probe)) found.set(m.id, { id: m.id, code: m.code, name: m.name, score: 1, material: m });
+    }
+    return [...found.values()].sort((a, b) => b.score - a.score).slice(0, 6);
   }
 
   protected go(index: number): void {

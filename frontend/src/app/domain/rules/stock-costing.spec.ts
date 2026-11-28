@@ -1,5 +1,5 @@
 import { StockMovement } from '../models';
-import { buildLedger, generateItemCode, sellingPrice, stockLevel, textSimilarity } from './stock-costing';
+import { buildLedger, generateItemCode, sellingPrice, stockLevel } from './stock-costing';
 
 const move = (id: string, date: string, quantity: number, unitCost: number | null, type: StockMovement['type'] = quantity > 0 ? 'receipt' : 'issue'): StockMovement => ({
   id,
@@ -61,8 +61,7 @@ describe('stock costing (SRS examples)', () => {
     expect(stockLevel(50, 10, 100)).toBe('ok');
   });
 
-  it('generates unique codes and detects similar names', () => {
+  it('generates unique codes', () => {
     expect(generateItemCode(['RAW', 'MEC'], ['RAW-MEC-0001'])).toBe('RAW-MEC-0002');
-    expect(textSimilarity('صاج فولاذي 3 مم', 'صاج فولاذي ST37 سماكة 3 مم')).toBeGreaterThan(0.6);
   });
 });

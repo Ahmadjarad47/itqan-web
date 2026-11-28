@@ -128,7 +128,7 @@ export function buildLedger(movements: readonly StockMovement[], method: CostMet
 }
 
 /** Cost of issuing `quantity` now, without recording anything. */
-export function previewIssueCost(ledger: Ledger, method: CostMethod, quantity: number): number {
+export function previewIssueCost(ledger: Pick<Ledger, 'lots' | 'averageCost'>, method: CostMethod, quantity: number): number {
   if (method === 'average') return quantity * ledger.averageCost;
   return consumeFifo(ledger.lots, quantity).cost;
 }
@@ -166,15 +166,6 @@ export function deductAnywhere(locations: readonly StockLocation[], quantity: nu
   return next;
 }
 
-export function totalQuantity(locations: readonly StockLocation[]): number {
-  return round(locations.reduce((sum, l) => sum + l.quantity, 0));
-}
-
-export function quantityIn(material: Material, warehouseIds: ReadonlySet<string> | null): number {
-  if (!warehouseIds) return material.stock;
-  return totalQuantity(material.locations.filter((l) => warehouseIds.has(l.warehouseId)));
-}
-
 export type StockLevel = 'empty' | 'low' | 'ok' | 'over';
 
 export function stockLevel(stock: number, min: number, max: number): StockLevel {
@@ -210,16 +201,4 @@ export function normalizeText(value: string): string {
     .replace(/ى/g, 'ي')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
-}
-
-/** Similarity in [0, 1] between two item descriptions (shared word tokens). */
-export function textSimilarity(a: string, b: string): number {
-  const ta = new Set(normalizeText(a).split(' ').filter((t) => t.length > 1));
-  const tb = new Set(normalizeText(b).split(' ').filter((t) => t.length > 1));
-  if (!ta.size || !tb.size) return 0;
-  let shared = 0;
-  ta.forEach((t) => {
-    if (tb.has(t)) shared++;
-  });
-  return shared / Math.min(ta.size, tb.size);
 }

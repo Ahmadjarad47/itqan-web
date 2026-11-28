@@ -3,6 +3,7 @@ import { ToastService } from '@core/feedback/toast.service';
 import { CustomFieldEntity, CustomFieldValue, Entity, EntityId, HasCustomFields } from '@domain/models';
 import { CustomValuesGateway, RemoteRepository } from '@domain/ports/repositories';
 import { CustomFieldRegistry } from './custom-field-registry';
+import { ReportsRevision } from './reports-revision';
 
 /** Signal-based in-memory state shared by every aggregate store. */
 export abstract class EntityState<T extends Entity> {
@@ -40,6 +41,9 @@ export abstract class EntityState<T extends Entity> {
 export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' | 'version'>> extends EntityState<T> {
   protected abstract readonly repository: RemoteRepository<T, TDraft>;
   protected readonly toast = inject(ToastService);
+  /** True for records the server's reports (hierarchy, Gantt, make pool) are built from: every saved change moves the reports' revision. */
+  protected readonly feedsReports: boolean = false;
+  private readonly reportsRevision = inject(ReportsRevision);
 
   /** Calls to the server for one record run one after another, each with the version the previous one returned. */
   private readonly queues = new Map<EntityId, Promise<unknown>>();
@@ -74,7 +78,12 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
   protected async add(draft: TDraft): Promise<T> {
     const saved = this.normalize(await this.repository.create(draft));
     this.state.update((items) => [...items, saved]);
+    this.reportsChanged();
     return saved;
+  }
+
+  protected reportsChanged(): void {
+    if (this.feedsReports) this.reportsRevision.bump();
   }
 
   /** Adds a record the server already created (for example as part of another command). */
@@ -108,6 +117,7 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
         const rest = (this.pending.get(id) ?? 1) - 1;
         const local = this.find(id);
         this.replaceLocal(id, rest > 0 && local ? { ...local, version: saved.version } : saved);
+        this.reportsChanged();
       } catch (error) {
         await this.recover(error);
       } finally {
@@ -167,6 +177,7 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
           if (!(error instanceof Error && 'status' in error && error.status === 404)) throw error;
         });
       }
+      this.reportsChanged();
       return true;
     } catch (error) {
       await this.recover(error);
@@ -180,6 +191,7 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
     const message = error instanceof Error ? error.message : 'تعذّر حفظ التغيير.';
     this.toast.error(status === 412 ? 'تغيّر هذا السجل من مستخدم آخر' : 'تعذّر حفظ التغيير', status === 412 ? 'أُعيد تحميل أحدث نسخة.' : message);
     await this.load().catch(() => undefined);
+    this.reportsChanged();
   }
 }
 

@@ -54,10 +54,11 @@ Totals: browser tests (Chromium all; Firefox and WebKit run the sign-in, route, 
 
 ## Where the front end computes instead of asking
 
-These screens read the loaded data and compute the numbers themselves (same rules as the server's reports), so the matching report
-endpoints are not called: `hierarchy`, `inventory/dashboard`, `inventory/reports/*`, `inventory/supply-suggestions`,
-`production/schedule` (the Gantt), `materials/{id}/ledger` (FIFO / average ledger), `materials/similar` (duplicate check in the card
-wizard). The server stays the source of the data they read. A stock count (`stock/adjustments`) is on the outgoing movements screen («تسوية جرد»).
+The inventory numbers come from the server (one source of truth), through `InventoryReportsStore` (port `InventoryReportsGateway`): `inventory/dashboard` (warehouse dashboard, warehouse page KPIs, alerts), `inventory/reports/critical|expiring|moving|stagnant` (the reports tab, also per warehouse with `warehouseId`), `inventory/supply-suggestions`, `materials/{id}/ledger` (item history and pricing tabs) and `materials/similar` (duplicate check in the card wizard). Open screens read them again about 400 ms after the inventory changes (`InventoryStore.revision`, bumped by saves and by the live events `material`, `stock-movement`, `warehouse`, `requisition`).
+
+Production reports come from the server through `ProductionReportsStore` (port `ProductionReportsGateway`): `hierarchy` (organisation chart; serial numbers of units are still read from the loaded models, the report only counts them per status), `production/schedule` (Gantt; level / component / hide-completed filters stay local) and `production/pool` (make pool; component image, discipline and operation cost per unit stay local). They reload 400 ms after a live event or a local save moves `ReportsRevision`.
+
+Still computed in the browser: the outgoing/incoming forms and the cost simulation on the item card (`previewIssueCost` over the server ledger's batches or the store ledger); the dashboard's count of cards that have stock; the wizard's match by card **code** (the server compares names and notes). A stock count (`stock/adjustments`) is on the outgoing movements screen («تسوية جرد»).
 
 ## Known differences and limits
 

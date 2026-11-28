@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal, effect, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal, effect, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { AttachmentStore } from '@application/state/attachment.store';
+import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { CatalogOptionStore, WarehouseStore } from '@application/state/warehouse.store';
 import { CanDirective } from '@core/auth/can.directive';
@@ -21,7 +22,8 @@ import {
   Unit,
   UNIT_LABELS,
 } from '@domain/models';
-import { movementDate, previewIssueCost, sellingPrice, stockLevel, suggestedSupply, todayIso } from '@domain/rules';
+import { LedgerRow } from '@domain/ports/inventory-reports.gateway';
+import { previewIssueCost, sellingPrice, stockLevel, suggestedSupply, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
@@ -58,6 +60,7 @@ export class ItemCardPage {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   protected readonly inventory = inject(InventoryStore);
+  private readonly reports = inject(InventoryReportsStore);
   protected readonly options = inject(CatalogOptionStore);
   protected readonly warehouses = inject(WarehouseStore);
 
@@ -95,7 +98,12 @@ export class ItemCardPage {
   protected readonly placeShelf = signal<EntityId | null>(null);
 
   protected readonly material = computed(() => this.inventory.find(this.materialId()));
-  protected readonly ledger = computed(() => this.inventory.ledger(this.materialId()));
+  /** The card's ledger as the server computes it (balance and cost after each movement, remaining batches). */
+  protected readonly ledger = computed(() => {
+    const ledger = this.reports.ledger.data();
+    return ledger?.materialId === this.materialId() ? ledger : undefined;
+  });
+  protected readonly ledgerLoading = computed(() => this.reports.ledger.loading() && !this.ledger());
   protected readonly level = computed(() => {
     const m = this.material();
     return m ? stockLevel(m.stock, m.minStock, m.maxStock) : 'ok';
@@ -109,14 +117,14 @@ export class ItemCardPage {
     return m ? suggestedSupply(m) : 0;
   });
 
-  /** History rows, newest first (ledger runs oldest first). */
+  /** History rows, newest first (the ledger runs oldest first). */
   protected readonly history = computed(() => {
     const rows = this.ledger()?.rows ?? [];
     const type = this.historyType();
     return [...rows]
-      .filter((r) => !type || r.movement.type === type)
+      .filter((r) => !type || r.type === type)
       .reverse()
-      .map((row) => ({ ...row, date: movementDate(row.movement), place: this.warehouses.locationLabel(row.movement.warehouseId, row.movement.shelfId) }));
+      .map((row) => ({ ...row, place: this.warehouses.locationLabel(row.warehouseId, row.shelfId) }));
   });
 
   protected readonly locations = computed(() =>
@@ -128,7 +136,7 @@ export class ItemCardPage {
     })),
   );
 
-  protected readonly purchases = computed(() => (this.ledger()?.rows ?? []).filter((r) => r.quantity > 0 && r.movement.type !== 'transfer'));
+  protected readonly purchases = computed(() => (this.ledger()?.rows ?? []).filter((r) => r.quantity > 0 && r.type !== 'transfer'));
   protected readonly issuePreview = computed(() => {
     const ledger = this.ledger();
     const m = this.material();
@@ -137,6 +145,22 @@ export class ItemCardPage {
     const cost = previewIssueCost(ledger, m.costMethod, qty);
     return { qty, cost, unit: cost / qty, remaining: Math.max(0, ledger.quantity - qty) };
   });
+
+  constructor() {
+    const report = this.reports.ledger;
+    report.attach();
+    // Loaded when the card opens; read again (after a short delay) whenever the inventory changes.
+    effect(() => {
+      const id = this.materialId();
+      untracked(() => void report.load(id));
+    });
+    inject(DestroyRef).onDestroy(() => report.detach());
+  }
+
+  /** An outgoing row sold above its cost shows the cost under the price (the ledger's price is the selling price when one was set). */
+  protected showsCost(row: LedgerRow): boolean {
+    return row.quantity < 0 && row.unitPrice !== null && row.issuedCost !== null && Math.abs(row.unitPrice - row.issuedCost / -row.quantity) > 0.00005;
+  }
 
   // ---------- Edit ----------
   protected openEdit(): void {
@@ -270,14 +294,14 @@ export class ItemCardPage {
       ['التاريخ', 'العملية', 'الكمية', 'سعر الوحدة', 'المبلغ الإجمالي', 'الكمية المتبقية', 'متوسط تكلفة الوحدة', 'تكلفة المخزون المتبقي', 'المرجع', 'الموقع'],
       this.history().map((r) => [
         r.date,
-        MOVEMENT_LABELS[r.movement.type],
+        MOVEMENT_LABELS[r.type],
         r.quantity,
         r.unitPrice?.toFixed(4) ?? '',
         r.amount?.toFixed(2) ?? '',
-        r.balanceQty,
+        r.balanceQuantity,
         r.averageCost.toFixed(4),
         r.balanceValue.toFixed(2),
-        r.movement.documentNo || r.movement.reference,
+        r.documentNo || r.reference,
         r.place,
       ]),
     );

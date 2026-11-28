@@ -6,6 +6,7 @@ import { RemoteEntityStore } from './entity-store';
 @Injectable({ providedIn: 'root' })
 export class ProjectStore extends RemoteEntityStore<Project, ProjectDraft> {
   protected readonly repository = inject(ProjectRepository);
+  protected override readonly feedsReports = true;
 
   protected override normalize(project: Project): Project {
     return { ...project, programId: project.programId ?? null };

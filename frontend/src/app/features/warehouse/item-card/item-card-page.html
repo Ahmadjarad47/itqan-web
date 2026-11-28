@@ -136,34 +136,34 @@
               </tr>
             </thead>
             <tbody>
-              @for (r of history(); track r.movement.id) {
+              @for (r of history(); track r.movementId) {
                 <tr>
                   <td class="num nowrap">{{ r.date | arDate }}</td>
                   <td>
-                    <span class="badge" [class.badge--success]="r.quantity > 0 && r.movement.type !== 'transfer'" [class.badge--warning]="r.quantity < 0 && r.movement.type !== 'transfer'" [class.badge--info]="r.movement.type === 'transfer'">
-                      {{ r.movement.type === 'receipt' && r.movement.source ? sourceLabels[r.movement.source] : movementLabels[r.movement.type] }}
+                    <span class="badge" [class.badge--success]="r.quantity > 0 && r.type !== 'transfer'" [class.badge--warning]="r.quantity < 0 && r.type !== 'transfer'" [class.badge--info]="r.type === 'transfer'">
+                      {{ r.type === 'receipt' && r.source ? sourceLabels[r.source] : movementLabels[r.type] }}
                     </span>
                     <div class="subtle">{{ r.place }}</div>
                   </td>
-                  <td class="muted"><span class="ltr">{{ r.movement.documentNo || '—' }}</span></td>
+                  <td class="muted"><span class="ltr">{{ r.documentNo || '—' }}</span></td>
                   <td class="num" [class.pos]="r.quantity > 0" [class.neg]="r.quantity < 0">{{ r.quantity > 0 ? '+' : '' }}{{ r.quantity | num }}</td>
                   <td class="num">
                     @if (r.unitPrice !== null) {
                       {{ r.unitPrice | money }}
-                      @if (r.movement.sellPrice !== null && r.issuedCost !== null) {
-                        <div class="subtle">تكلفة {{ r.issuedCost / -r.quantity | money }}</div>
+                      @if (showsCost(r)) {
+                        <div class="subtle">تكلفة {{ r.issuedCost! / -r.quantity | money }}</div>
                       }
                     } @else {
                       —
                     }
                   </td>
                   <td class="num">{{ r.amount !== null ? (r.amount | money) : '—' }}</td>
-                  <td class="num"><strong>{{ r.balanceQty | num }}</strong></td>
+                  <td class="num"><strong>{{ r.balanceQuantity | num }}</strong></td>
                   <td class="num">{{ r.averageCost | money }}</td>
                   <td class="num">{{ r.balanceValue | money }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="9"><app-empty-state icon="clock" title="لا توجد حركات بعد" /></td></tr>
+                <tr><td colspan="9">@if (ledgerLoading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="clock" title="لا توجد حركات بعد" />}</td></tr>
               }
             </tbody>
           </table>
@@ -234,10 +234,10 @@
               <table class="table">
                 <thead><tr><th>التاريخ</th><th>المرجع</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ</th></tr></thead>
                 <tbody>
-                  @for (p of purchases(); track p.movement.id) {
+                  @for (p of purchases(); track p.movementId) {
                     <tr>
-                      <td class="num">{{ p.movement.date | arDate }}</td>
-                      <td class="ltr muted">{{ p.movement.documentNo || p.movement.reference }}</td>
+                      <td class="num">{{ p.date | arDate }}</td>
+                      <td class="ltr muted">{{ p.documentNo || p.reference }}</td>
                       <td class="num">{{ p.quantity | num }}</td>
                       <td class="num">{{ p.unitPrice | money }}</td>
                       <td class="num">{{ p.amount | money }}</td>

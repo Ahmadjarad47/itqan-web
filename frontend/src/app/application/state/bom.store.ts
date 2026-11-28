@@ -11,6 +11,7 @@ export type NewBomNode = Pick<BomNode, 'name' | 'discipline' | 'quantity' | 'uni
 @Injectable({ providedIn: 'root' })
 export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
   protected readonly repository = inject(BomNodeRepository);
+  protected override readonly feedsReports = true;
   protected override readonly customFieldEntity = 'bomNode' as const;
 
   private readonly files = inject(AttachmentStore);

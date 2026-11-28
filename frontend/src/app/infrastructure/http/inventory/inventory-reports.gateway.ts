@@ -1,0 +1,66 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { EntityId } from '@domain/models';
+import {
+  CriticalItem,
+  ExpiringLot,
+  InventoryDashboard,
+  InventoryReportsGateway,
+  MaterialLedger,
+  MovingItem,
+  SimilarMaterial,
+  StagnantItem,
+  SupplySuggestion,
+} from '@domain/ports/inventory-reports.gateway';
+import { firstValueFrom } from 'rxjs';
+import { API_BASE } from '../api-error';
+
+/** The server's text limit for the duplicate check. */
+const SIMILAR_MAX_LENGTH = 200;
+
+/**
+ * REST adapter of the inventory reports. The server sends numbers and dates in the shape the port declares
+ * (enums as kebab-case text, dates as `yyyy-MM-dd`), so the replies are used as they come.
+ */
+@Injectable({ providedIn: 'root' })
+export class HttpInventoryReportsGateway extends InventoryReportsGateway {
+  private readonly http = inject(HttpClient);
+
+  private get<T>(path: string, params: Record<string, string | number | null> = {}): Promise<T> {
+    let query = new HttpParams();
+    for (const [key, value] of Object.entries(params)) if (value !== null) query = query.set(key, String(value));
+    return firstValueFrom(this.http.get<T>(`${API_BASE}${path}`, { params: query }));
+  }
+
+  dashboard(): Promise<InventoryDashboard> {
+    return this.get('/inventory/dashboard');
+  }
+
+  critical(warehouseId: EntityId | null): Promise<CriticalItem[]> {
+    return this.get('/inventory/reports/critical', { warehouseId });
+  }
+
+  expiring(warehouseId: EntityId | null, days: number): Promise<ExpiringLot[]> {
+    return this.get('/inventory/reports/expiring', { warehouseId, days });
+  }
+
+  moving(warehouseId: EntityId | null, days: number, limit: number): Promise<MovingItem[]> {
+    return this.get('/inventory/reports/moving', { warehouseId, days, limit });
+  }
+
+  stagnant(warehouseId: EntityId | null, days: number): Promise<StagnantItem[]> {
+    return this.get('/inventory/reports/stagnant', { warehouseId, days });
+  }
+
+  supplySuggestions(): Promise<SupplySuggestion[]> {
+    return this.get('/inventory/supply-suggestions');
+  }
+
+  ledger(materialId: EntityId): Promise<MaterialLedger> {
+    return this.get(`/materials/${materialId}/ledger`);
+  }
+
+  similar(text: string): Promise<SimilarMaterial[]> {
+    return this.get('/materials/similar', { text: text.trim().slice(0, SIMILAR_MAX_LENGTH) });
+  }
+}

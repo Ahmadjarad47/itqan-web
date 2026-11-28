@@ -8,6 +8,9 @@
   <button *appCan="'warehouses.manage'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> إنشاء مستودع</button>
 </app-page-header>
 
+@if (loading()) {
+  <p class="loading-note" role="status">جارٍ تحميل أرقام المستودعات…</p>
+}
 @let t = totals();
 <section class="kpis">
   <app-stat-card label="المستودعات" [value]="t.warehouses" icon="warehouse" [hint]="t.shelves + ' رف مرمّز'" />

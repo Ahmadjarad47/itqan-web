@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { WarehouseReportsQuery } from '@application/queries/warehouse-reports.query';
+import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { WarehouseStore } from '@application/state/warehouse.store';
 import { EntityId, UNIT_LABELS } from '@domain/models';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
@@ -28,7 +28,7 @@ const PERIODS = [7, 30, 60, 90, 180, 365];
   styleUrls: ['./warehouse-common.scss', './warehouse-reports.scss'],
 })
 export class WarehouseReports {
-  private readonly reports = inject(WarehouseReportsQuery);
+  private readonly store = inject(InventoryReportsStore);
   protected readonly warehouses = inject(WarehouseStore);
 
   /** Fixed scope (warehouse page); when null the user can pick the scope. */
@@ -46,15 +46,62 @@ export class WarehouseReports {
   protected readonly current = computed(() => REPORTS.find((r) => r.key === this.report())!);
   private readonly scopeId = computed(() => this.scope() || null);
 
-  protected readonly stagnant = computed(() => (this.report() === 'stagnant' ? this.reports.stagnant(this.scopeId(), this.period()) : []));
-  protected readonly moving = computed(() => (this.report() === 'moving' ? this.reports.moving(this.scopeId(), this.period(), 15) : []));
-  protected readonly critical = computed(() => (this.report() === 'critical' ? this.reports.critical(this.scopeId()) : []));
-  protected readonly expiry = computed(() => (this.report() === 'expiry' ? this.reports.expiring(this.scopeId(), this.period()) : []));
+  // The server computes every report; only the one on screen is read (and read again when the inventory changes).
+  protected readonly stagnant = computed(() => this.store.stagnant.data() ?? []);
+  protected readonly moving = computed(() => this.store.moving.data() ?? []);
+  protected readonly critical = computed(() => this.store.critical.data() ?? []);
+  protected readonly expiry = computed(() => this.store.expiring.data() ?? []);
+
+  protected readonly loading = computed(() => {
+    switch (this.report()) {
+      case 'stagnant':
+        return this.store.stagnant.loading();
+      case 'moving':
+        return this.store.moving.loading();
+      case 'critical':
+        return this.store.critical.loading();
+      case 'expiry':
+        return this.store.expiring.loading();
+    }
+  });
 
   protected readonly scopeLabel = computed(() => (this.scopeId() ? this.warehouses.path(this.scopeId()) : 'جميع المستودعات'));
 
+  constructor() {
+    const reports = { stagnant: this.store.stagnant, moving: this.store.moving, critical: this.store.critical, expiry: this.store.expiring };
+    const attached = new Set<string>();
+    effect(() => {
+      const report = this.report();
+      const warehouseId = this.scopeId();
+      const days = this.period();
+      untracked(() => {
+        // Only the report on screen is used (read, and read again when the inventory changes).
+        for (const [key, other] of Object.entries(reports)) {
+          if (key !== report && attached.delete(key)) other.detach();
+        }
+        if (!attached.has(report)) {
+          attached.add(report);
+          reports[report].attach();
+        }
+        switch (report) {
+          case 'stagnant':
+            return void this.store.stagnant.load({ warehouseId, days });
+          case 'moving':
+            return void this.store.moving.load({ warehouseId, days, limit: 15 });
+          case 'critical':
+            return void this.store.critical.load({ warehouseId });
+          case 'expiry':
+            return void this.store.expiring.load({ warehouseId, days });
+        }
+      });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      for (const [key, report] of Object.entries(reports)) if (attached.delete(key)) report.detach();
+    });
+  }
+
   protected indent(depth: number): string {
-    return depth ? '  '.repeat(depth) + '↳ ' : '';
+    return depth ? '  '.repeat(depth) + '↳ ' : '';
   }
 
   protected print(): void {
@@ -65,13 +112,13 @@ export class WarehouseReports {
     const name = `report-${this.report()}`;
     switch (this.report()) {
       case 'stagnant':
-        return downloadCsv(name, ['الرمز', 'العنصر', 'الرصيد', 'القيمة', 'آخر صرف', 'أيام الركود'], this.stagnant().map((r) => [r.material.code, r.material.name, r.quantity, r.value.toFixed(2), r.lastOut ?? '—', r.idleDays]));
+        return downloadCsv(name, ['الرمز', 'العنصر', 'الرصيد', 'القيمة', 'آخر صرف', 'أيام الركود'], this.stagnant().map((r) => [r.item.code, r.item.name, r.quantity, r.value.toFixed(2), r.lastOut ?? '—', r.idleDays]));
       case 'moving':
-        return downloadCsv(name, ['الرمز', 'العنصر', 'عدد الحركات', 'كمية الدخول', 'كمية الخروج'], this.moving().map((r) => [r.material.code, r.material.name, r.count, r.inQty, r.outQty]));
+        return downloadCsv(name, ['الرمز', 'العنصر', 'عدد الحركات', 'كمية الدخول', 'كمية الخروج'], this.moving().map((r) => [r.item.code, r.item.name, r.count, r.inQuantity, r.outQuantity]));
       case 'critical':
-        return downloadCsv(name, ['الرمز', 'العنصر', 'الرصيد', 'الحد الأدنى', 'الحد الأقصى', 'الحالة'], this.critical().map((r) => [r.material.code, r.material.name, r.material.stock, r.material.minStock, r.material.maxStock, r.level]));
+        return downloadCsv(name, ['الرمز', 'العنصر', 'الرصيد', 'الحد الأدنى', 'الحد الأقصى', 'الحالة'], this.critical().map((r) => [r.item.code, r.item.name, r.stock, r.minStock, r.maxStock, r.level]));
       case 'expiry':
-        return downloadCsv(name, ['الرمز', 'العنصر', 'الكمية', 'تاريخ الانتهاء', 'الأيام المتبقية', 'الدفعة'], this.expiry().map((r) => [r.material.code, r.material.name, r.quantity, r.expiryDate, r.days, r.reference]));
+        return downloadCsv(name, ['الرمز', 'العنصر', 'الكمية', 'تاريخ الانتهاء', 'الأيام المتبقية', 'الدفعة'], this.expiry().map((r) => [r.item.code, r.item.name, r.quantity, r.expiryDate, r.days, r.reference]));
     }
   }
 }

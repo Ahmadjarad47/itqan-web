@@ -41,6 +41,10 @@ export class WarehouseDetailPage {
 
   readonly warehouseId = input.required<string>();
 
+  constructor() {
+    this.reports.watch();
+  }
+
   protected readonly unitLabels = UNIT_LABELS;
   protected readonly tab = signal<Tab>('items');
   protected readonly shelfFilter = signal<string>('');

@@ -8,6 +8,7 @@ export type WorkstationDraft = Omit<Workstation, 'id' | 'version'>;
 @Injectable({ providedIn: 'root' })
 export class WorkstationStore extends RemoteEntityStore<Workstation> {
   protected readonly repository = inject(WorkstationRepository);
+  protected override readonly feedsReports = true;
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
 
@@ -28,6 +29,7 @@ export class WorkstationStore extends RemoteEntityStore<Workstation> {
 @Injectable({ providedIn: 'root' })
 export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationDraft> {
   protected readonly repository = inject(OperationRepository);
+  protected override readonly feedsReports = true;
   protected override readonly customFieldEntity = 'operation' as const;
 
   protected override normalize(op: RoutingOperation): RoutingOperation {
@@ -63,6 +65,7 @@ export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationD
     await this.settled();
     const fresh = await this.repository.forNode(nodeId);
     this.state.update((items) => [...items.filter((op) => op.nodeId !== nodeId), ...fresh.map((op) => this.normalize(op))]);
+    this.reportsChanged();
   }
 
   remove(id: EntityId): Promise<boolean> {

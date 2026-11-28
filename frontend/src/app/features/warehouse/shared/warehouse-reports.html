@@ -41,16 +41,16 @@
         <table class="table">
           <thead><tr><th>العنصر</th><th>الرصيد</th><th>القيمة</th><th>آخر صرف</th><th>مدة الركود</th></tr></thead>
           <tbody>
-            @for (r of stagnant(); track r.material.id) {
+            @for (r of stagnant(); track r.item.materialId) {
               <tr>
-                <td><a class="title link" [routerLink]="['/warehouse/items', r.material.id]"><strong>{{ r.material.name }}</strong><span class="code">{{ r.material.code }}</span></a></td>
-                <td class="num">{{ r.quantity | num }} {{ unitLabels[r.material.unit] }}</td>
+                <td><a class="title link" [routerLink]="['/warehouse/items', r.item.materialId]"><strong>{{ r.item.name }}</strong><span class="code">{{ r.item.code }}</span></a></td>
+                <td class="num">{{ r.quantity | num }} {{ unitLabels[r.item.unit] }}</td>
                 <td class="num">{{ r.value | money }}</td>
                 <td class="num muted">{{ r.lastOut ? (r.lastOut | arDate) : 'لم يُصرف' }}</td>
                 <td><span class="badge" [class.badge--danger]="r.idleDays >= 90" [class.badge--warning]="r.idleDays < 90">{{ r.idleDays }} يوم</span></td>
               </tr>
             } @empty {
-              <tr><td colspan="5"><app-empty-state icon="archive" title="لا توجد عناصر راكدة في هذه الفترة" /></td></tr>
+              <tr><td colspan="5">@if (loading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="archive" title="لا توجد عناصر راكدة في هذه الفترة" />}</td></tr>
             }
           </tbody>
         </table>
@@ -59,16 +59,16 @@
         <table class="table">
           <thead><tr><th>#</th><th>العنصر</th><th>عدد الحركات</th><th>كمية الدخول</th><th>كمية الخروج</th></tr></thead>
           <tbody>
-            @for (r of moving(); track r.material.id; let i = $index) {
+            @for (r of moving(); track r.item.materialId; let i = $index) {
               <tr>
                 <td class="num muted">{{ i + 1 }}</td>
-                <td><a class="title link" [routerLink]="['/warehouse/items', r.material.id]"><strong>{{ r.material.name }}</strong><span class="code">{{ r.material.code }}</span></a></td>
+                <td><a class="title link" [routerLink]="['/warehouse/items', r.item.materialId]"><strong>{{ r.item.name }}</strong><span class="code">{{ r.item.code }}</span></a></td>
                 <td class="num"><strong>{{ r.count }}</strong></td>
-                <td class="num pos">+{{ r.inQty | num }} {{ unitLabels[r.material.unit] }}</td>
-                <td class="num neg">−{{ r.outQty | num }} {{ unitLabels[r.material.unit] }}</td>
+                <td class="num pos">+{{ r.inQuantity | num }} {{ unitLabels[r.item.unit] }}</td>
+                <td class="num neg">−{{ r.outQuantity | num }} {{ unitLabels[r.item.unit] }}</td>
               </tr>
             } @empty {
-              <tr><td colspan="5"><app-empty-state icon="trending" title="لا توجد حركات في هذه الفترة" /></td></tr>
+              <tr><td colspan="5">@if (loading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="trending" title="لا توجد حركات في هذه الفترة" />}</td></tr>
             }
           </tbody>
         </table>
@@ -77,13 +77,13 @@
         <table class="table">
           <thead><tr><th>العنصر</th><th>الرصيد الكلي</th>@if (scope()) {<th>في النطاق</th>}<th>الحد الأدنى</th><th>الحد الأقصى</th><th>الحالة</th></tr></thead>
           <tbody>
-            @for (r of critical(); track r.material.id) {
+            @for (r of critical(); track r.item.materialId) {
               <tr>
-                <td><a class="title link" [routerLink]="['/warehouse/items', r.material.id]"><strong>{{ r.material.name }}</strong><span class="code">{{ r.material.code }}</span></a></td>
-                <td class="num"><strong [class]="'level--' + r.level">{{ r.material.stock | num }}</strong> {{ unitLabels[r.material.unit] }}</td>
+                <td><a class="title link" [routerLink]="['/warehouse/items', r.item.materialId]"><strong>{{ r.item.name }}</strong><span class="code">{{ r.item.code }}</span></a></td>
+                <td class="num"><strong [class]="'level--' + r.level">{{ r.stock | num }}</strong> {{ unitLabels[r.item.unit] }}</td>
                 @if (scope()) {<td class="num">{{ r.quantity | num }}</td>}
-                <td class="num">{{ r.material.minStock | num }}</td>
-                <td class="num">{{ r.material.maxStock | num }}</td>
+                <td class="num">{{ r.minStock | num }}</td>
+                <td class="num">{{ r.maxStock | num }}</td>
                 <td>
                   <span class="badge" [class.badge--danger]="r.level === 'empty' || r.level === 'low'" [class.badge--info]="r.level === 'over'">
                     {{ r.level === 'empty' ? 'نفد المخزون' : r.level === 'low' ? 'تحت الحد الأدنى' : 'فوق الحد الأقصى' }}
@@ -91,7 +91,7 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="6"><app-empty-state icon="check-circle" title="جميع العناصر ضمن حدود Min/Max" /></td></tr>
+              <tr><td colspan="6">@if (loading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="check-circle" title="جميع العناصر ضمن حدود Min/Max" />}</td></tr>
             }
           </tbody>
         </table>
@@ -100,16 +100,16 @@
         <table class="table">
           <thead><tr><th>العنصر</th><th>الكمية المتبقية من الدفعة</th><th>الدفعة / المرجع</th><th>تاريخ الانتهاء</th><th>المتبقي</th></tr></thead>
           <tbody>
-            @for (r of expiry(); track r.material.id + r.expiryDate + r.reference) {
+            @for (r of expiry(); track r.item.materialId + r.expiryDate + r.reference + $index) {
               <tr>
-                <td><a class="title link" [routerLink]="['/warehouse/items', r.material.id]"><strong>{{ r.material.name }}</strong><span class="code">{{ r.material.code }}</span></a></td>
-                <td class="num">{{ r.quantity | num }} {{ unitLabels[r.material.unit] }}</td>
+                <td><a class="title link" [routerLink]="['/warehouse/items', r.item.materialId]"><strong>{{ r.item.name }}</strong><span class="code">{{ r.item.code }}</span></a></td>
+                <td class="num">{{ r.quantity | num }} {{ unitLabels[r.item.unit] }}</td>
                 <td class="muted ltr">{{ r.reference }}</td>
                 <td class="num">{{ r.expiryDate | arDate }}</td>
                 <td><span class="badge" [class.badge--danger]="r.days < 0" [class.badge--warning]="r.days >= 0">{{ r.days < 0 ? 'منتهي منذ ' + -r.days + ' يوم' : r.days + ' يوم' }}</span></td>
               </tr>
             } @empty {
-              <tr><td colspan="5"><app-empty-state icon="clock" title="لا توجد دفعات تقترب من نهاية صلاحيتها" /></td></tr>
+              <tr><td colspan="5">@if (loading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="clock" title="لا توجد دفعات تقترب من نهاية صلاحيتها" />}</td></tr>
             }
           </tbody>
         </table>

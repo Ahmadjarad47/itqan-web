@@ -42,7 +42,7 @@
   </div>
 
   @if (groups().length) {
-    <div class="gantt" [style.--day]="dayWidth() + 'px'" [style.--days]="days().length" [style.--today]="todayOffset()">
+    <div class="gantt" [attr.aria-busy]="reports.schedule.loading()" [style.--day]="dayWidth() + 'px'" [style.--days]="days().length" [style.--today]="todayOffset()">
       <div class="g-row g-head">
         <div class="g-label g-label--head">المكون / العملية</div>
         <div class="g-track">
@@ -59,13 +59,13 @@
         </div>
       </div>
 
-      @for (group of groups(); track group.node.id) {
-        <div class="g-row g-group" (click)="open(group.node.id)">
+      @for (group of groups(); track group.nodeId) {
+        <div class="g-row g-group" (click)="open(group.nodeId)">
           <div class="g-label">
             <span class="lvl num">L{{ group.level }}</span>
             <span class="g-name">
-              <strong>{{ group.node.name }}</strong>
-              <small class="ltr">{{ group.node.code }}</small>
+              <strong>{{ group.name }}</strong>
+              <small class="ltr">{{ group.code }}</small>
             </span>
           </div>
           <div class="g-track">
@@ -73,11 +73,11 @@
             <span class="summary" [style.inset-inline-start.px]="group.offset * dayWidth()" [style.width.px]="group.span * dayWidth()"></span>
           </div>
         </div>
-        @for (bar of group.bars; track bar.op.id) {
-          <div class="g-row" (click)="open(group.node.id)">
+        @for (bar of group.bars; track bar.item.operationId) {
+          <div class="g-row" (click)="open(group.nodeId)">
             <div class="g-label g-label--op">
-              <span class="seq num">{{ bar.op.sequence }}</span>
-              <span class="g-op">{{ bar.op.name }}</span>
+              <span class="seq num">{{ bar.item.sequence }}</span>
+              <span class="g-op">{{ bar.item.name }}</span>
             </div>
             <div class="g-track">
               <div class="grid-bg"></div>
@@ -94,6 +94,17 @@
           </div>
         }
       }
+    </div>
+  } @else if (!loaded() && reports.schedule.error()) {
+    <div class="state" role="alert">
+      <span>تعذّر تحميل المخطط: {{ reports.schedule.error() }}</span>
+      <button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button>
+    </div>
+  } @else if (!loaded()) {
+    <div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…">
+      <span class="skeleton skeleton--line" style="width: 100%"></span>
+      <span class="skeleton skeleton--line" style="width: 92%"></span>
+      <span class="skeleton skeleton--line" style="width: 80%"></span>
     </div>
   } @else {
     <app-empty-state icon="gantt" title="لا توجد عمليات مطابقة" text="غيّر المرشحات أو أضف عمليات إلى جداول المسار." />

@@ -9,6 +9,7 @@ type ProgramDraft = Pick<Program, 'code' | 'name' | 'description'>;
 @Injectable({ providedIn: 'root' })
 export class ProgramStore extends RemoteEntityStore<Program, ProgramDraft> {
   protected readonly repository = inject(ProgramRepository);
+  protected override readonly feedsReports = true;
   private readonly companyRepository = inject(CompanyRepository);
   private companyVersion = 0;
 
@@ -53,6 +54,7 @@ export class ProgramStore extends RemoteEntityStore<Program, ProgramDraft> {
 @Injectable({ providedIn: 'root' })
 export class ProjectModelStore extends RemoteEntityStore<ProjectModel, ProjectModelDraft> {
   protected readonly repository = inject(ProjectModelRepository);
+  protected override readonly feedsReports = true;
 
   readonly byProject = computed(() => {
     const map = new Map<EntityId, ProjectModel[]>();

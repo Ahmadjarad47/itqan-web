@@ -9,6 +9,7 @@ import { DepartmentStore, EmployeeStore } from './organization.store';
 import { ProgramStore } from './program.store';
 import { ProjectStore } from './project.store';
 import { PurchaseStore } from './purchase.store';
+import { ReportsRevision } from './reports-revision';
 import { RoleStore } from './role.store';
 import { RoutingStore, WorkstationStore } from './routing.store';
 import { SessionStore } from './session.store';
@@ -29,6 +30,7 @@ export class LiveUpdates {
   private readonly tasks = inject(TaskStore);
   private readonly inventory = inject(InventoryStore);
   private readonly customFields = inject(CustomFieldStore);
+  private readonly reports = inject(ReportsRevision);
 
   private readonly projects = inject(ProjectStore);
   private readonly programs = inject(ProgramStore);
@@ -58,7 +60,10 @@ export class LiveUpdates {
     this.started = true;
     await this.gateway.connect(
       (message) => this.apply(message),
-      () => void this.state.load(),
+      () => {
+        void this.state.load();
+        this.reports.bump();
+      },
     );
   }
 
@@ -72,32 +77,44 @@ export class LiveUpdates {
     switch (m.entity) {
       case 'project':
         void this.projects.syncOne(m.id, m.action);
+        this.reports.bump();
         break;
       case 'program':
         void this.programs.syncOne(m.id, m.action);
+        this.reports.bump();
         break;
       case 'bom-node':
         void this.bom.syncOne(m.id, m.action);
+        this.reports.bump();
         break;
       case 'operation':
         void this.routing.syncOne(m.id, m.action);
+        this.reports.bump();
+        break;
+      case 'project-model':
+        this.reports.bump();
         break;
       case 'workstation':
         void this.workstations.syncOne(m.id, m.action);
+        this.reports.bump();
         break;
       case 'material':
         void this.inventory.syncOne(m.id, m.action);
+        this.inventory.changed();
         break;
       case 'stock-movement':
-        // Movements arrive in bursts (a transfer or a requisition issue posts several): read them once.
+        // Movements arrive in bursts (a transfer or a requisition issue posts several): read them once
+        // (that read also tells the open reports to reload).
         clearTimeout(this.movementTimer);
         this.movementTimer = setTimeout(() => void this.inventory.reloadMovements().catch(() => undefined), 300);
         break;
       case 'warehouse':
         void this.warehouses.syncOne(m.id, m.action);
+        this.inventory.changed();
         break;
       case 'requisition':
         void this.requisitions.syncOne(m.id, m.action);
+        this.inventory.changed();
         break;
       case 'supplier':
         void this.suppliers.syncOne(m.id, m.action);
@@ -107,6 +124,7 @@ export class LiveUpdates {
         break;
       case 'task':
         void this.tasks.syncOne(m.id, m.action);
+        this.reports.bump();
         break;
       case 'task-message':
         this.tasks.messagesChanged();

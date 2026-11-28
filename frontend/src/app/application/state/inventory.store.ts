@@ -30,6 +30,16 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
 
   private readonly movementState = signal<readonly StockMovement[]>([]);
 
+  /**
+   * Goes up whenever something the server's inventory reports read has changed (cards, movements, and, through the live
+   * channel, requisitions and warehouses). Open report screens read their numbers again when it moves.
+   */
+  readonly revision = signal(0);
+
+  changed(): void {
+    this.revision.update((n) => n + 1);
+  }
+
   /** Newest first. */
   readonly movements = computed(() => [...this.movementState()].sort((a, b) => compareMovements(b, a)));
   readonly movementsByMaterial = computed(() => {
@@ -64,6 +74,7 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
 
   async reloadMovements(): Promise<void> {
     this.movementState.set(await this.movementRepository.getAll());
+    this.changed();
   }
 
   findByCode(code: string): Material | undefined {
@@ -78,6 +89,7 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
   /** Creates the card; the opening quantities become receipt movements on the server. */
   async create(data: NewMaterial): Promise<Material> {
     const material = await this.add(data);
+    this.changed();
     if (data.specFiles.some((f) => f.file)) await this.addSpecFiles(material.id, data.specFiles);
     if (data.opening?.some((o) => o.quantity > 0)) await this.reloadMovements();
     return material;
@@ -110,7 +122,9 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
     if (file && (await this.files.remove(file))) this.patchLocal(id, (m) => ({ ...m, specFiles: m.specFiles.filter((f) => f.id !== fileId) }));
   }
 
+  /** Also the point where a saved card (or one another person saved) arrives: the reports read its limits, unit and method. */
   protected override merge(saved: Material, current: Material | undefined): Material {
+    this.changed();
     return current ? { ...saved, specFiles: current.specFiles } : saved;
   }
 
@@ -160,6 +174,7 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
   async refresh(id: EntityId): Promise<void> {
     await this.settled();
     this.replaceLocal(id, this.normalize(await this.repository.get(id)));
+    this.changed();
   }
 
   /** Reads the cards and movements again (a purchase receipt, a requisition issue or a finished operation moved stock). */

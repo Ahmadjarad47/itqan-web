@@ -1,13 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ProductionReportsStore } from '@application/state/production-reports.store';
 import { ProgramStore, ProjectModelStore } from '@application/state/program.store';
-import { ProjectStore } from '@application/state/project.store';
-import { EntityId, Program, Project, ProjectModel, SERIAL_STATUS_LABELS } from '@domain/models';
+import { EntityId, SERIAL_STATUS_LABELS, SerialUnit } from '@domain/models';
+import { HierarchyProject } from '@domain/ports/production-reports.gateway';
 import { Icon } from '@shared/ui/icon/icon';
 
 interface ProgramBranch {
-  readonly program: Program | null;
-  readonly projects: readonly { project: Project; models: readonly ProjectModel[] }[];
+  /** `null` is the box of the projects that are under no program. */
+  readonly program: { readonly id: EntityId; readonly code: string; readonly name: string } | null;
+  readonly projects: readonly HierarchyProject[];
 }
 
 /**
@@ -19,7 +21,19 @@ interface ProgramBranch {
   imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="viewport">
+    @if (!report() && reports.hierarchy.loading()) {
+      <div class="viewport state" role="status" aria-busy="true" aria-label="جارٍ التحميل…">
+        <span class="skeleton skeleton--line" style="width: 220px"></span>
+        <span class="skeleton skeleton--line" style="width: 340px"></span>
+        <span class="skeleton skeleton--line" style="width: 280px"></span>
+      </div>
+    } @else if (!report() && reports.hierarchy.error()) {
+      <div class="viewport state" role="alert">
+        <span>تعذّر تحميل الهيكل التنظيمي: {{ reports.hierarchy.error() }}</span>
+        <button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button>
+      </div>
+    } @else {
+    <div class="viewport" [attr.aria-busy]="reports.hierarchy.loading()">
       <div class="tree">
         <div class="branch">
           <button type="button" class="company" title="تعديل اسم الشركة" (click)="editCompany.emit()">
@@ -37,12 +51,12 @@ interface ProgramBranch {
                     </button>
                     @if (b.projects.length) {
                       <div class="children">
-                        @for (p of b.projects; track p.project.id) {
+                        @for (p of b.projects; track p.id) {
                           <div class="child">
                             <div class="branch">
-                              <a class="box box--project" [routerLink]="['/projects', p.project.id]">
-                                <strong class="ltr">{{ p.project.code }}</strong>
-                                <small>{{ p.project.name }}</small>
+                              <a class="box box--project" [routerLink]="['/projects', p.id]">
+                                <strong class="ltr">{{ p.code }}</strong>
+                                <small>{{ p.name }}</small>
                               </a>
                               @if (p.models.length) {
                                 <div class="children">
@@ -54,9 +68,10 @@ interface ProgramBranch {
                                           <strong class="ltr">{{ m.code }}</strong>
                                           <small>{{ m.name }}</small>
                                         </div>
-                                        @if (m.units.length) {
+                                        @let units = unitsOf(m.id);
+                                        @if (units.length) {
                                           <ul class="units">
-                                            @for (u of m.units; track u.id) {
+                                            @for (u of units; track u.id) {
                                               <li [class]="'unit unit--' + u.status" [title]="statusLabels[u.status]">
                                                 <span class="ltr num">{{ u.serial }}</span>
                                               </li>
@@ -81,6 +96,7 @@ interface ProgramBranch {
         </div>
       </div>
     </div>
+    }
     <div class="legend subtle">
       @for (s of statuses; track s) {
         <span><i [class]="'dot unit--' + s"></i>{{ statusLabels[s] }}</span>
@@ -101,6 +117,13 @@ interface ProgramBranch {
       border-radius: var(--radius-lg);
       background: var(--surface);
       border: 1px solid var(--border);
+    }
+    .state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 28px 16px;
     }
     .tree {
       display: flex;
@@ -294,7 +317,7 @@ interface ProgramBranch {
 })
 export class HierarchyChart {
   protected readonly programs = inject(ProgramStore);
-  private readonly projects = inject(ProjectStore);
+  protected readonly reports = inject(ProductionReportsStore);
   private readonly models = inject(ProjectModelStore);
 
   readonly editCompany = output<void>();
@@ -303,16 +326,28 @@ export class HierarchyChart {
   protected readonly statusLabels = SERIAL_STATUS_LABELS;
   protected readonly statuses = Object.keys(SERIAL_STATUS_LABELS) as (keyof typeof SERIAL_STATUS_LABELS)[];
 
+  protected readonly report = this.reports.hierarchy.data;
+
+  /** Programs with their projects and models as the server built them; the projects under no program come last. */
   protected readonly branches = computed<ProgramBranch[]>(() => {
-    const projects = this.projects.sorted();
-    const known = new Set(this.programs.all().map((p) => p.id));
-    const withModels = (list: readonly Project[]) => list.map((project) => ({ project, models: this.models.forProject(project.id) }));
-    const branches: ProgramBranch[] = this.programs.sorted().map((program) => ({
-      program,
-      projects: withModels(projects.filter((p) => p.programId === program.id)),
-    }));
-    const orphans = projects.filter((p) => !p.programId || !known.has(p.programId));
-    if (orphans.length) branches.push({ program: null, projects: withModels(orphans) });
+    const report = this.report();
+    if (!report) return [];
+    const branches: ProgramBranch[] = report.programs.map((program) => ({ program, projects: program.projects }));
+    if (report.unassignedProjects.length) branches.push({ program: null, projects: report.unassignedProjects });
     return branches;
   });
+
+  constructor() {
+    this.reports.watchHierarchy(true);
+    inject(DestroyRef).onDestroy(() => this.reports.watchHierarchy(false));
+  }
+
+  /** The serial numbers of a model: the report only counts units per status, so the serials are read from the loaded model. */
+  protected unitsOf(modelId: EntityId): readonly SerialUnit[] {
+    return this.models.byId().get(modelId)?.units ?? [];
+  }
+
+  protected reload(): void {
+    void this.reports.hierarchy.reload();
+  }
 }

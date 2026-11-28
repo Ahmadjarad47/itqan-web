@@ -47,33 +47,33 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.node.id) {
-          <tr class="clickable" (click)="open(row.node.id)">
+        @for (row of rows(); track row.item.nodeId) {
+          <tr class="clickable" (click)="open(row.item.nodeId)">
             <td>
               <div class="row">
-                <app-product-visual class="thumb" [image]="row.node.image" [discipline]="row.node.discipline" [iconSize]="15" />
+                <app-product-visual class="thumb" [image]="row.node?.image ?? null" [discipline]="row.node?.discipline ?? 'mechanical'" [iconSize]="15" />
                 <span class="title">
-                  <strong>{{ row.node.name }}</strong>
-                  <small><span class="ltr">{{ row.node.code }}</span> · المستوى {{ row.level }}</small>
+                  <strong>{{ row.item.name }}</strong>
+                  <small><span class="ltr">{{ row.item.code }}</span> · المستوى {{ row.item.level }}</small>
                 </span>
               </div>
             </td>
-            <td><span class="code">{{ row.project?.code }}</span></td>
-            <td class="num">{{ row.lot | num }}</td>
+            <td><span class="code">{{ row.item.projectCode }}</span></td>
+            <td class="num">{{ row.item.lotSize | num }}</td>
             <td>
-              @if (row.ops.length) {
-                <span class="num">{{ row.ops.length }}</span>
-                @if (row.external) {
-                  <span class="badge badge--info">{{ row.external }} خارجية</span>
+              @if (row.item.operationCount) {
+                <span class="num">{{ row.item.operationCount }}</span>
+                @if (row.item.externalOperations) {
+                  <span class="badge badge--info">{{ row.item.externalOperations }} خارجية</span>
                 }
               } @else {
                 <span class="badge badge--warning">بلا مسار</span>
               }
             </td>
-            <td class="num">{{ row.hours | num }}</td>
+            <td class="num">{{ row.item.plannedHours | num }}</td>
             <td class="muted">
-              @if (row.start) {
-                {{ row.start | arDate: 'short' }} ← {{ row.end | arDate: 'short' }}
+              @if (row.item.start) {
+                {{ row.item.start | arDate: 'short' }} ← {{ row.item.end | arDate: 'short' }}
               } @else {
                 —
               }
@@ -81,15 +81,15 @@
             <td class="num">{{ row.cost | money }}</td>
             <td style="width: 170px">
               <div class="row">
-                <app-progress-bar [value]="row.progress" />
-                @if (row.state === 'late') {
+                <app-progress-bar [value]="row.item.progress" />
+                @if (row.item.state === 'late') {
                   <app-icon name="alert" [size]="15" class="late" />
                 }
               </div>
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="8"><app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» للمكونات من صفحة التفاصيل لتظهر هنا." /></td></tr>
+          <tr><td colspan="8">@if (!loaded() && reports.pool.error()) {<div class="state" role="alert"><span>تعذّر تحميل الحوض: {{ reports.pool.error() }}</span><button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button></div>} @else if (!loaded()) {<div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…"><span class="skeleton skeleton--line" style="width: 100%"></span><span class="skeleton skeleton--line" style="width: 90%"></span></div>} @else {<app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» للمكونات من صفحة التفاصيل لتظهر هنا." />}</td></tr>
         }
       </tbody>
     </table>

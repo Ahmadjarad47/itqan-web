@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BomStore } from '@application/state/bom.store';
+import { ProductionReportsStore } from '@application/state/production-reports.store';
 import { ProjectStore } from '@application/state/project.store';
-import { RoutingStore, WorkstationStore } from '@application/state/routing.store';
-import { BomNode, IsoDate, RoutingOperation } from '@domain/models';
+import { EntityId, IsoDate } from '@domain/models';
+import { ScheduleItem } from '@domain/ports/production-reports.gateway';
 import { addDays, diffDays, maxDate, minDate, parseIsoDate, todayIso } from '@domain/rules';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -12,7 +13,7 @@ import { PageHeader } from '@shared/ui/page-header/page-header';
 type BarState = 'done' | 'active' | 'late' | 'planned' | 'external';
 
 interface GanttBar {
-  readonly op: RoutingOperation;
+  readonly item: ScheduleItem;
   readonly offset: number;
   readonly span: number;
   readonly state: BarState;
@@ -21,7 +22,9 @@ interface GanttBar {
 }
 
 interface GanttGroup {
-  readonly node: BomNode;
+  readonly nodeId: EntityId;
+  readonly code: string;
+  readonly name: string;
   readonly level: number;
   readonly offset: number;
   readonly span: number;
@@ -40,8 +43,7 @@ const monthFormat = new Intl.DateTimeFormat('ar-SY-u-nu-latn', { month: 'long', 
 export class GanttPage {
   private readonly router = inject(Router);
   private readonly bom = inject(BomStore);
-  private readonly routing = inject(RoutingStore);
-  private readonly workstations = inject(WorkstationStore);
+  protected readonly reports = inject(ProductionReportsStore);
   protected readonly projects = inject(ProjectStore);
 
   protected readonly today = todayIso();
@@ -59,26 +61,30 @@ export class GanttPage {
     { state: 'external', label: 'خارجية' },
   ];
 
-  protected readonly componentOptions = computed(() =>
-    this.bom
-      .all()
-      .filter((n) => (!this.projectFilter() || n.projectId === this.projectFilter()) && this.routing.forNode(n.id).length)
-      .sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true })),
-  );
+  /** The server's schedule of the chosen project (every project when none is chosen). */
+  private readonly schedule = computed(() => this.reports.schedule.data() ?? []);
+  protected readonly loaded = computed(() => this.reports.schedule.data() !== null);
 
+  protected readonly componentOptions = computed(() => {
+    const nodes = new Map<EntityId, { id: EntityId; code: string; name: string }>();
+    for (const item of this.schedule()) nodes.set(item.nodeId, { id: item.nodeId, code: item.nodeCode, name: item.nodeName });
+    return [...nodes.values()].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
+  });
+
+  /**
+   * What the server does not filter: the component's level, a component with everything under it, and finished operations.
+   * The level comes from the loaded product tree.
+   */
   private readonly filteredOps = computed(() => {
     const tree = this.bom.tree();
     const level = this.levelFilter();
     const component = this.componentFilter();
     const scope = component ? new Set([component, ...tree.descendants(component).map((n) => n.id)]) : null;
-    return this.routing.all().filter((op) => {
-      const node = this.bom.find(op.nodeId);
-      if (!node) return false;
-      if (this.projectFilter() && node.projectId !== this.projectFilter()) return false;
-      if (scope && !scope.has(node.id)) return false;
+    return this.schedule().filter((op) => {
+      if (scope && !scope.has(op.nodeId)) return false;
       if (this.hideCompleted() && op.completed) return false;
       if (level !== 'all') {
-        const nodeLevel = tree.level(node.id);
+        const nodeLevel = tree.level(op.nodeId);
         if (level === '3' ? nodeLevel < 3 : nodeLevel !== +level) return false;
       }
       return true;
@@ -115,50 +121,54 @@ export class GanttPage {
 
   protected readonly todayOffset = computed(() => diffDays(this.range().start, this.today));
 
+  /** Bars grouped by component, in the server's order (project code, component code, sequence). */
   protected readonly groups = computed<GanttGroup[]>(() => {
     const tree = this.bom.tree();
     const start = this.range().start;
-    const byNode = new Map<string, RoutingOperation[]>();
+    const byNode = new Map<EntityId, ScheduleItem[]>();
     for (const op of this.filteredOps()) {
       const list = byNode.get(op.nodeId) ?? [];
       list.push(op);
       byNode.set(op.nodeId, list);
     }
-    return [...byNode.entries()]
-      .map(([nodeId, ops]) => {
-        const node = this.bom.find(nodeId)!;
-        const sorted = [...ops].sort((a, b) => a.sequence - b.sequence);
-        const groupStart = minDate(sorted.map((o) => o.earliestStart))!;
-        const groupEnd = maxDate(sorted.map((o) => o.latestFinish))!;
-        return {
-          node,
-          level: tree.level(nodeId),
-          offset: diffDays(start, groupStart),
-          span: diffDays(groupStart, groupEnd) + 1,
-          bars: sorted.map((op) => this.toBar(op, start)),
-        };
-      })
-      .sort((a, b) => a.node.projectId.localeCompare(b.node.projectId) || a.node.code.localeCompare(b.node.code, 'en', { numeric: true }));
+    return [...byNode.entries()].map(([nodeId, ops]) => {
+      const groupStart = minDate(ops.map((o) => o.earliestStart))!;
+      const groupEnd = maxDate(ops.map((o) => o.latestFinish))!;
+      return {
+        nodeId,
+        code: ops[0].nodeCode,
+        name: ops[0].nodeName,
+        level: tree.level(nodeId),
+        offset: diffDays(start, groupStart),
+        span: diffDays(groupStart, groupEnd) + 1,
+        bars: ops.map((op) => this.toBar(op, start)),
+      };
+    });
   });
 
-  private toBar(op: RoutingOperation, start: IsoDate): GanttBar {
+  constructor() {
+    effect(() => this.reports.watchSchedule({ projectId: this.projectFilter() || null }));
+    inject(DestroyRef).onDestroy(() => this.reports.watchSchedule(null));
+  }
+
+  /** «Done» and «late» are the server's verdicts; only the split of the rest by place and today's date is drawn here. */
+  private toBar(op: ScheduleItem, start: IsoDate): GanttBar {
     const state: BarState = op.completed
       ? 'done'
-      : op.latestFinish < this.today
+      : op.late
         ? 'late'
         : op.location === 'external'
           ? 'external'
           : op.earliestStart <= this.today
             ? 'active'
             : 'planned';
-    const ws = this.workstations.find(op.workstationId);
     return {
-      op,
+      item: op,
       offset: diffDays(start, op.earliestStart),
       span: diffDays(op.earliestStart, op.latestFinish) + 1,
       state,
-      progress: op.completed ? 100 : op.progressPercent,
-      label: `${op.sequence} — ${op.name} · ${op.location === 'external' ? op.subcontractor : op.location === 'company' ? 'داخل الشركة' : (ws?.name ?? '')} · ${op.progressPercent}%`,
+      progress: op.progressPercent,
+      label: `${op.sequence} — ${op.name} · ${op.location === 'company' ? 'داخل الشركة' : op.executor} · ${op.progressPercent}%`,
     };
   }
 
@@ -173,5 +183,9 @@ export class GanttPage {
 
   protected open(nodeId: string): void {
     void this.router.navigate(['/production/routing', nodeId]);
+  }
+
+  protected reload(): void {
+    void this.reports.schedule.reload();
   }
 }

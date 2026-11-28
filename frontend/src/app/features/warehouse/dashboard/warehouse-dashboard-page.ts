@@ -3,11 +3,11 @@ import { Router, RouterLink } from '@angular/router';
 import { WarehouseReportsQuery } from '@application/queries/warehouse-reports.query';
 import { InventoryStore } from '@application/state/inventory.store';
 import { EmployeeStore } from '@application/state/organization.store';
-import { RequisitionStore, WarehouseStore } from '@application/state/warehouse.store';
+import { WarehouseStore } from '@application/state/warehouse.store';
 import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { EntityId, Warehouse } from '@domain/models';
-import { addDays, movementDate, todayIso } from '@domain/rules';
+import { WarehouseSummary } from '@domain/ports/inventory-reports.gateway';
 import { MoneyPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -29,7 +29,6 @@ export class WarehouseDashboardPage {
   private readonly router = inject(Router);
   private readonly inventory = inject(InventoryStore);
   private readonly reports = inject(WarehouseReportsQuery);
-  private readonly requisitions = inject(RequisitionStore);
   private readonly flows = inject(WarehouseUseCase);
   protected readonly warehouses = inject(WarehouseStore);
   protected readonly employees = inject(EmployeeStore);
@@ -39,12 +38,18 @@ export class WarehouseDashboardPage {
   protected readonly alertFilter = signal<'all' | 'danger' | 'warning' | 'info'>('all');
 
   protected readonly summaries = this.reports.summaries;
+  /** True while the first read of the server's dashboard is on its way. */
+  protected readonly loading = computed(() => this.reports.loading() && !this.reports.report.data());
+
+  constructor() {
+    this.reports.watch();
+  }
 
   protected readonly cards = computed(() => {
     const summaries = this.summaries();
     const maxMoves = Math.max(1, ...[...summaries.values()].map((s) => s.inCount + s.outCount));
     return this.warehouses.tree().map((row) => {
-      const summary = summaries.get(row.warehouse.id)!;
+      const summary = summaries.get(row.warehouse.id) ?? emptySummary(row.warehouse);
       return {
         ...row,
         summary,
@@ -57,16 +62,17 @@ export class WarehouseDashboardPage {
   });
 
   protected readonly totals = computed(() => {
-    const since = addDays(todayIso(), -30);
-    const recent = this.inventory.movements().filter((m) => m.type !== 'transfer' && movementDate(m) >= since);
+    const server = this.reports.totals();
+    const flow = this.reports.flow();
     return {
       warehouses: this.warehouses.all().length,
       shelves: this.warehouses.all().reduce((s, w) => s + w.shelves.length, 0),
-      value: this.inventory.all().reduce((s, m) => s + m.stock * m.unitCost, 0),
+      value: server?.stockValue ?? 0,
+      // The server's totals count every card; the screen shows only the cards that have stock.
       items: this.inventory.all().filter((m) => m.stock > 0).length,
-      inCount: recent.filter((m) => m.quantity > 0).length,
-      outCount: recent.filter((m) => m.quantity < 0).length,
-      openRequisitions: this.requisitions.open().length,
+      inCount: flow.inCount,
+      outCount: flow.outCount,
+      openRequisitions: server?.openRequisitions ?? 0,
       awaitingReceipt: this.flows.awaitingReceipt().filter((r) => r.materialId).length,
     };
   });
@@ -94,4 +100,9 @@ export class WarehouseDashboardPage {
   protected open(warehouse: Warehouse): void {
     void this.router.navigate(['/warehouse/sites', warehouse.id]);
   }
+}
+
+/** A warehouse the server's dashboard does not list yet (just created): nothing on hand, no movements. */
+function emptySummary(warehouse: Warehouse): WarehouseSummary {
+  return { id: warehouse.id, code: warehouse.code, name: warehouse.name, items: 0, quantity: 0, value: 0, inCount: 0, outCount: 0, inQuantity: 0, outQuantity: 0 };
 }

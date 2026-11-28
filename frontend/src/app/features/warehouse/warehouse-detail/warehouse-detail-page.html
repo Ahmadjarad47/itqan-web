@@ -21,8 +21,8 @@
   <section class="kpis">
     <app-stat-card label="العناصر الموجودة" [value]="s?.items ?? 0" icon="package" [hint]="'يشمل المستودعات التابعة'" />
     <app-stat-card label="قيمة المخزون" [value]="((s?.value ?? 0) | money: true)" icon="coins" tone="accent" />
-    <app-stat-card label="دخول (30 يوم)" [value]="s?.inCount ?? 0" icon="download" tone="success" [hint]="'كمية ' + ((s?.inQty ?? 0) | num)" />
-    <app-stat-card label="خروج (30 يوم)" [value]="s?.outCount ?? 0" icon="upload" tone="info" [hint]="'كمية ' + ((s?.outQty ?? 0) | num)" />
+    <app-stat-card label="دخول (30 يوم)" [value]="s?.inCount ?? 0" icon="download" tone="success" [hint]="'كمية ' + ((s?.inQuantity ?? 0) | num)" />
+    <app-stat-card label="خروج (30 يوم)" [value]="s?.outCount ?? 0" icon="upload" tone="info" [hint]="'كمية ' + ((s?.outQuantity ?? 0) | num)" />
   </section>
 
   <section class="card info-card">
