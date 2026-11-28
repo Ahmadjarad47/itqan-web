@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { BomStore } from '@application/state/bom.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { ProjectStore } from '@application/state/project.store';
+import { ToastService } from '@core/feedback/toast.service';
 import { BomNode, EntityId, UNIT_LABELS } from '@domain/models';
-import { CostLine } from '@domain/rules';
+import { CostLine, nextExpanded } from '@domain/rules';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -34,6 +35,7 @@ export class CostingPage {
   private readonly bom = inject(BomStore);
   protected readonly projects = inject(ProjectStore);
   protected readonly inventory = inject(InventoryStore);
+  private readonly toast = inject(ToastService);
 
   /** Selected project from the `project` query parameter. */
   readonly project = input<EntityId>();
@@ -45,10 +47,16 @@ export class CostingPage {
   protected readonly selected = computed(() => this.projects.find(this.selectedId()));
   protected readonly root = computed(() => this.insights.costByProject().get(this.selectedId()));
 
-  protected readonly expanded = linkedSignal<ReadonlySet<EntityId>>(() => {
-    const root = this.root();
-    if (!root) return new Set();
-    return new Set([root.nodeId, ...root.children.map((child) => child.nodeId)]);
+  /** What the user opened survives live changes of the data (only the nodes that no longer exist are dropped); another project starts over. */
+  protected readonly expanded = linkedSignal<{ rootId: EntityId | null; tree: ReturnType<BomStore['tree']>; root: CostLine | undefined }, ReadonlySet<EntityId>>({
+    source: () => ({ rootId: this.root()?.nodeId ?? null, tree: this.bom.tree(), root: this.root() }),
+    computation: ({ rootId, tree, root }, previous) =>
+      nextExpanded(
+        rootId,
+        previous && { root: previous.source.rootId, expanded: previous.value },
+        (id) => !!tree.node(id),
+        () => (root ? new Set([root.nodeId, ...root.children.map((child) => child.nodeId)]) : new Set<EntityId>()),
+      ),
   });
 
   protected readonly rows = computed<CostRow[]>(() => {
@@ -126,6 +134,21 @@ export class CostingPage {
   protected collapseAll(): void {
     const root = this.root();
     if (root) this.expanded.set(new Set([root.nodeId]));
+  }
+
+  protected readonly resetting = signal(false);
+
+  /** Drops the what-if prices: the cards are read again, so each unit cost is the one the server derives from its movements. */
+  protected async resetFromServer(): Promise<void> {
+    this.resetting.set(true);
+    try {
+      await Promise.all(this.projectMaterials().map((m) => this.inventory.refresh(m.id)));
+      this.toast.info('أُعيدت الأسعار من الخادم');
+    } catch (error) {
+      this.toast.error('تعذّرت إعادة الأسعار', error instanceof Error ? error.message : undefined);
+    } finally {
+      this.resetting.set(false);
+    }
   }
 
   protected setMaterialPrice(id: EntityId, value: number): void {

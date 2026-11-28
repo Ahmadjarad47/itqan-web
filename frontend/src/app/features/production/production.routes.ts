@@ -13,6 +13,11 @@ export default [
     loadComponent: () => import('./routing-editor/routing-editor-page').then((m) => m.RoutingEditorPage),
   },
   {
+    path: 'workstations',
+    title: 'محطات العمل',
+    loadComponent: () => import('./workstations/workstations-page').then((m) => m.WorkstationsPage),
+  },
+  {
     path: 'gantt',
     title: 'مخطط جانت',
     loadComponent: () => import('./gantt/gantt-page').then((m) => m.GanttPage),

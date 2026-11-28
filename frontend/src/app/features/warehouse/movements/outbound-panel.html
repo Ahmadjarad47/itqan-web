@@ -103,7 +103,10 @@
 } @else {
   <section class="card form-card" *appCan="'inventory.manage'">
     <div class="card__header">
-      <h3 class="card__title"><app-icon [name]="reason() === 'transfer' ? 'route' : 'trash'" [size]="17" /> {{ reason() === 'transfer' ? 'مناقلة بين المستودعات' : 'شطب من المخزون (إتلاف)' }}</h3>
+      <h3 class="card__title">
+        <app-icon [name]="reason() === 'transfer' ? 'route' : reason() === 'count' ? 'clipboard' : 'trash'" [size]="17" />
+        {{ reason() === 'transfer' ? 'مناقلة بين المستودعات' : reason() === 'count' ? 'تسوية جرد' : 'شطب من المخزون (إتلاف)' }}
+      </h3>
     </div>
     <div class="card__body">
       <div class="form-grid">
@@ -111,29 +114,55 @@
           <span class="field__label">رمز بطاقة العنصر *</span>
           <app-item-picker [value]="itemId()" (valueChange)="selectItem($event)" />
         </label>
-        <label class="field span-2">
-          <span class="field__label">من (الموقع الحالي) *</span>
-          <app-location-picker [stockOf]="itemId()" [(warehouseId)]="fromWarehouse" [(shelfId)]="fromShelf" />
-        </label>
+        @if (reason() === 'count') {
+          <label class="field span-2">
+            <span class="field__label">مكان الجرد (المستودع والرف) *</span>
+            <app-location-picker [(warehouseId)]="fromWarehouse" [(shelfId)]="fromShelf" />
+          </label>
+          <label class="field">
+            <span class="field__label">الكمية المعدودة *</span>
+            <input class="input" type="number" min="0" step="any" [value]="counted() ?? ''" (input)="setCounted($any($event.target).value)" />
+          </label>
+        } @else {
+          <label class="field span-2">
+            <span class="field__label">من (الموقع الحالي) *</span>
+            <app-location-picker [stockOf]="itemId()" [(warehouseId)]="fromWarehouse" [(shelfId)]="fromShelf" />
+          </label>
+        }
         @if (reason() === 'transfer') {
           <label class="field span-2">
             <span class="field__label">إلى (المستودع والرف) *</span>
             <app-location-picker [(warehouseId)]="toWarehouse" [(shelfId)]="toShelf" />
           </label>
         }
-        <label class="field">
-          <span class="field__label">الكمية *</span>
-          <input class="input" type="number" min="0" step="any" [value]="quantity() || ''" (input)="quantity.set(+$any($event.target).value)" />
-        </label>
+        @if (reason() !== 'count') {
+          <label class="field">
+            <span class="field__label">الكمية *</span>
+            <input class="input" type="number" min="0" step="any" [value]="quantity() || ''" (input)="quantity.set(+$any($event.target).value)" />
+          </label>
+        }
         <label class="field">
           <span class="field__label">التاريخ</span>
           <input class="input" type="date" [value]="date()" (change)="date.set($any($event.target).value)" />
         </label>
         <label class="field span-2">
           <span class="field__label">{{ reason() === 'writeoff' ? 'سبب الشطب *' : 'المرجع' }}</span>
-          <input class="input" [value]="reference()" (input)="reference.set($any($event.target).value)" [placeholder]="reason() === 'writeoff' ? 'تالف، منتهي الصلاحية، مفقود...' : 'رقم إذن المناقلة'" />
+          <input class="input" [value]="reference()" (input)="reference.set($any($event.target).value)" [placeholder]="reason() === 'writeoff' ? 'تالف، منتهي الصلاحية، مفقود...' : reason() === 'count' ? 'جرد شهري، جرد مفاجئ...' : 'رقم إذن المناقلة'" />
         </label>
       </div>
+      @if (reason() === 'count' && itemId() && fromWarehouse()) {
+        <div class="hint-box preview">
+          <app-icon name="scale" [size]="16" />
+          <div>
+            رصيد النظام في هذا المكان: <strong class="num">{{ systemQuantity() | num }}</strong>
+            @if (countResult(); as r) {
+              — الفرق:
+              <strong class="num" [class.diff--up]="r.outcome === 'surplus'" [class.diff--down]="r.outcome === 'shortage'">{{ r.difference > 0 ? '+' : '' }}{{ r.difference | num }}</strong>
+              ({{ r.outcome === 'surplus' ? 'زيادة تُضاف للمخزون' : r.outcome === 'shortage' ? 'عجز يُخصم من المخزون' : 'لا فرق، لن تُسجَّل حركة' }})
+            }
+          </div>
+        </div>
+      }
       @if (reason() === 'writeoff' && moveCost()) {
         <div class="hint-box hint-box--warning preview"><app-icon name="coins" [size]="16" /> <div>تكلفة الكمية المشطوبة وفق طريقة البطاقة: <strong class="num">{{ moveCost() | money }}</strong></div></div>
       }
@@ -141,7 +170,7 @@
         @if (moveError(); as e) {
           <span class="blocker"><app-icon name="alert" [size]="14" /> {{ e }}</span>
         }
-        <button type="button" class="btn btn--primary" [disabled]="!!moveError()" (click)="confirmMove()"><app-icon name="check" [size]="16" /> {{ reason() === 'transfer' ? 'تنفيذ المناقلة' : 'تسجيل الشطب' }}</button>
+        <button type="button" class="btn btn--primary" [disabled]="!!moveError()" (click)="confirmMove()"><app-icon name="check" [size]="16" /> {{ reason() === 'transfer' ? 'تنفيذ المناقلة' : reason() === 'count' ? 'تسجيل التسوية' : 'تسجيل الشطب' }}</button>
       </div>
     </div>
   </section>

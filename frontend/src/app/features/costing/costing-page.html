@@ -116,9 +116,12 @@
       <section class="card">
         <div class="card__header">
           <div>
-            <h2 class="card__title"><app-icon name="refresh" [size]="18" /> محاكاة أسعار المواد الخام</h2>
-            <p class="card__subtitle">غيّر السعر ولاحظ إعادة الحساب الفوري لجميع المستويات</p>
+            <h2 class="card__title"><app-icon name="refresh" [size]="18" /> محاكاة أسعار المواد الخام <span class="badge badge--warning">محاكاة — لا تُحفظ</span></h2>
+            <p class="card__subtitle">غيّر السعر ولاحظ إعادة الحساب الفوري لجميع المستويات. التكلفة الفعلية يحسبها الخادم من حركات المخزون، وما تكتبه هنا يبقى على هذه الشاشة فقط</p>
           </div>
+          <button type="button" class="btn btn--sm" [disabled]="resetting() || !projectMaterials().length" (click)="resetFromServer()">
+            <app-icon name="refresh" [size]="14" /> إعادة من الخادم
+          </button>
         </div>
         <div class="card__body materials">
           @for (m of projectMaterials(); track m.id) {

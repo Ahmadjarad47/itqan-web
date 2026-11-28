@@ -1,3 +1,4 @@
+import { Attachment } from './attachment';
 import { Entity, EntityId, IsoDate, IsoDateTime } from './common';
 import { PurchaseStageKey } from './purchase';
 
@@ -87,4 +88,19 @@ export interface WorkTask extends Entity {
   readonly createdAt: IsoDateTime;
   /** Messages from others the signed-in employee has not read yet (the server counts them for the caller). */
   readonly unread?: number;
+  /** Files attached to the task; read when its drawer opens, so a task that was only listed has none loaded yet. */
+  readonly attachments?: readonly Attachment[];
+  /**
+   * Names the server sends with the task so a role that cannot read projects, the product tree or purchases can still show it.
+   * They are display text only; the screens prefer the loaded records.
+   */
+  readonly context?: string;
+  readonly projectCode?: string;
+  readonly nodeCode?: string;
+  readonly nodeName?: string;
+  readonly operationSequence?: number;
+  readonly purchaseNumber?: string;
+  readonly createdByName?: string;
+  readonly assigneeName?: string;
+  readonly departmentName?: string;
 }

@@ -19,3 +19,8 @@ export function readImageAsDataUrl(file: File, maxSize = 520): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+/** The bytes behind a data URL (to upload a picked picture). */
+export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
+  return (await fetch(dataUrl)).blob();
+}

@@ -7,7 +7,7 @@ import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, IsoDate, Requisition, REQUISITION_STATUS_LABELS, RequisitionStatus, UNIT_LABELS } from '@domain/models';
-import { diffDays, previewIssueCost, sellingPrice, todayIso } from '@domain/rules';
+import { countDifference, diffDays, previewIssueCost, sellingPrice, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -17,12 +17,13 @@ import { LocationPicker } from '../shared/location-picker';
 import { MovementLog } from '../shared/movement-log';
 import { RequisitionFormDialog } from './requisition-form-dialog';
 
-export type OutboundReason = 'requisition' | 'transfer' | 'writeoff';
+export type OutboundReason = 'requisition' | 'transfer' | 'writeoff' | 'count';
 
 const REASONS: { key: OutboundReason; label: string }[] = [
   { key: 'requisition', label: 'طلب احتياج لأحد المشاريع / الأقسام' },
   { key: 'transfer', label: 'مناقلة بين المستودعات' },
   { key: 'writeoff', label: 'شطب من المخزون (إتلاف)' },
+  { key: 'count', label: 'تسوية جرد' },
 ];
 
 type ReqSort = 'due' | 'request' | 'status' | 'number';
@@ -89,6 +90,8 @@ export class OutboundPanel {
   protected readonly quantity = signal(0);
   protected readonly date = signal<IsoDate>(todayIso());
   protected readonly reference = signal('');
+  /** Stock count: the quantity found at the place (zero is a valid count, so empty is null). */
+  protected readonly counted = signal<number | null>(null);
 
   protected readonly rows = computed(() => {
     const filter = this.statusFilter();
@@ -158,8 +161,18 @@ export class OutboundPanel {
     return m && ledger && this.quantity() > 0 ? previewIssueCost(ledger, m.costMethod, this.quantity()) : 0;
   });
 
+  /** Stock count: what the system holds at the chosen place and the difference the count would post. */
+  protected readonly systemQuantity = computed(() => (this.itemId() ? this.available(this.itemId()!, this.fromWarehouse(), this.fromShelf()) : 0));
+  protected readonly countResult = computed(() => (this.counted() === null ? null : countDifference(this.systemQuantity(), this.counted()!)));
+
   protected readonly moveError = computed<string | null>(() => {
     if (!this.itemId()) return 'اختر رمز بطاقة العنصر';
+    if (this.reason() === 'count') {
+      if (!this.fromWarehouse()) return 'حدد مكان الجرد';
+      if (this.counted() === null || this.counted()! < 0) return 'أدخل الكمية المعدودة';
+      if (this.countResult()?.outcome === 'none') return 'الكمية المعدودة تساوي رصيد النظام: لا يوجد فرق';
+      return null;
+    }
     if (!this.fromWarehouse()) return 'حدد الموقع المصدر';
     if (this.quantity() <= 0) return 'أدخل الكمية';
     if (this.quantity() > this.available(this.itemId()!, this.fromWarehouse()!, this.fromShelf())) return 'الكمية أكبر من المتوفر';
@@ -243,6 +256,10 @@ export class OutboundPanel {
     this.toast.success('تم الصرف وتحديث المخزون وسجل العناصر', requisition.number);
   }
 
+  protected setCounted(raw: string): void {
+    this.counted.set(raw === '' ? null : Number(raw));
+  }
+
   protected selectItem(id: EntityId | null): void {
     this.itemId.set(id);
     const place = this.material()?.locations.filter((l) => l.quantity > 0).sort((a, b) => b.quantity - a.quantity)[0];
@@ -253,7 +270,18 @@ export class OutboundPanel {
   protected async confirmMove(): Promise<void> {
     if (this.moveError()) return;
     const m = this.material()!;
-    if (this.reason() === 'transfer') {
+    if (this.reason() === 'count') {
+      const adjusted = await this.inventory.adjust({
+        materialId: m.id,
+        warehouseId: this.fromWarehouse()!,
+        shelfId: this.fromShelf(),
+        countedQuantity: this.counted()!,
+        date: this.date(),
+        reference: this.reference().trim() || 'تسوية جرد',
+      });
+      if (!adjusted) return;
+      this.toast.success('تم تسجيل تسوية الجرد', m.name);
+    } else if (this.reason() === 'transfer') {
       const moved = await this.inventory.transfer({
         materialId: m.id,
         from: { warehouseId: this.fromWarehouse()!, shelfId: this.fromShelf() },
@@ -279,6 +307,7 @@ export class OutboundPanel {
     }
     this.itemId.set(null);
     this.quantity.set(0);
+    this.counted.set(null);
     this.reference.set('');
     this.toWarehouse.set(null);
     this.toShelf.set(null);

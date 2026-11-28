@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Attachment, EntityId, Material, StockMovement } from '@domain/models';
 import {
+  AdjustmentInput,
   IssueInput,
   MaterialDraft,
   MaterialRepository,
@@ -13,7 +14,7 @@ import { buildLedger, compareMovements, Ledger } from '@domain/rules';
 import { AttachmentStore } from './attachment.store';
 import { RemoteEntityStore } from './entity-store';
 
-export type { IssueInput, ReceiptInput, TransferInput };
+export type { AdjustmentInput, IssueInput, ReceiptInput, TransferInput };
 export type NewMaterial = MaterialDraft;
 
 /** Warehouse a bought part goes to when its purchase request names none (seed warehouse code). */
@@ -148,6 +149,11 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
   /** Moves stock between two locations (مناقلة بين المستودعات). */
   async transfer(input: TransferInput): Promise<boolean> {
     return !!(await this.post(() => this.movementRepository.transfer({ ...input, quantity: Math.abs(input.quantity) })));
+  }
+
+  /** Records a stock count (تسوية جرد): the server posts the difference between the counted and the system quantity at the place. */
+  async adjust(input: AdjustmentInput): Promise<boolean> {
+    return !!(await this.post(() => this.movementRepository.adjust({ ...input, countedQuantity: Math.abs(input.countedQuantity) })));
   }
 
   /** Reads one card again (its stock, locations, cost and version) after something outside it changed the stock. */

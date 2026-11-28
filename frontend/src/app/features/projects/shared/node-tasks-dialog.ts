@@ -34,10 +34,10 @@ import { TaskStatusBadge } from '../../tasks/shared/task-status-badge';
                 <span class="subtle"><app-icon name="layers" [size]="12" /> {{ v.node.code }} — {{ v.node.name }}</span>
               }
               <span class="who">
-                @if (v.assignee) {
-                  <app-avatar [name]="v.assignee.name" [size]="22" />
+                @if (v.assigneeName; as who) {
+                  <app-avatar [name]="who" [size]="22" />
                 }
-                {{ v.assignee?.name ?? '—' }}
+                {{ v.assigneeName ?? '—' }}
               </span>
               <span class="num subtle">{{ v.task.start | arDate: 'short' }} ← {{ v.task.end | arDate: 'short' }}</span>
               @if (v.overdue) {

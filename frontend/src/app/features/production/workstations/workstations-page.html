@@ -1,0 +1,67 @@
+<app-page-header
+  title="محطات العمل"
+  subtitle="المحطات والماكينات التي تُخطَّط عليها عمليات مسار الإنتاج وأجرة ساعتها"
+  eyebrow="الإنتاج"
+  icon="cog"
+>
+  <button *appCan="'routing.edit'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> محطة جديدة</button>
+</app-page-header>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>الرمز</th><th>الاسم</th><th>القسم</th><th>أجرة الساعة</th><th>العمليات</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.workstation.id) {
+          <tr>
+            <td><span class="code">{{ row.workstation.code }}</span></td>
+            <td><strong>{{ row.workstation.name }}</strong></td>
+            <td>{{ row.department?.name ?? '—' }}</td>
+            <td class="num">{{ row.workstation.hourlyRate | money }}</td>
+            <td class="num">{{ row.operations | num }}</td>
+            <td>
+              <div class="row" *appCan="'routing.edit'">
+                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل" (click)="openEdit(row.workstation)"><app-icon name="edit" [size]="15" /></button>
+                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="remove(row.workstation)"><app-icon name="trash" [size]="15" /></button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6"><app-empty-state icon="cog" title="لا توجد محطات عمل" /></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<app-modal [(open)]="dialogOpen" [title]="editingId() ? 'تعديل محطة العمل' : 'محطة عمل جديدة'" width="520px">
+  <form class="form-grid" [formGroup]="form" (ngSubmit)="save()" id="workstation-form" [appDraft]="'workstation:' + (editingId() ?? 'new')" [draftActive]="dialogOpen()">
+    <label class="field">
+      <span class="field__label">الرمز *</span>
+      <input class="input ltr" formControlName="code" maxlength="40" />
+    </label>
+    <label class="field">
+      <span class="field__label">الاسم *</span>
+      <input class="input" formControlName="name" maxlength="120" />
+    </label>
+    <label class="field">
+      <span class="field__label">أجرة الساعة</span>
+      <input class="input" type="number" min="0" step="any" formControlName="hourlyRate" />
+    </label>
+    <label class="field">
+      <span class="field__label">القسم *</span>
+      <select class="select" formControlName="departmentId">
+        <option value="">— اختر القسم —</option>
+        @for (d of departments.all(); track d.id) {
+          <option [value]="d.id">{{ d.name }}</option>
+        }
+      </select>
+    </label>
+  </form>
+  <ng-container modal-actions>
+    <button type="button" class="btn" (click)="dialogOpen.set(false)">إلغاء</button>
+    <button type="submit" class="btn btn--primary" form="workstation-form" [disabled]="saving()"><app-icon name="check" [size]="16" /> حفظ</button>
+  </ng-container>
+</app-modal>

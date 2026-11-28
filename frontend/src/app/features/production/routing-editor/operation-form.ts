@@ -69,7 +69,7 @@ export class OperationForm {
   );
   protected readonly siblings = computed(() => this.routing.forNode(this.operation().nodeId));
 
-  /** Candidate inputs per kind: raw materials, sub-components (any level below), other operation outputs. */
+  /** Candidate inputs per kind: sub-components (any level below), other operation outputs. */
   protected readonly inputOptions = computed(() => {
     const nodeId = this.operation().nodeId;
     const tree = this.bom.tree();
@@ -77,7 +77,6 @@ export class OperationForm {
     const ops = [...this.siblings().filter((op) => op.sequence < this.operation().sequence)];
     for (const child of tree.children(nodeId)) ops.push(...this.routing.forNode(child.id));
     return {
-      material: this.inventory.rawMaterials().map((m) => ({ id: m.id, label: `${m.code} — ${m.name}` })),
       component: descendants.map((n) => ({ id: n.id, label: `${n.code} — ${n.name}` })),
       operation: ops.map((op) => ({
         id: op.id,

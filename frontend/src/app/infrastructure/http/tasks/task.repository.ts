@@ -29,6 +29,15 @@ interface TaskDto {
   rejectNote?: string;
   targetQuantity: number;
   unread?: number;
+  context?: string | null;
+  projectCode?: string | null;
+  nodeCode?: string | null;
+  nodeName?: string | null;
+  operationSequence?: number | null;
+  purchaseNumber?: string | null;
+  createdByName?: string | null;
+  assigneeName?: string | null;
+  departmentName?: string | null;
   progressEntries?: { id: string; at: IsoDateTime; completedQuantity: number; qualityOk: boolean; note: string }[];
   history?: { status: TaskStatus; at: IsoDateTime; note: string }[];
   createdAt: IsoDateTime;
@@ -48,8 +57,8 @@ const toCamel = (key: string) => key.replace(/-([a-z])/g, (_, c: string) => c.to
 @Injectable({ providedIn: 'root' })
 export class HttpTaskRepository extends HttpRepository<WorkTask, TaskDto, TaskDraft> implements TaskRepository {
   protected readonly path = '/tasks';
-  // The list leaves out the history, the progress entries, the notes and who created the task: every task is read in full.
-  protected override readonly listIsSummary = true;
+  // The list carries every record in full (one call, `?view=full`).
+  protected override readonly fullList = true;
 
   protected fromDto(dto: TaskDto): WorkTask {
     return {
@@ -81,6 +90,15 @@ export class HttpTaskRepository extends HttpRepository<WorkTask, TaskDto, TaskDr
       history: (dto.history ?? []).map((h) => ({ status: h.status, at: h.at, note: h.note ?? '' })),
       createdAt: dto.createdAt,
       unread: dto.unread,
+      context: dto.context ?? undefined,
+      projectCode: dto.projectCode ?? undefined,
+      nodeCode: dto.nodeCode ?? undefined,
+      nodeName: dto.nodeName ?? undefined,
+      operationSequence: dto.operationSequence ?? undefined,
+      purchaseNumber: dto.purchaseNumber ?? undefined,
+      createdByName: dto.createdByName ?? undefined,
+      assigneeName: dto.assigneeName ?? undefined,
+      departmentName: dto.departmentName ?? undefined,
       version: dto.version,
     };
   }
@@ -107,16 +125,16 @@ export class HttpTaskRepository extends HttpRepository<WorkTask, TaskDto, TaskDr
     throw new Error('A task is changed through its own commands.');
   }
 
-  /** The manager's list: active and archived tasks. */
+  /** The manager's list: active and archived tasks, each in full. */
   async listManaged(): Promise<WorkTask[]> {
     const lists = await Promise.all([false, true].map((archived) => this.readManaged(archived)));
-    return Promise.all(lists.flat().map((task) => this.get(task.id)));
+    return lists.flat().map((dto) => this.fromDto(dto));
   }
 
-  /** The caller's own tasks. */
+  /** The caller's own tasks, each in full. */
   async listMine(): Promise<WorkTask[]> {
-    const own = await firstValueFrom(this.http.get<TaskDto[]>(this.url('/mine')));
-    return Promise.all(own.map((task) => this.get(task.id)));
+    const own = await firstValueFrom(this.http.get<TaskDto[]>(this.url('/mine?view=full')));
+    return own.map((dto) => this.fromDto(dto));
   }
 
   seen(task: WorkTask): Promise<WorkTask> {
@@ -169,7 +187,7 @@ export class HttpTaskRepository extends HttpRepository<WorkTask, TaskDto, TaskDr
     const items: TaskDto[] = [];
     let page = 1;
     for (;;) {
-      const result = await firstValueFrom(this.http.get<{ page: PagedDto<TaskDto> }>(`${API_BASE}/tasks?archived=${archived}&page=${page}&pageSize=200`));
+      const result = await firstValueFrom(this.http.get<{ page: PagedDto<TaskDto> }>(`${API_BASE}/tasks?view=full&archived=${archived}&page=${page}&pageSize=200`));
       items.push(...result.page.items);
       if (!result.page.hasNextPage) break;
       page++;

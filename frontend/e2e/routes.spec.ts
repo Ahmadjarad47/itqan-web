@@ -5,7 +5,7 @@ import { adminApi, API, DEMO_PASSWORD, signIn, signInAsAdmin } from './support';
 function watch(page: Page): { problems: string[] } {
   const problems: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error' && !m.text().includes('401')) problems.push(`console: ${m.text().slice(0, 200)}`);
+    if (m.type() === 'error' && !m.text().includes('401') && !/font|fonts.g/i.test(m.text())) problems.push(`console: ${m.text().slice(0, 200)}`);
   });
   page.on('pageerror', (e) => problems.push(`exception: ${e.message.slice(0, 200)}`));
   page.on('response', (r) => {

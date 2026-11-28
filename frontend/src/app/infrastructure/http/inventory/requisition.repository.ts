@@ -24,7 +24,7 @@ interface RequisitionDto {
 @Injectable({ providedIn: 'root' })
 export class HttpRequisitionRepository extends HttpRepository<Requisition, RequisitionDto, RequisitionDraft> implements RequisitionRepository {
   protected readonly path = '/requisitions';
-  protected override readonly listIsSummary = true;
+  protected override readonly fullList = true;
 
   protected fromDto(dto: RequisitionDto): Requisition {
     return {

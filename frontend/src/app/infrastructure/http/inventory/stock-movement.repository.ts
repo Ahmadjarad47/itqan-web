@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ReceiptSource, StockMovement, StockMovementType } from '@domain/models';
-import { IssueInput, ReceiptInput, StockMovementRepository, StockPosted, TransferInput } from '@domain/ports/repositories';
+import { AdjustmentInput, IssueInput, ReceiptInput, StockMovementRepository, StockPosted, TransferInput } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { PagedDto } from '../http-repository';
@@ -95,6 +95,21 @@ export class HttpStockMovementRepository extends StockMovementRepository {
           from: input.from,
           to: input.to,
           quantity: input.quantity,
+          date: input.date,
+          reference: input.reference,
+        }),
+      ),
+    );
+  }
+
+  async adjust(input: AdjustmentInput): Promise<StockPosted> {
+    return this.posted(
+      await firstValueFrom(
+        this.http.post<PostedDto>(`${API_BASE}/stock/adjustments`, {
+          materialId: input.materialId,
+          warehouseId: input.warehouseId,
+          shelfId: input.shelfId,
+          countedQuantity: input.countedQuantity,
           date: input.date,
           reference: input.reference,
         }),

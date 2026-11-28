@@ -78,6 +78,11 @@ export abstract class BomNodeRepository extends RemoteRepository<BomNode, BomNod
   /** Saves only the fields in `changes`, on top of the server's current copy. */
   abstract updateFields(node: BomNode, changes: Partial<BomNode>): Promise<BomNode>;
   abstract setMaterials(node: BomNode, materials: readonly MaterialAssignment[]): Promise<BomNode>;
+  /** Replaces the component's picture. */
+  abstract setImage(node: BomNode, picture: Blob): Promise<BomNode>;
+  abstract removeImage(node: BomNode): Promise<BomNode>;
+  /** The picture's bytes. */
+  abstract imageBlob(nodeId: EntityId): Promise<Blob>;
 }
 export type MaterialDraft = Omit<Material, 'id' | 'stock' | 'locations' | 'createdAt' | 'version'> & {
   /** Opening quantities per location, each with its own purchase price. */
@@ -129,6 +134,16 @@ export interface TransferInput {
   readonly reference: string;
 }
 
+/** A stock count: the quantity found at one place. The server posts the difference from the system quantity. */
+export interface AdjustmentInput {
+  readonly materialId: EntityId;
+  readonly warehouseId: EntityId;
+  readonly shelfId: EntityId | null;
+  readonly countedQuantity: number;
+  readonly date: IsoDate;
+  readonly reference: string;
+}
+
 /** What a stock operation recorded, and the card's stock and unit cost after it. */
 export interface StockPosted {
   readonly materialId: EntityId;
@@ -143,6 +158,7 @@ export abstract class StockMovementRepository {
   abstract receive(input: ReceiptInput): Promise<StockPosted>;
   abstract issue(input: IssueInput): Promise<StockPosted>;
   abstract transfer(input: TransferInput): Promise<StockPosted>;
+  abstract adjust(input: AdjustmentInput): Promise<StockPosted>;
 }
 export abstract class SupplierRepository extends RemoteRepository<Supplier> {}
 /** A standalone or supply request; component requests are opened by the server when a component is decided as «buy». */

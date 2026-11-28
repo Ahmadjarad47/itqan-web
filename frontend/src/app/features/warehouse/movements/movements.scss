@@ -88,3 +88,16 @@ a {
     min-width: 260px;
   }
 }
+
+.diff--up {
+  color: var(--success);
+}
+
+.diff--down {
+  color: var(--danger);
+}
+
+.input[readonly] {
+  background: var(--surface-sunken);
+  cursor: default;
+}

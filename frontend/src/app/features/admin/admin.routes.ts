@@ -16,6 +16,12 @@ export default [
     loadComponent: () => import('./users/users-page').then((m) => m.UsersPage),
   },
   {
+    path: 'departments',
+    title: 'الأقسام',
+    canActivate: [requirePermission('admin.users')],
+    loadComponent: () => import('./departments/departments-page').then((m) => m.DepartmentsPage),
+  },
+  {
     path: 'fields',
     title: 'الحقول المخصصة',
     canActivate: [requirePermission('admin.fields')],

@@ -156,9 +156,10 @@
       <button type="button" class="btn btn--primary" (click)="saveProgress()"><app-icon name="check" [size]="16" /> حفظ</button>
     </ng-container>
   </app-modal>
-  <app-modal [(open)]="chatOpen" [title]="chatView()?.title ?? ''" [subtitle]="'المحادثة مع ' + (chatView()?.manager?.name ?? 'المدير المسؤول')" width="560px">
+  <app-modal [(open)]="chatOpen" [title]="chatView()?.title ?? ''" [subtitle]="'المحادثة مع ' + (chatView()?.managerName ?? 'المدير المسؤول')" width="560px">
     @if (chatId(); as id) {
       <app-task-chat [taskId]="id" />
+      <app-task-files class="files" [taskId]="id" />
     }
   </app-modal>
 }

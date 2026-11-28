@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { BomNode, Discipline, EntityId, IsoDate, Project } from '@domain/models';
+import { dataUrlToBlob } from '@shared/ui/image-picker/read-image';
 import { BomStore } from '../state/bom.store';
 import { ProjectModelStore } from '../state/program.store';
 import { ProjectStore } from '../state/project.store';
@@ -41,6 +42,7 @@ export class ProjectSetupUseCase {
       description: draft.description,
     });
     await this.bom.adoptRoot(project.rootNodeId);
+    if (draft.image) this.bom.setImage(project.rootNodeId, await dataUrlToBlob(draft.image), draft.image);
     return project;
   }
 

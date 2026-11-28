@@ -29,8 +29,8 @@ interface MaterialDto {
 @Injectable({ providedIn: 'root' })
 export class HttpMaterialRepository extends HttpRepository<Material, MaterialDto, MaterialDraft> implements MaterialRepository {
   protected readonly path = '/materials';
-  // The list leaves out the locations, the margin, the notes and the version: every card is read in full.
-  protected override readonly listIsSummary = true;
+  // The list carries every record in full (one call, `?view=full`).
+  protected override readonly fullList = true;
 
   protected fromDto(dto: MaterialDto): Material {
     return {

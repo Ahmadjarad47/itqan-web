@@ -3,11 +3,26 @@ import { EntityId, RoutingOperation, Workstation } from '@domain/models';
 import { OperationDraft, OperationRepository, WorkstationRepository } from '@domain/ports/repositories';
 import { RemoteEntityStore } from './entity-store';
 
+export type WorkstationDraft = Omit<Workstation, 'id' | 'version'>;
+
 @Injectable({ providedIn: 'root' })
 export class WorkstationStore extends RemoteEntityStore<Workstation> {
   protected readonly repository = inject(WorkstationRepository);
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
+
+  create(data: WorkstationDraft): Promise<Workstation> {
+    return this.add(data);
+  }
+
+  update(id: EntityId, changes: Partial<WorkstationDraft>): void {
+    this.edit(id, changes);
+  }
+
+  /** The server refuses a workstation that operations still use: its message is shown and the list is read again. */
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((w) => w.id === id);
+  }
 }
 
 @Injectable({ providedIn: 'root' })

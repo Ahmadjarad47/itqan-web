@@ -58,12 +58,12 @@
               </td>
               <td>
                 <div class="row">
-                  @if (v.assignee) {
-                    <app-avatar [name]="v.assignee.name" [size]="30" />
+                  @if (v.assigneeName; as who) {
+                    <app-avatar [name]="who" [size]="30" />
                   }
                   <span class="who">
-                    <strong>{{ v.assignee?.name }}</strong>
-                    <small>{{ v.department?.name }}</small>
+                    <strong>{{ v.assigneeName }}</strong>
+                    <small>{{ v.departmentName }}</small>
                   </span>
                 </div>
               </td>
@@ -295,8 +295,8 @@
       <dl class="detail__facts">
         <div><dt>النوع</dt><dd>{{ v.kindLabel }}</dd></div>
         <div><dt>الحالة</dt><dd><app-task-status-badge [status]="v.task.status" /></dd></div>
-        <div><dt>المكلّف</dt><dd>{{ v.assignee?.name ?? '—' }} <small class="subtle">{{ v.department?.name }}</small></dd></div>
-        <div><dt>المسؤول</dt><dd>{{ v.manager?.name ?? '—' }}</dd></div>
+        <div><dt>المكلّف</dt><dd>{{ v.assigneeName ?? '—' }} <small class="subtle">{{ v.departmentName }}</small></dd></div>
+        <div><dt>المسؤول</dt><dd>{{ v.managerName ?? '—' }}</dd></div>
         <div><dt>الفترة</dt><dd class="num">{{ v.task.start | arDate: 'short' }} ← {{ v.task.end | arDate: 'short' }}</dd></div>
         @if (v.task.kind === 'operation') {
           <div><dt>المنجز</dt><dd class="num">{{ v.completedQuantity | num }} / {{ v.task.targetQuantity | num }}</dd></div>
@@ -308,7 +308,8 @@
       @if (v.task.notes) {
         <p class="detail__text"><strong>ملاحظات:</strong> {{ v.task.notes }}</p>
       }
-      <h4 class="section-title"><app-icon name="message" [size]="15" /> المحادثة مع {{ v.assignee?.name ?? 'المكلّف' }}</h4>
+      <app-task-files [taskId]="v.task.id" />
+      <h4 class="section-title"><app-icon name="message" [size]="15" /> المحادثة مع {{ v.assigneeName ?? 'المكلّف' }}</h4>
       <app-task-chat [taskId]="v.task.id" />
     </div>
   }

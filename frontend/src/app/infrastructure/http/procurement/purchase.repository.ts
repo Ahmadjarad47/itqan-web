@@ -82,8 +82,8 @@ const toCamel = (key: string) => key.replace(/-([a-z])/g, (_, c: string) => c.to
 @Injectable({ providedIn: 'root' })
 export class HttpPurchaseRepository extends HttpRepository<PurchaseRequest, PurchaseDto, PurchaseDraft> implements PurchaseRepository {
   protected readonly path = '/purchases';
-  // The list leaves out the stages, the contacts, the quotes and the decision matrix.
-  protected override readonly listIsSummary = true;
+  // The list carries every record in full (one call, `?view=full`).
+  protected override readonly fullList = true;
 
   protected fromDto(dto: PurchaseDto): PurchaseRequest {
     return {

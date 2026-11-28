@@ -2,7 +2,9 @@ import { APIRequestContext, expect, Page, request } from '@playwright/test';
 
 export const ADMIN = { email: 'admin@factory.example', password: 'Admin12345' };
 export const DEMO_PASSWORD = 'Demo12345';
-export const API = 'http://localhost:8080/api/v1';
+/** The API of the isolated end-to-end stack (see global-setup.ts). */
+export const API_ORIGIN = process.env['E2E_API'] ?? 'http://localhost:18080';
+export const API = `${API_ORIGIN}/api/v1`;
 
 /** Signs in through the login form and waits for the app shell. */
 export async function signIn(page: Page, email: string, password: string): Promise<void> {

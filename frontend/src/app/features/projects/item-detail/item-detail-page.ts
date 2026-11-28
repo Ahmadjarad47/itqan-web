@@ -39,7 +39,7 @@ import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
 import { FileDrop, RejectedFile } from '@shared/ui/file-drop/file-drop';
 import { Icon } from '@shared/ui/icon/icon';
-import { readImageAsDataUrl } from '@shared/ui/image-picker/read-image';
+import { dataUrlToBlob, readImageAsDataUrl } from '@shared/ui/image-picker/read-image';
 import { ProductVisual } from '@shared/ui/product-visual/product-visual';
 import { ProgressBar, ProgressRing } from '@shared/ui/progress/progress';
 import { AddComponentDialog } from '../shared/add-component-dialog';
@@ -179,8 +179,14 @@ export class ItemDetailPage {
   protected async onImage(event: Event): Promise<void> {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    this.update({ image: await readImageAsDataUrl(file) });
+    const preview = await readImageAsDataUrl(file);
+    this.bom.setImage(this.nodeId(), await dataUrlToBlob(preview), preview);
     this.toast.success('تم تحديث صورة المكون');
+  }
+
+  protected removeImage(): void {
+    this.bom.removeImage(this.nodeId());
+    this.toast.info('تم حذف صورة المكون');
   }
 
   protected async addFiles(files: Attachment[]): Promise<void> {

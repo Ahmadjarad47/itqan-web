@@ -20,8 +20,8 @@ interface WarehouseDto {
 @Injectable({ providedIn: 'root' })
 export class HttpWarehouseRepository extends HttpRepository<Warehouse, WarehouseDto, WarehouseDraft> implements WarehouseRepository {
   protected readonly path = '/warehouses';
-  // The list leaves out the shelves and the version: every warehouse is read in full.
-  protected override readonly listIsSummary = true;
+  // The list carries every record in full (one call, `?view=full`).
+  protected override readonly fullList = true;
 
   protected fromDto(dto: WarehouseDto): Warehouse {
     return {

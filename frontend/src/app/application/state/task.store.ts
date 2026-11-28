@@ -1,8 +1,9 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { EntityId, RejectReason, TaskProgressEntry, TaskStatus, WorkTask } from '@domain/models';
+import { Attachment, EntityId, RejectReason, TaskProgressEntry, TaskStatus, WorkTask } from '@domain/models';
 import { TaskDraft, TaskRepository } from '@domain/ports/repositories';
 import { canTransition, nowIso } from '@domain/rules';
 import { AuthorizationService } from '../auth/authorization.service';
+import { AttachmentStore } from './attachment.store';
 import { RemoteEntityStore } from './entity-store';
 
 export type NewTask = TaskDraft;
@@ -12,6 +13,7 @@ export type NewTask = TaskDraft;
 export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
   protected readonly repository = inject(TaskRepository);
   private readonly auth = inject(AuthorizationService);
+  private readonly files = inject(AttachmentStore);
 
   /** Goes up when someone posts in a chat; an open conversation reads its messages again. */
   readonly messagesRevision = signal(0);
@@ -35,6 +37,11 @@ export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
 
   protected override normalize(task: WorkTask): WorkTask {
     return { ...task, messages: task.messages ?? [], chatReadAt: task.chatReadAt ?? {} };
+  }
+
+  /** A command's reply does not carry the files: keep the ones on screen. */
+  protected override merge(saved: WorkTask, current: WorkTask | undefined): WorkTask {
+    return current?.attachments ? { ...saved, attachments: current.attachments } : saved;
   }
 
   create(data: NewTask): Promise<WorkTask> {
@@ -98,6 +105,34 @@ export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
       if (task) this.replaceLocal(id, { ...task, messages });
     } catch {
       // The chat is read again the next time it opens.
+    }
+  }
+
+  /** Reads the task's files (when its drawer opens or someone attaches or removes one). */
+  async loadFiles(id: EntityId): Promise<void> {
+    if (!this.find(id)) return;
+    try {
+      const attachments = await this.files.list({ type: 'task', id });
+      const task = this.find(id);
+      if (task) this.replaceLocal(id, { ...task, attachments });
+    } catch {
+      // The list is read again the next time the drawer opens.
+    }
+  }
+
+  /** Uploads the picked files to the task; they show once the server has them. Returns how many were accepted. */
+  async addFiles(id: EntityId, picked: readonly Attachment[]): Promise<number> {
+    const saved = await this.files.upload({ type: 'task', id }, picked);
+    const task = this.find(id); // read after the upload: the task may have changed meanwhile
+    if (saved.length && task) this.replaceLocal(id, { ...task, attachments: [...(task.attachments ?? []), ...saved] });
+    return saved.length;
+  }
+
+  async removeFile(id: EntityId, attachmentId: EntityId): Promise<void> {
+    const task = this.find(id);
+    const file = task?.attachments?.find((a) => a.id === attachmentId);
+    if (task && file && (await this.files.remove(file))) {
+      this.replaceLocal(id, { ...task, attachments: (this.find(id)?.attachments ?? []).filter((a) => a.id !== attachmentId) });
     }
   }
 

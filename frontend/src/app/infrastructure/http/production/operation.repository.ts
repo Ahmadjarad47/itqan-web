@@ -114,8 +114,7 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
       setupMinutes: op.setupMinutes,
       runMinutesPerUnit: op.runMinutesPerUnit,
       instructions: op.instructions,
-      // The server knows components and other operations as inputs; raw materials belong to the component's own list.
-      inputs: op.inputs.filter((i) => i.kind !== 'material').map((i) => ({ kind: i.kind, refId: i.refId, quantity: i.quantity })),
+      inputs: op.inputs.map((i) => ({ kind: i.kind, refId: i.refId, quantity: i.quantity })),
       consumables: op.consumables.map((c) => ({ materialId: c.materialId, quantity: c.quantity })),
     };
   }

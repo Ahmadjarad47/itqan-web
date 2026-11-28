@@ -18,7 +18,7 @@ interface RoleDto {
 @Injectable({ providedIn: 'root' })
 export class HttpRoleRepository extends HttpRepository<Role, RoleDto, RoleDraft> implements RoleRepository {
   protected readonly path = '/roles';
-  protected override readonly listIsSummary = true;
+  protected override readonly fullList = true;
 
   protected fromDto(dto: RoleDto): Role {
     return {

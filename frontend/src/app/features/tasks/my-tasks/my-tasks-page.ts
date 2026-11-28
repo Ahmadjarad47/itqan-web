@@ -7,6 +7,7 @@ import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, REJECT_REASON_LABELS, RejectReason, TaskStatus, WorkTask } from '@domain/models';
 import { unreadMessages } from '@domain/rules';
 import { TaskChat } from '../shared/task-chat';
+import { TaskFiles } from '../shared/task-files';
 import { ArDatePipe, NumPipe, RelativeDaysPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -28,7 +29,7 @@ const COLUMNS: readonly Column[] = [
 
 @Component({
   selector: 'app-my-tasks-page',
-  imports: [PageHeader, Icon, Modal, ProgressBar, TaskChat, ArDatePipe, NumPipe, RelativeDaysPipe],
+  imports: [PageHeader, Icon, Modal, ProgressBar, TaskChat, TaskFiles, ArDatePipe, NumPipe, RelativeDaysPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-tasks-page.html',
   styleUrl: './my-tasks-page.scss',

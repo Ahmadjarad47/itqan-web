@@ -22,6 +22,7 @@ import {
 } from '@domain/models';
 import { PURCHASE_STAGES, todayIso, unreadMessages } from '@domain/rules';
 import { TaskChat } from '../shared/task-chat';
+import { TaskFiles } from '../shared/task-files';
 
 type TaskScope = 'project' | 'standalone';
 import { ArDatePipe, NumPipe } from '@shared/pipes/format.pipes';
@@ -40,7 +41,7 @@ type Filter = 'all' | TaskStatus | 'archived';
 
 @Component({
   selector: 'app-task-manager-page',
-  imports: [ReactiveFormsModule, FormDraft, PageHeader, StatCard, Icon, Modal, Avatar, EmptyState, ProgressBar, TaskStatusBadge, TaskChat, ArDatePipe, NumPipe],
+  imports: [ReactiveFormsModule, FormDraft, PageHeader, StatCard, Icon, Modal, Avatar, EmptyState, ProgressBar, TaskStatusBadge, TaskChat, TaskFiles, ArDatePipe, NumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './task-manager-page.html',
   styleUrl: './task-manager-page.scss',

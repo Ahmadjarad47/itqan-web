@@ -17,6 +17,9 @@
       <span class="hero__upload"><app-icon name="image" [size]="15" /> تغيير الصورة</span>
       <input type="file" accept="image/*" [disabled]="!canEdit()" (change)="onImage($event)" />
     </label>
+    @if (item.image && canEdit()) {
+      <button type="button" class="btn btn--ghost btn--sm" data-testid="remove-picture" (click)="removeImage()"><app-icon name="trash" [size]="14" /> حذف الصورة</button>
+    }
     <div class="hero__info">
       <div class="row wrap">
         <span class="level-pill">LEVEL {{ level() }} · {{ levelTitle() }}</span>

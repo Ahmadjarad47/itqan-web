@@ -1,0 +1,67 @@
+<app-page-header
+  title="الأقسام"
+  subtitle="الأقسام التي يتبع لها الموظفون ومحطات العمل والمهام"
+  eyebrow="إدارة النظام"
+  icon="building"
+>
+  <button type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> قسم جديد</button>
+</app-page-header>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>القسم</th><th>الأيقونة</th><th>عدد الموظفين</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.department.id) {
+          <tr>
+            <td><strong>{{ row.department.name }}</strong></td>
+            <td><span class="icon-cell"><app-icon [name]="row.department.icon" [size]="18" /> <small class="ltr subtle">{{ row.department.icon }}</small></span></td>
+            <td class="num">{{ row.employees }}</td>
+            <td>
+              <div class="row">
+                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل" (click)="openEdit(row.department)"><app-icon name="edit" [size]="15" /></button>
+                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="remove(row.department)"><app-icon name="trash" [size]="15" /></button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4"><app-empty-state icon="building" title="لا توجد أقسام" /></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<app-modal [(open)]="dialogOpen" [title]="editingId() ? 'تعديل القسم' : 'قسم جديد'" width="520px">
+  <form class="form-grid" [formGroup]="form" (ngSubmit)="save()" id="department-form" [appDraft]="'department:' + (editingId() ?? 'new')" [draftActive]="dialogOpen()">
+    <label class="field span-full">
+      <span class="field__label">اسم القسم *</span>
+      <input class="input" formControlName="name" maxlength="120" />
+    </label>
+    <div class="field span-full">
+      <span class="field__label">الأيقونة</span>
+      <div class="icons" role="radiogroup" aria-label="الأيقونة">
+        @for (name of iconNames; track name) {
+          <button
+            type="button"
+            class="icons__item"
+            role="radio"
+            [class.active]="form.controls.icon.value === name"
+            [attr.aria-checked]="form.controls.icon.value === name"
+            [attr.aria-label]="name"
+            [title]="name"
+            (click)="pickIcon(name)"
+          >
+            <app-icon [name]="name" [size]="18" />
+          </button>
+        }
+      </div>
+    </div>
+  </form>
+  <ng-container modal-actions>
+    <button type="button" class="btn" (click)="dialogOpen.set(false)">إلغاء</button>
+    <button type="submit" class="btn btn--primary" form="department-form" [disabled]="saving()"><app-icon name="check" [size]="16" /> حفظ</button>
+  </ng-container>
+</app-modal>

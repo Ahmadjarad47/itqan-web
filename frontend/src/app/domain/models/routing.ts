@@ -26,10 +26,10 @@ export const OPERATION_LOCATIONS: Record<OperationLocation, LocationInfo> = {
 
 export const OPERATION_LOCATION_KEYS = Object.keys(OPERATION_LOCATIONS) as OperationLocation[];
 
-export type OperationInputKind = 'material' | 'component' | 'operation';
+/** The server knows components and other operations as inputs; raw materials belong to the component's materials or the operation's consumables. */
+export type OperationInputKind = 'component' | 'operation';
 
 export const INPUT_KIND_LABELS: Record<OperationInputKind, string> = {
-  material: 'مادة خام',
   component: 'مكون',
   operation: 'مخرج عملية',
 };

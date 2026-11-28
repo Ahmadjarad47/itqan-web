@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { BomStore } from '@application/state/bom.store';
 import { EntityId } from '@domain/models';
+import { nextExpanded } from '@domain/rules';
 import { Icon } from '@shared/ui/icon/icon';
 import { BomDiagramNode } from './bom-diagram-node';
 
@@ -52,7 +53,17 @@ export class BomDiagram {
   protected readonly depthPresets = computed(() => Array.from({ length: Math.max(0, this.maxDepth()) }, (_, i) => i + 1));
   protected readonly dragging = signal(false);
 
-  protected readonly expanded = linkedSignal<ReadonlySet<EntityId>>(() => this.idsToDepth(this.rootId(), DEFAULT_DEPTH));
+  /** What the user opened survives live changes of the data (only the nodes that no longer exist are dropped); a new root starts over. */
+  protected readonly expanded = linkedSignal<{ root: EntityId; tree: ReturnType<BomStore['tree']> }, ReadonlySet<EntityId>>({
+    source: () => ({ root: this.rootId(), tree: this.bom.tree() }),
+    computation: ({ root, tree }, previous) =>
+      nextExpanded(
+        root,
+        previous && { root: previous.source.root, expanded: previous.value },
+        (id) => !!tree.node(id),
+        () => this.idsToDepth(root, DEFAULT_DEPTH),
+      ),
+  });
 
   private drag: { x: number; y: number; left: number; top: number } | null = null;
 

@@ -14,7 +14,8 @@ export class SignalRLiveGateway extends LiveGateway {
     const connection = new HubConnectionBuilder()
       .withUrl('/hubs/live', { accessTokenFactory: () => this.auth.accessToken() ?? '' })
       .withAutomaticReconnect()
-      .configureLogging(LogLevel.Warning)
+      // A start that is cut short by leaving the page is normal and not worth a console error; failures to connect are handled below.
+      .configureLogging(LogLevel.Critical)
       .build();
     connection.on('changed', (message: LiveMessage) => onChange(message));
     connection.onreconnected(() => onResync());

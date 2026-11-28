@@ -11,7 +11,7 @@ browser except the theme and the drafts of open forms.
 | Front end | `npm start` → http://localhost:4200. `proxy.conf.json` sends `/api` and `/hubs` (WebSocket) to :8080, so there is no CORS and the refresh cookie works |
 | Demo sign-in | `admin@factory.example` / `Admin12345`; `u-pm`, `u-eng`, `u-buyer`, `u-store`, `e-1` … `e-9` `@factory.example` / `Demo12345` |
 | Unit tests | `npm test` (Vitest) |
-| End-to-end tests | `npm run e2e` (Playwright, needs the back end up). `E2E_BASE_URL=https://…` tests a deployment instead of `ng serve` |
+| End-to-end tests | `npm run e2e`: Playwright starts its own throw-away back end (docker compose project `erp101-e2e`, API on :18080, fresh demo data every run; `E2E_REUSE=1` keeps a running one) and the dev server on :4300, so the dev database is never touched. `npm run e2e:browsers` runs Firefox + WebKit over HTTPS through Caddy. `E2E_BASE_URL=https://…` tests an existing deployment |
 
 ## How the app is built
 
@@ -50,27 +50,28 @@ infrastructure/   REST adapters (http/*), the SignalR channel (live/*), bindings
 | Live | every open screen | `/hubs/live` | `live.spec` (4) |
 | Whole app | all 23 routes as admin; landing screen of every demo role | — | `routes.spec` (6): no console error, no failed call |
 
-Totals: 62 browser tests, 25 unit tests, plus the back end's own suites (164 domain, 12 architecture, 165 integration).
+Totals: browser tests (Chromium all; Firefox and WebKit run the sign-in, route, live and file specs over HTTPS through Caddy with `npm run e2e:browsers`), 55 unit tests, plus the back end's own suites (190 domain, 12 architecture, 182 integration).
 
 ## Where the front end computes instead of asking
 
 These screens read the loaded data and compute the numbers themselves (same rules as the server's reports), so the matching report
 endpoints are not called: `hierarchy`, `inventory/dashboard`, `inventory/reports/*`, `inventory/supply-suggestions`,
 `production/schedule` (the Gantt), `materials/{id}/ledger` (FIFO / average ledger), `materials/similar` (duplicate check in the card
-wizard). The server stays the source of the data they read. `stock/adjustments` has no screen yet.
+wizard). The server stays the source of the data they read. A stock count (`stock/adjustments`) is on the outgoing movements screen («تسوية جرد»).
 
 ## Known differences and limits
 
 | # | What | Why / what to do |
 |---|---|---|
-| 1 | **Pictures of projects and components are not saved.** The picker still works on screen; a generated visual is used after a reload | The API has no picture field (the spec sent them to the files part, which stores documents). Add an `image` to the tree and project, or a thumbnail endpoint |
-| 2 | Editing a material's **unit cost** on the costing screen is a what-if on screen only | The server derives cost from the movement history (FIFO / average); there is no "set cost" command |
-| 3 | Receiving a **supply request** from the inbound screen closes its last stage on the server, which posts the quantity, price and warehouse **of the request**; quantity and cost typed on that form are not used for such a receipt | One source of truth for the stock; a manual receipt (no request) uses the typed values |
+| 1 | **Pictures** are stored on the server (`PUT/GET/DELETE nodes/{id}/image`, png/jpg/webp up to 2 MB, one per component). The screen fetches each once (browser-cached) and shows it as an object URL; a picture picked in the project form goes to the new root | |
+| 2 | Editing a material's **unit cost** on the costing screen is a what-if on screen only (labelled «محاكاة — لا تُحفظ», with a «إعادة من الخادم» button) | The server derives cost from the movement history (FIFO / average); there is no "set cost" command |
+| 3 | Receiving a **supply request** from the inbound screen closes its last stage on the server, which posts the quantity, price and warehouse **of the request**; so the form shows them read-only for such a receipt | One source of truth for the stock; a manual receipt (no request) uses the typed values |
 | 4 | A quality **rejection needs a note** (server rule) | The form asks for it |
 | 5 | **Stage 10 (warehouse receipt) cannot be reopened** once received | Server rule: correct stock with a stock movement |
-| 6 | Operation inputs of kind «raw material» are not sent (the server knows components and operations); raw materials belong to the component's own materials list or to the operation's consumables | |
-| 7 | Expanded/collapsed state of trees (costing, BOM diagram) resets when data changes under it | UI state derived from data |
-| 8 | A component, project or card with **many files** loads its list when its screen opens, not at start-up | Keeps start-up light |
+| 6 | Operation inputs are components or operation outputs only (the server knows no «raw material» input); raw materials belong to the component's own materials list or to the operation's consumables | |
+| 7 | Expanded/collapsed state of trees (costing, BOM diagram) is kept when data changes under it (nodes that no longer exist are dropped); it resets only when the project or root changes | |
+| 8 | A component, card or request loads its **files** when its screen opens, not at start-up | Keeps start-up light |
+| 9 | Start-up uses `?view=full` list calls (roles, cards, warehouses, requisitions, purchases, tasks): one request per list, no per-record reads | |
 
 ## Deployment
 

@@ -20,6 +20,7 @@ interface NodeDto {
   decision: SourcingDecision | null;
   purchaseUnitPrice: number | null;
   materials?: { materialId: string; quantity: number }[];
+  imageId?: string | null;
   customFields?: Record<string, CustomFieldValue> | null;
   createdAt?: string;
   version: number;
@@ -48,6 +49,7 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
       quantity: dto.quantity,
       unit: dto.unit,
       image: null,
+      imageId: dto.imageId ?? null,
       decision: dto.decision,
       purchaseUnitPrice: dto.purchaseUnitPrice,
       attachments: [],
@@ -123,6 +125,20 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
         this.http.put<NodeDto>(this.url(`/${node.id}/materials`), { materials: materials.map((m) => ({ materialId: m.materialId, quantity: m.quantity })) }, { headers: ifMatch(await this.versionOf(node)) }),
       ),
     );
+  }
+
+  async setImage(node: BomNode, picture: Blob): Promise<BomNode> {
+    const form = new FormData();
+    form.append('file', picture, 'picture.webp');
+    return this.fromDto(await firstValueFrom(this.http.put<NodeDto>(this.url(`/${node.id}/image`), form, { headers: ifMatch(await this.versionOf(node)) })));
+  }
+
+  async removeImage(node: BomNode): Promise<BomNode> {
+    return this.fromDto(await firstValueFrom(this.http.delete<NodeDto>(this.url(`/${node.id}/image`), { headers: ifMatch(await this.versionOf(node)) })));
+  }
+
+  imageBlob(nodeId: EntityId): Promise<Blob> {
+    return firstValueFrom(this.http.get(this.url(`/${nodeId}/image`), { responseType: 'blob' }));
   }
 
   async suggestCode(parentId: EntityId): Promise<string> {

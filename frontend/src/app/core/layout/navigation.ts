@@ -44,6 +44,7 @@ export const NAVIGATION: readonly NavGroup[] = [
     title: 'الإنتاج',
     items: [
       { label: 'حوض التصنيع والمسارات', icon: 'factory', link: '/production/pool', permission: 'production.view' },
+      { label: 'محطات العمل', icon: 'cog', link: '/production/workstations', permission: 'production.view' },
       { label: 'مخطط جانت', icon: 'gantt', link: '/production/gantt', permission: 'production.view' },
     ],
   },
@@ -59,6 +60,7 @@ export const NAVIGATION: readonly NavGroup[] = [
     items: [
       { label: 'الأدوار والصلاحيات', icon: 'shield', link: '/admin/roles', permission: 'admin.roles' },
       { label: 'المستخدمون', icon: 'users', link: '/admin/users', permission: 'admin.users' },
+      { label: 'الأقسام', icon: 'building', link: '/admin/departments', permission: 'admin.users' },
       { label: 'الحقول المخصصة', icon: 'layers', link: '/admin/fields', permission: 'admin.fields' },
     ],
   },

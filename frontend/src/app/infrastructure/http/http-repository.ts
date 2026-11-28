@@ -36,12 +36,12 @@ export abstract class HttpRepository<T extends Entity, TDto, TDraft = Omit<T, 'i
     return `${API_BASE}${this.path}${suffix}`;
   }
 
-  /** True when the list call returns summaries; every record is then read in full (needed for fields the summary lacks). */
-  protected readonly listIsSummary: boolean = false;
+  /** True when the list also has to carry each record in full (`?view=full`): the screens need fields the summary leaves out. */
+  protected readonly fullList: boolean = false;
 
   /** Query string of the list call (filters the whole list needs). */
   protected listQuery(): string {
-    return '';
+    return this.fullList ? 'view=full' : '';
   }
 
   async getAll(): Promise<T[]> {
@@ -57,8 +57,7 @@ export abstract class HttpRepository<T extends Entity, TDto, TDraft = Omit<T, 'i
         items.push(...page.items);
       }
     }
-    const mapped = items.map((dto) => this.fromDto(dto));
-    return this.listIsSummary ? Promise.all(mapped.map((entity) => this.get(entity.id))) : mapped;
+    return items.map((dto) => this.fromDto(dto));
   }
 
   /** The version to send as If-Match: the one the record carries, or the server's current one when a summary list did not include it. */

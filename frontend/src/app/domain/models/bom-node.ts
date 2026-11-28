@@ -32,8 +32,10 @@ export interface BomNode extends Entity, HasCustomFields {
   /** Usage quantity inside the parent (multiplier). */
   readonly quantity: number;
   readonly unit: Unit;
-  /** Optional image as data URL; a generated visual is used when empty. */
+  /** The picture on screen (an object URL made from the server's bytes, or the one just picked); a generated visual is used when empty. */
   readonly image: string | null;
+  /** Id of the picture the server holds for this component. */
+  readonly imageId?: string | null;
   readonly decision: SourcingDecision | null;
   /** Purchase unit price, used by the cost roll-up for bought parts. */
   readonly purchaseUnitPrice: number | null;

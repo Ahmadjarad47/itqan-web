@@ -82,6 +82,14 @@ export class InboundPanel {
 
   protected readonly material = computed(() => this.inventory.find(this.itemId()));
 
+  /**
+   * A receipt against a supply request closes the request's last stage on the server, which posts the request's own quantity,
+   * price and warehouse: those fields show what the request holds and cannot be changed here.
+   */
+  protected readonly request = computed(() => (this.source() === 'supply' ? this.purchases.find(this.purchaseId()) : undefined));
+  protected readonly fromRequest = computed(() => !!this.request());
+  protected readonly warehouseFromRequest = computed(() => !!this.request()?.warehouseId);
+
   /** Supply requests that passed QC and wait to be received (optionally for the chosen item). */
   protected readonly awaiting = computed(() => {
     const item = this.itemId();

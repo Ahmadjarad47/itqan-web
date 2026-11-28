@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminApi, API, DEMO_PASSWORD, signIn, signInAsAdmin } from './support';
+import { adminApi, API, API_ORIGIN, DEMO_PASSWORD, signIn, signInAsAdmin } from './support';
 
 const stamp = () => Date.now().toString(36).toUpperCase();
 
@@ -52,7 +52,7 @@ test.describe('Live updates', () => {
   });
 
   test('a sign-in without a live connection still works (the hub refuses an anonymous client)', async ({ request }) => {
-    const response = await request.post('http://localhost:8080/hubs/live/negotiate?negotiateVersion=1');
+    const response = await request.post(`${API_ORIGIN}/hubs/live/negotiate?negotiateVersion=1`);
     expect(response.status()).toBe(401);
   });
 });

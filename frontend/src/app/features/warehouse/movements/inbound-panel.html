@@ -13,7 +13,7 @@
       </label>
       <label class="field">
         <span class="field__label">2. الكمية {{ material() ? '(' + unitLabels[material()!.unit] + ')' : '' }} *</span>
-        <input class="input" type="number" min="0" step="any" [value]="quantity() || ''" (input)="quantity.set(+$any($event.target).value)" />
+        <input class="input" type="number" min="0" step="any" [readOnly]="fromRequest()" [value]="quantity() || ''" (input)="quantity.set(+$any($event.target).value)" />
       </label>
       <label class="field">
         <span class="field__label">3. التاريخ *</span>
@@ -68,12 +68,19 @@
 
       <label class="field">
         <span class="field__label">5. سعر الشراء للوحدة *</span>
-        <input class="input" type="number" min="0" step="any" [value]="unitCost()" (input)="unitCost.set(+$any($event.target).value)" />
+        <input class="input" type="number" min="0" step="any" [readOnly]="fromRequest()" [value]="unitCost()" (input)="unitCost.set(+$any($event.target).value)" />
       </label>
       <label class="field span-2">
         <span class="field__label">الموقع (المستودع والرف) *</span>
-        <app-location-picker [(warehouseId)]="warehouseId" [(shelfId)]="shelfId" />
+        @if (warehouseFromRequest()) {
+          <input class="input" readonly [value]="warehouses.locationLabel(warehouseId(), shelfId())" />
+        } @else {
+          <app-location-picker [(warehouseId)]="warehouseId" [(shelfId)]="shelfId" />
+        }
       </label>
+      @if (fromRequest()) {
+        <p class="hint-box span-full"><app-icon name="alert" [size]="16" /> <span>الكمية والسعر والمستودع تؤخذ من طلب التوريد نفسه ولا تُعدَّل هنا. لتسجيل كمية أو سعر مختلف اختر طريقة أخرى للحصول على العنصر.</span></p>
+      }
       <label class="field">
         <span class="field__label">تاريخ انتهاء الصلاحية</span>
         <input class="input" type="date" [value]="expiryDate()" (change)="expiryDate.set($any($event.target).value)" />

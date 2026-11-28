@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, effect, inject, Injectable } from '@angular/core';
 import { Attachment, BomNode, EntityId, MaterialAssignment } from '@domain/models';
 import { BomNodeDraft, BomNodeRepository } from '@domain/ports/repositories';
 import { BomTree } from '@domain/rules';
@@ -15,6 +15,22 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
 
   private readonly files = inject(AttachmentStore);
 
+  /** Component id → id of the picture whose bytes are on screen. */
+  private readonly shown = new Map<EntityId, string>();
+  private readonly fetching = new Set<string>();
+  /** File lists read from the server (as opposed to the empty list of a command's reply): they replace what is on screen. */
+  private readonly freshLists = new WeakSet<readonly Attachment[]>();
+
+  constructor() {
+    super();
+    // A component's picture is fetched once (the browser caches it), whenever a component with a picture the screen lacks appears.
+    effect(() => {
+      for (const node of this.all()) {
+        if (node.imageId && this.shown.get(node.id) !== node.imageId && !this.fetching.has(node.imageId)) void this.fetchPicture(node.id, node.imageId);
+      }
+    });
+  }
+
   readonly tree = computed(() => new BomTree(this.all()));
 
   protected override normalize(node: BomNode): BomNode {
@@ -22,7 +38,8 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
   }
 
   protected override merge(saved: BomNode, current: BomNode | undefined): BomNode {
-    return current ? { ...saved, image: current.image, attachments: current.attachments } : saved;
+    const keepsPicture = !!saved.imageId && this.shown.get(saved.id) === saved.imageId;
+    return { ...saved, image: keepsPicture ? (current?.image ?? null) : null, attachments: this.freshLists.has(saved.attachments) ? saved.attachments : (current?.attachments ?? saved.attachments) };
   }
 
   /** Adds a component under `parentId`; the server numbers it when no code is given. */
@@ -49,7 +66,8 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
     try {
       const [full, attachments] = await Promise.all([this.repository.get(id), this.files.list({ type: 'bom-node', id }).catch(() => undefined)]);
       const current = this.find(id);
-      this.adopt(this.normalize({ ...full, image: current?.image ?? null, attachments: attachments ?? current?.attachments ?? [] }));
+      if (attachments) this.freshLists.add(attachments);
+      this.adopt(this.merge(this.normalize({ ...full, attachments: attachments ?? current?.attachments ?? [] }), current));
     } catch {
       // The record may have been deleted meanwhile; the next load puts the screen right.
     }
@@ -57,6 +75,7 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
 
   protected override async fetchOne(id: EntityId): Promise<BomNode> {
     const [full, attachments] = await Promise.all([this.repository.get(id), this.files.list({ type: 'bom-node', id }).catch(() => undefined)]);
+    if (attachments) this.freshLists.add(attachments);
     return attachments ? { ...full, attachments } : full;
   }
 
@@ -85,6 +104,39 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
   async removeAttachment(id: EntityId, attachmentId: EntityId): Promise<void> {
     const file = this.find(id)?.attachments.find((a) => a.id === attachmentId);
     if (file && (await this.files.remove(file))) this.replaceLocalWith(id, (node) => ({ ...node, attachments: node.attachments.filter((a) => a.id !== attachmentId) }));
+  }
+
+  /** Replaces the component's picture: the picked one shows at once, the server keeps the bytes. */
+  setImage(id: EntityId, picture: Blob, preview: string): void {
+    this.command(id, { image: preview }, async (latest) => {
+      const saved = await this.repository.setImage(latest, picture);
+      if (saved.imageId) this.shown.set(id, saved.imageId);
+      return saved;
+    });
+  }
+
+  removeImage(id: EntityId): void {
+    this.command(id, { image: null, imageId: null }, (latest) => this.repository.removeImage(latest));
+    this.shown.delete(id);
+  }
+
+  private async fetchPicture(nodeId: EntityId, imageId: string): Promise<void> {
+    this.fetching.add(imageId);
+    try {
+      const url = URL.createObjectURL(await this.repository.imageBlob(nodeId));
+      const current = this.find(nodeId);
+      if (current?.imageId === imageId) {
+        if (current.image?.startsWith('blob:')) URL.revokeObjectURL(current.image);
+        this.shown.set(nodeId, imageId);
+        this.replaceLocal(nodeId, { ...current, image: url });
+      } else {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      // The generated visual stays; the next load tries again.
+    } finally {
+      this.fetching.delete(imageId);
+    }
   }
 
   setMaterials(id: EntityId, materials: readonly MaterialAssignment[]): void {
