@@ -49,24 +49,18 @@ describe('bounded list loading', () => {
     expect(coverage.partial()).toBe(false);
   });
 
-  it('never asks for the whole stock ledger', async () => {
+  it('asks the stock ledger for one filtered page and keeps the server total', async () => {
     const backend = TestBed.inject(HttpTestingController);
     const repository = TestBed.inject(HttpStockMovementRepository);
-    let done = false;
-    const loading = repository.getAll().then(() => (done = true));
-    let requests = 0;
+    const loading = repository.list({ type: 'receipt', warehouseId: '', q: 'INV-7' }, 3, 25);
 
-    while (!done && requests < 100) {
-      for (const call of backend.match((r) => r.url.includes('/stock/movements'))) {
-        requests++;
-        const n = Number(new URL(call.request.urlWithParams, 'http://x').searchParams.get('page'));
-        call.flush({ items: [], page: n, pageSize: 200, total: 2_000_060, hasNextPage: true });
-      }
-      await new Promise((resolve) => setTimeout(resolve));
-    }
-    await loading;
+    const calls = backend.match((r) => r.url.includes('/stock/movements'));
+    expect(calls).toHaveLength(1);
+    const query = new URL(calls[0].request.urlWithParams, 'http://x').searchParams;
+    expect(Object.fromEntries(query)).toEqual({ type: 'receipt', q: 'INV-7', page: '3', pageSize: '25' });
+    calls[0].flush({ items: [], page: 3, pageSize: 25, total: 2_000_060, hasNextPage: true });
 
-    expect(requests).toBe(5);
-    expect(coverage.isPartial('movements')).toBe(true);
+    expect((await loading).total).toBe(2_000_060);
+    backend.verify();
   });
 });

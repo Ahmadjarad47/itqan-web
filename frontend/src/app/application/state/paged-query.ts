@@ -50,6 +50,15 @@ export class PagedQuery<F extends object, T> {
     else void this.reload();
   }
 
+  /** Takes the filter without reading, for a table that is not shown right now. */
+  patchQuietly(change: Partial<F>): void {
+    clearTimeout(this.timer);
+    this.ticket++;
+    this.loading.set(false);
+    this.filterState.update((current) => ({ ...current, ...change }));
+    this.pageState.set(1);
+  }
+
   goTo(page: number): void {
     const wanted = Math.min(Math.max(1, page), this.pages());
     if (wanted === this.pageState()) return;

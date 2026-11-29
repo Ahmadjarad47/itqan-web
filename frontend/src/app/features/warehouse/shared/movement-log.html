@@ -3,43 +3,46 @@
     <h3 class="card__title"><app-icon name="refresh" [size]="17" /> {{ heading() }}</h3>
     <div class="row no-print">
       <div class="segmented segmented--sm">
-        <button type="button" [class.active]="view() === 'list'" (click)="view.set('list')" title="قائمة"><app-icon name="list" [size]="14" /></button>
-        <button type="button" [class.active]="view() === 'item'" (click)="view.set('item')">حسب العنصر</button>
-        <button type="button" [class.active]="view() === 'day'" (click)="view.set('day')">حسب اليوم</button>
-        <button type="button" [class.active]="view() === 'type'" (click)="view.set('type')">حسب النوع</button>
+        <button type="button" [class.active]="filter().view === 'list'" (click)="set({ view: 'list' })" title="قائمة"><app-icon name="list" [size]="14" /></button>
+        <button type="button" [class.active]="filter().view === 'item'" (click)="set({ view: 'item' })">حسب العنصر</button>
+        <button type="button" [class.active]="filter().view === 'day'" (click)="set({ view: 'day' })">حسب اليوم</button>
+        <button type="button" [class.active]="filter().view === 'type'" (click)="set({ view: 'type' })">حسب النوع</button>
       </div>
-      <button type="button" class="btn btn--sm btn--ghost" (click)="exportCsv()"><app-icon name="download" [size]="14" /> CSV</button>
+      <button type="button" class="btn btn--sm btn--ghost" [disabled]="exporting()" (click)="exportCsv()"><app-icon name="download" [size]="14" /> {{ exporting() ? '…' : 'CSV' }}</button>
     </div>
   </div>
 
   <div class="filters no-print">
     <div class="chips">
-      <button type="button" class="chip" [class.active]="direction() === 'all'" (click)="direction.set('all')">الكل</button>
-      <button type="button" class="chip" [class.active]="direction() === 'in'" (click)="direction.set('in')"><app-icon name="download" [size]="13" /> دخول</button>
-      <button type="button" class="chip" [class.active]="direction() === 'out'" (click)="direction.set('out')"><app-icon name="upload" [size]="13" /> خروج</button>
-      <button type="button" class="chip" [class.active]="direction() === 'transfer'" (click)="direction.set('transfer')"><app-icon name="route" [size]="13" /> مناقلة</button>
+      <button type="button" class="chip" [class.active]="filter().direction === 'all'" (click)="set({ direction: 'all' })">الكل</button>
+      <button type="button" class="chip" [class.active]="filter().direction === 'in'" (click)="set({ direction: 'in' })"><app-icon name="download" [size]="13" /> دخول</button>
+      <button type="button" class="chip" [class.active]="filter().direction === 'out'" (click)="set({ direction: 'out' })"><app-icon name="upload" [size]="13" /> خروج</button>
+      <button type="button" class="chip" [class.active]="filter().direction === 'transfer'" (click)="set({ direction: 'transfer' })"><app-icon name="route" [size]="13" /> مناقلة</button>
     </div>
     <div class="toolbar">
       <div class="search-box">
         <app-icon name="search" [size]="16" />
-        <input class="input input--sm" placeholder="العنصر أو المرجع" [value]="search()" (input)="search.set($any($event.target).value)" />
+        <input class="input input--sm" placeholder="العنصر أو المرجع" [value]="filter().q" (input)="set({ q: $any($event.target).value }, { debounce: true })" />
       </div>
-      <select class="select input--sm" (change)="type.set($any($event.target).value)">
-        <option value="" [selected]="!type()">كل الأنواع</option>
+      <select class="select input--sm" (change)="set({ type: $any($event.target).value })">
+        <option value="" [selected]="!filter().type">كل الأنواع</option>
         @for (t of types; track t) {
-          <option [value]="t" [selected]="t === type()">{{ movementLabels[t] }}</option>
+          <option [value]="t" [selected]="t === filter().type">{{ movementLabels[t] }}</option>
         }
       </select>
-      <label class="date"><span>من</span><input class="input input--sm" type="date" [value]="from()" (change)="from.set($any($event.target).value)" /></label>
-      <label class="date"><span>إلى</span><input class="input input--sm" type="date" [value]="to()" (change)="to.set($any($event.target).value)" /></label>
+      <label class="date"><span>من</span><input class="input input--sm" type="date" [value]="filter().from" (change)="set({ from: $any($event.target).value })" /></label>
+      <label class="date"><span>إلى</span><input class="input input--sm" type="date" [value]="filter().to" (change)="set({ to: $any($event.target).value })" /></label>
       @if (hasFilters()) {
         <button type="button" class="btn btn--sm btn--ghost" (click)="reset()"><app-icon name="x" [size]="14" /> مسح</button>
       }
     </div>
   </div>
 
-  @if (view() === 'list') {
-    <div class="table-wrap">
+  @if (list.error() || groups.error(); as error) {
+    <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }}</p>
+  }
+  @if (filter().view === 'list') {
+    <div class="table-wrap" [style.opacity]="list.loading() ? 0.6 : 1">
       <table class="table">
         <thead>
           <tr>
@@ -57,14 +60,10 @@
             <tr>
               <td class="num nowrap muted">{{ r.date | arDate }}</td>
               <td>
-                @if (r.material) {
-                  <a class="title link" [routerLink]="['/warehouse/items', r.material.id]">
-                    <strong>{{ r.material.name }}</strong>
-                    <span class="code">{{ r.material.code }}</span>
-                  </a>
-                } @else {
-                  —
-                }
+                <a class="title link" [routerLink]="['/warehouse/items', r.movement.materialId]">
+                  <strong>{{ r.materialName }}</strong>
+                  <span class="code">{{ r.materialCode }}</span>
+                </a>
               </td>
               <td>
                 <span class="badge" [class.badge--success]="r.movement.quantity > 0 && r.movement.type !== 'transfer'" [class.badge--warning]="r.movement.quantity < 0 && r.movement.type !== 'transfer'" [class.badge--info]="r.movement.type === 'transfer'">
@@ -75,31 +74,27 @@
                 }
               </td>
               <td class="num nowrap" [class.pos]="r.movement.quantity > 0" [class.neg]="r.movement.quantity < 0">
-                {{ r.movement.quantity > 0 ? '+' : '' }}{{ r.movement.quantity | num }} {{ r.material ? unitLabels[r.material.unit] : '' }}
+                {{ r.movement.quantity > 0 ? '+' : '' }}{{ r.movement.quantity | num }} {{ unitLabels[r.unit] }}
               </td>
               <td class="muted">{{ r.location }}</td>
               <td class="num">{{ r.movement.unitCost | money }}</td>
               <td class="muted"><span class="ltr">{{ r.movement.documentNo }}</span> {{ r.movement.documentNo && r.movement.reference.includes(r.movement.documentNo) ? '' : r.movement.reference }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="7"><app-empty-state icon="refresh" title="لا توجد حركات مطابقة" /></td></tr>
+            @if (list.answered()) {
+              <tr><td colspan="7"><app-empty-state icon="refresh" title="لا توجد حركات مطابقة" /></td></tr>
+            }
           }
         </tbody>
       </table>
     </div>
-    @if (filtered().length > limit()) {
-      <div class="more no-print">
-        <button type="button" class="btn btn--sm btn--ghost" (click)="showAll.set(!showAll())">
-          {{ showAll() ? 'عرض آخر ' + limit() + ' حركات فقط' : 'عرض جميع الحركات (' + filtered().length + ')' }}
-        </button>
-      </div>
-    }
+    <app-pager [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
   } @else {
-    <div class="table-wrap">
+    <div class="table-wrap" [style.opacity]="groups.loading() ? 0.6 : 1">
       <table class="table">
         <thead>
           <tr>
-            <th>{{ view() === 'item' ? 'العنصر' : view() === 'day' ? 'اليوم' : 'نوع الحركة' }}</th>
+            <th>{{ filter().view === 'item' ? 'العنصر' : filter().view === 'day' ? 'اليوم' : 'نوع الحركة' }}</th>
             <th>عدد الحركات</th>
             <th>كمية الدخول</th>
             <th>كمية الخروج</th>
@@ -107,25 +102,28 @@
           </tr>
         </thead>
         <tbody>
-          @for (g of groups(); track g.key) {
+          @for (g of groupRows(); track g.key) {
             <tr>
               <td>
-                @if (view() === 'day') {
+                @if (filter().view === 'day') {
                   <span class="num">{{ g.label | arDate }}</span>
                 } @else {
                   <strong>{{ g.label }}</strong>
                 }
               </td>
               <td class="num">{{ g.count }}</td>
-              <td class="num pos">{{ g.inQty ? '+' : '' }}{{ g.inQty | num }}</td>
-              <td class="num neg">{{ g.outQty ? '−' : '' }}{{ g.outQty | num }}</td>
+              <td class="num pos">{{ g.inQuantity ? '+' : '' }}{{ g.inQuantity | num }}</td>
+              <td class="num neg">{{ g.outQuantity ? '−' : '' }}{{ g.outQuantity | num }}</td>
               <td class="num">{{ g.value | money }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="5"><app-empty-state icon="refresh" title="لا توجد حركات مطابقة" /></td></tr>
+            @if (groups.answered()) {
+              <tr><td colspan="5"><app-empty-state icon="refresh" title="لا توجد حركات مطابقة" /></td></tr>
+            }
           }
         </tbody>
       </table>
     </div>
+    <app-pager [page]="groups.page()" [pageSize]="groups.pageSize" [total]="groups.total()" (pageChange)="groups.goTo($event)" />
   }
 </div>

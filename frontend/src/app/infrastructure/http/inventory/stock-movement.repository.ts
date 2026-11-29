@@ -1,12 +1,19 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { DataCoverage } from '@core/data/data-coverage';
-import { ReceiptSource, StockMovement, StockMovementType } from '@domain/models';
+import { Unit, ReceiptSource, StockMovement, StockMovementType } from '@domain/models';
+import { MovementFilter, MovementGroup, MovementGrouping, MovementPage, MovementRow, MovementTotals } from '@domain/ports/stock-movements';
 import { AdjustmentInput, IssueInput, ReceiptInput, StockMovementRepository, StockPosted, TransferInput } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { PagedDto } from '../http-repository';
-import { MAX_PAGES, readPages } from '../load-limits';
+
+interface NamesDto {
+  materialCode: string;
+  materialName: string;
+  unit: Unit;
+  warehouseName: string;
+  shelfCode: string | null;
+}
 
 interface MovementDto {
   id: string;
@@ -39,13 +46,41 @@ interface PostedDto {
 @Injectable({ providedIn: 'root' })
 export class HttpStockMovementRepository extends StockMovementRepository {
   private readonly http = inject(HttpClient);
-  private readonly coverage = inject(DataCoverage);
 
-  async getAll(): Promise<StockMovement[]> {
-    const items = await readPages(this.coverage, 'movements', MAX_PAGES, (page) =>
-      firstValueFrom(this.http.get<PagedDto<MovementDto>>(`${API_BASE}/stock/movements?page=${page}&pageSize=200`)),
-    );
-    return items.map((dto) => this.map(dto));
+  async list(filter: MovementFilter, page: number, pageSize: number): Promise<MovementPage<MovementRow>> {
+    const result = await this.read<PagedDto<MovementDto & NamesDto>>('', filter, { page: String(page), pageSize: String(pageSize) });
+    return {
+      page: result.page,
+      pageSize: result.pageSize,
+      total: result.total,
+      items: result.items.map((dto) => ({
+        movement: this.map(dto),
+        materialCode: dto.materialCode,
+        materialName: dto.materialName,
+        unit: dto.unit,
+        warehouseName: dto.warehouseName,
+        shelfCode: dto.shelfCode,
+      })),
+    };
+  }
+
+  async groups(filter: MovementFilter, by: MovementGrouping, page: number, pageSize: number): Promise<MovementPage<MovementGroup>> {
+    const result = await this.read<PagedDto<MovementGroup>>('/groups', filter, { by, page: String(page), pageSize: String(pageSize) });
+    return { items: result.items, page: result.page, pageSize: result.pageSize, total: result.total };
+  }
+
+  totals(filter: MovementFilter): Promise<MovementTotals> {
+    return this.read<MovementTotals>('/totals', filter, {});
+  }
+
+  private read<T>(path: string, filter: MovementFilter, extra: Record<string, string>): Promise<T> {
+    const params = new URLSearchParams(extra);
+    for (const [key, value] of Object.entries(filter)) {
+      const text = String(value ?? '').trim();
+      if (text) params.set(key, text);
+    }
+    const query = params.toString();
+    return firstValueFrom(this.http.get<T>(`${API_BASE}/stock/movements${path}${query ? '?' + query : ''}`));
   }
 
   async receive(input: ReceiptInput): Promise<StockPosted> {

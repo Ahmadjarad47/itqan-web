@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { CardLedgers } from '@application/state/card-ledgers';
+import { PagedQuery } from '@application/state/paged-query';
+import { MovementFilter, MovementGroup, MovementRow } from '@domain/ports/stock-movements';
+import { Pager } from '../../../shared/ui/pager/pager';
+import { readAllPages } from '../shared/export-pages';
 import { RouterLink } from '@angular/router';
 import { InventoryStore } from '@application/state/inventory.store';
 import { PurchaseStore } from '@application/state/purchase.store';
@@ -7,7 +12,7 @@ import { WarehouseStore } from '@application/state/warehouse.store';
 import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
-import { Attachment, EntityId, IsoDate, RECEIPT_SOURCE_LABELS, ReceiptSource, StockMovement, UNIT_LABELS } from '@domain/models';
+import { Attachment, EntityId, IsoDate, RECEIPT_SOURCE_LABELS, ReceiptSource, UNIT_LABELS } from '@domain/models';
 import { movementDate, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
@@ -19,21 +24,24 @@ import { downloadCsv } from '../shared/csv';
 import { ItemPicker } from '../shared/item-picker';
 import { LocationPicker } from '../shared/location-picker';
 
-interface InvoiceGroup {
-  readonly key: string;
-  readonly documentNo: string;
-  readonly source: ReceiptSource | null;
-  readonly date: IsoDate;
-  readonly supplierId: EntityId | null;
-  readonly lines: StockMovement[];
-  readonly total: number;
-  readonly attachments: Attachment[];
+interface ReceiptFilter {
+  readonly source: ReceiptSource | '';
+  readonly supplierId: string;
+  readonly from: string;
+  readonly to: string;
+  readonly q: string;
+}
+
+/** A receipt document as the server added it up, with its lines once they are read. */
+interface OpenInvoice {
+  readonly group: MovementGroup;
+  readonly lines: readonly MovementRow[] | undefined;
 }
 
 /** Section 1 of screen 4 — recording incoming material (تسجيل الوارد) and browsing invoices. */
 @Component({
   selector: 'app-inbound-panel',
-  imports: [RouterLink, CanDirective, Icon, Modal, EmptyState, FileDrop, AttachmentList, ItemPicker, LocationPicker, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [RouterLink, CanDirective, Icon, Modal, EmptyState, FileDrop, AttachmentList, ItemPicker, LocationPicker, MoneyPipe, NumPipe, ArDatePipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbound-panel.html',
   styleUrls: ['../shared/warehouse-common.scss', './movements.scss'],
@@ -70,15 +78,22 @@ export class InboundPanel {
   protected readonly attachments = signal<readonly Attachment[]>([]);
   protected readonly note = signal('');
 
-  // Browser
+  // Browser: every receipt is searched and filtered by the server; the tables show one page of lines or of documents.
   protected readonly view = signal<'invoices' | 'lines'>('invoices');
-  protected readonly sourceFilter = signal<ReceiptSource | ''>('');
-  protected readonly supplierFilter = signal('');
-  protected readonly from = signal('');
-  protected readonly to = signal('');
-  protected readonly search = signal('');
-  protected readonly openInvoice = signal<InvoiceGroup | null>(null);
+  protected readonly invoicePages = new PagedQuery<ReceiptFilter, MovementGroup>(
+    { source: '', supplierId: '', from: '', to: '', q: '' },
+    25,
+    (filter, page, size) => this.inventory.movementGroups(this.receiptFilter(filter), 'document', page, size),
+  );
+  protected readonly linePages = new PagedQuery<ReceiptFilter, MovementRow>(
+    { source: '', supplierId: '', from: '', to: '', q: '' },
+    50,
+    (filter, page, size) => this.inventory.movementPage(this.receiptFilter(filter), page, size),
+  );
+  protected readonly openInvoice = signal<OpenInvoice | null>(null);
   protected readonly invoiceOpen = signal(false);
+  protected readonly exporting = signal(false);
+  private readonly ledgers = inject(CardLedgers);
 
   protected readonly material = computed(() => this.inventory.find(this.itemId()));
 
@@ -98,7 +113,7 @@ export class InboundPanel {
 
   protected readonly costPreview = computed(() => {
     const m = this.material();
-    const ledger = this.inventory.ledger(this.itemId());
+    const ledger = this.ledgers.get(this.itemId());
     const qty = this.quantity();
     if (!m || !ledger || qty <= 0) return null;
     const newQty = ledger.quantity + qty;
@@ -120,47 +135,50 @@ export class InboundPanel {
     return null;
   });
 
-  private readonly receipts = computed(() => {
-    const term = this.search().trim().toLowerCase();
-    return this.inventory.movements().filter((m) => {
-      if (m.type !== 'receipt') return false;
-      if (this.sourceFilter() && m.source !== this.sourceFilter()) return false;
-      if (this.supplierFilter() && m.supplierId !== this.supplierFilter()) return false;
-      const date = movementDate(m);
-      if (this.from() && date < this.from()) return false;
-      if (this.to() && date > this.to()) return false;
-      if (term) {
-        const material = this.inventory.find(m.materialId);
-        if (!`${m.documentNo} ${material?.name ?? ''} ${material?.code ?? ''}`.toLowerCase().includes(term)) return false;
-      }
-      return true;
-    });
-  });
-
   protected readonly lines = computed(() =>
-    this.receipts()
-      .slice(0, 200)
-      .map((m) => ({ movement: m, material: this.inventory.find(m.materialId), place: this.warehouses.locationLabel(m.warehouseId, m.shelfId) })),
+    this.linePages.items().map((row) => ({ ...row, place: this.warehouses.locationLabel(row.movement.warehouseId, row.movement.shelfId) })),
   );
 
-  protected readonly invoices = computed<InvoiceGroup[]>(() => {
-    const map = new Map<string, InvoiceGroup>();
-    for (const m of this.receipts()) {
-      const key = m.documentNo ? `${m.source}|${m.documentNo}` : `single|${m.id}`;
-      const g = map.get(key);
-      const amount = m.quantity * (m.unitCost ?? 0);
-      if (g) {
-        g.lines.push(m);
-        g.attachments.push(...m.attachments);
-        map.set(key, { ...g, total: g.total + amount });
-      } else {
-        map.set(key, { key, documentNo: m.documentNo, source: m.source, date: movementDate(m), supplierId: m.supplierId, lines: [m], total: amount, attachments: [...m.attachments] });
-      }
-    }
-    return [...map.values()];
-  });
+  private receiptFilter(filter: ReceiptFilter): MovementFilter {
+    return { type: 'receipt', ...filter };
+  }
+
+  protected setView(view: 'invoices' | 'lines'): void {
+    if (view === this.view()) return;
+    this.view.set(view);
+    void this.shown().reload();
+  }
+
+  protected filterReceipts(change: Partial<ReceiptFilter>, options: { debounce?: boolean } = {}): void {
+    const [shown, hidden] = this.view() === 'invoices' ? [this.invoicePages, this.linePages] : [this.linePages, this.invoicePages];
+    hidden.patchQuietly(change);
+    shown.patch(change, options);
+  }
+
+  protected receipts(): PagedQuery<ReceiptFilter, unknown> {
+    return this.shown();
+  }
+
+  private shown(): PagedQuery<ReceiptFilter, unknown> {
+    return this.view() === 'invoices' ? this.invoicePages : this.linePages;
+  }
 
   constructor() {
+    effect(() => {
+      const item = this.itemId();
+      untracked(() => this.ledgers.need(item));
+    });
+    let first = true;
+    effect((onCleanup) => {
+      this.inventory.revision();
+      const timer = setTimeout(() => untracked(() => void this.shown().reload()), first ? 0 : 1000);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.invoicePages.destroy();
+      this.linePages.destroy();
+    });
     effect(() => {
       const item = this.presetItem();
       if (item) untracked(() => this.selectItem(item));
@@ -252,27 +270,47 @@ export class InboundPanel {
     this.attachments.update((list) => list.filter((f) => f.id !== id));
   }
 
-  protected showInvoice(group: InvoiceGroup): void {
-    this.openInvoice.set(group);
+  /** Opens a document and reads its lines. */
+  protected async showInvoice(group: MovementGroup): Promise<void> {
+    this.openInvoice.set({ group, lines: undefined });
     this.invoiceOpen.set(true);
+    const filter: MovementFilter = group.movementId
+      ? { movementId: group.movementId }
+      : { type: 'receipt', documentNo: group.documentNo ?? '', source: group.source ?? '', supplierId: group.supplierId ?? '' };
+    try {
+      const result = await this.inventory.movementPage(filter, 1, 200);
+      if (this.openInvoice()?.group === group) this.openInvoice.set({ group, lines: result.items });
+    } catch {
+      this.toast.error('تعذّر تحميل أسطر المستند', 'أغلق النافذة وحاول مرة أخرى.');
+    }
   }
 
-  protected exportCsv(): void {
-    downloadCsv(
-      'receipts',
-      ['التاريخ', 'المصدر', 'رقم المستند', 'المورد', 'الرمز', 'العنصر', 'الكمية', 'سعر الوحدة', 'المبلغ', 'الموقع'],
-      this.lines().map((l) => [
-        movementDate(l.movement),
-        l.movement.source ? RECEIPT_SOURCE_LABELS[l.movement.source] : '',
-        l.movement.documentNo,
-        this.suppliers.find(l.movement.supplierId)?.name ?? '',
-        l.material?.code,
-        l.material?.name,
-        l.movement.quantity,
-        l.movement.unitCost ?? '',
-        (l.movement.quantity * (l.movement.unitCost ?? 0)).toFixed(2),
-        l.place,
-      ]),
-    );
+  /** Exports every receipt line matching the filters, not only the shown page. */
+  protected async exportCsv(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const filter = this.receiptFilter(this.shown().filter());
+      const rows = await readAllPages((page) => this.inventory.movementPage(filter, page, 200), this.toast, 'سطر');
+      if (!rows) return;
+      downloadCsv(
+        'receipts',
+        ['التاريخ', 'المصدر', 'رقم المستند', 'المورد', 'الرمز', 'العنصر', 'الكمية', 'سعر الوحدة', 'المبلغ', 'الموقع'],
+        rows.map(({ movement: m, materialCode, materialName }) => [
+          movementDate(m),
+          m.source ? RECEIPT_SOURCE_LABELS[m.source] : '',
+          m.documentNo,
+          this.suppliers.find(m.supplierId)?.name ?? '',
+          materialCode,
+          materialName,
+          m.quantity,
+          m.unitCost ?? '',
+          (m.quantity * (m.unitCost ?? 0)).toFixed(2),
+          this.warehouses.locationLabel(m.warehouseId, m.shelfId),
+        ]),
+      );
+    } finally {
+      this.exporting.set(false);
+    }
   }
 }

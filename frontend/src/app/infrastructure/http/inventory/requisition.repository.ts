@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { RequisitionCounts } from '@domain/ports/repositories';
 import { EntityId, IsoDate, Requisition, RequisitionLine, RequisitionStatus } from '@domain/models';
 import { RequisitionDraft, RequisitionIssueLine, RequisitionRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
@@ -25,6 +26,10 @@ interface RequisitionDto {
 export class HttpRequisitionRepository extends HttpRepository<Requisition, RequisitionDto, RequisitionDraft> implements RequisitionRepository {
   protected readonly path = '/requisitions';
   protected override readonly fullList = true;
+
+  async counts(): Promise<RequisitionCounts> {
+    return (await firstValueFrom(this.http.get<{ counts: RequisitionCounts }>(this.url('?pageSize=1')))).counts;
+  }
 
   protected fromDto(dto: RequisitionDto): Requisition {
     return {

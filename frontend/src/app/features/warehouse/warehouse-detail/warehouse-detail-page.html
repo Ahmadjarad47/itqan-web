@@ -133,7 +133,7 @@
       </section>
     }
     @case ('movements') {
-      <app-movement-log [warehouseIds]="scope()" heading="آخر 10 حركات في المستودع" />
+      <app-movement-log [warehouseId]="w.id" heading="آخر 10 حركات في المستودع" />
     }
     @case ('reports') {
       <app-warehouse-reports [warehouseId]="w.id" [lockScope]="true" />

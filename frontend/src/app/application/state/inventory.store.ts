@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { MovementFilter, MovementGrouping } from '@domain/ports/stock-movements';
 import { MaterialFilter, MaterialSummary } from '@domain/ports/repositories';
 import { Attachment, EntityId, Material, StockMovement } from '@domain/models';
 import {
@@ -11,7 +12,6 @@ import {
   StockPosted,
   TransferInput,
 } from '@domain/ports/repositories';
-import { buildLedger, compareMovements, Ledger } from '@domain/rules';
 import { AttachmentStore } from './attachment.store';
 import { RemoteEntityStore } from './entity-store';
 
@@ -21,15 +21,13 @@ export type NewMaterial = MaterialDraft;
 /** Warehouse a bought part goes to when its purchase request names none (seed warehouse code). */
 export const DEFAULT_PURCHASED_WAREHOUSE = 'wh-purchased';
 
-/** Product cards, their stock per warehouse/shelf, and the movement history. The server owns the stock and the costs. */
+/** Product cards and their stock per warehouse/shelf. Movements stay on the server, which owns the stock and the costs. */
 @Injectable({ providedIn: 'root' })
 export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
   protected readonly repository = inject(MaterialRepository);
   protected override readonly customFieldEntity = 'material' as const;
   private readonly movementRepository = inject(StockMovementRepository);
   private readonly files = inject(AttachmentStore);
-
-  private readonly movementState = signal<readonly StockMovement[]>([]);
 
   /**
    * Goes up whenever something the server's inventory reports read has changed (cards, movements, and, through the live
@@ -41,41 +39,23 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
     this.revision.update((n) => n + 1);
   }
 
-  /** Newest first. */
-  readonly movements = computed(() => [...this.movementState()].sort((a, b) => compareMovements(b, a)));
-  readonly movementsByMaterial = computed(() => {
-    const map = new Map<EntityId, StockMovement[]>();
-    for (const movement of this.movementState()) {
-      const list = map.get(movement.materialId) ?? [];
-      list.push(movement);
-      map.set(movement.materialId, list);
-    }
-    return map;
-  });
   readonly lowStock = computed(() => this.all().filter((m) => m.minStock > 0 && m.stock < m.minStock));
   readonly overStock = computed(() => this.all().filter((m) => m.maxStock > 0 && m.stock > m.maxStock));
   readonly consumables = computed(() => this.all().filter((m) => m.kind === 'consumable'));
   readonly rawMaterials = computed(() => this.all().filter((m) => m.kind === 'raw'));
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
 
-  /** Valuation ledger of every item, recomputed when movements change. */
-  readonly ledgers = computed(() => {
-    const map = new Map<EntityId, Ledger>();
-    const byMaterial = this.movementsByMaterial();
-    for (const material of this.all()) {
-      map.set(material.id, buildLedger(byMaterial.get(material.id) ?? [], material.costMethod, material.unitCost));
-    }
-    return map;
-  });
-
-  override async load(): Promise<void> {
-    await super.load();
-    await this.reloadMovements();
+  /** Movements are always read a page at a time: the ledger holds millions. */
+  movementPage(filter: MovementFilter, page: number, pageSize: number) {
+    return this.movementRepository.list(filter, page, pageSize);
   }
 
-  async reloadMovements(): Promise<void> {
-    this.movementState.set(await this.movementRepository.getAll());
-    this.changed();
+  movementGroups(filter: MovementFilter, by: MovementGrouping, page: number, pageSize: number) {
+    return this.movementRepository.groups(filter, by, page, pageSize);
+  }
+
+  movementTotals(filter: MovementFilter) {
+    return this.movementRepository.totals(filter);
   }
 
   /** One page of cards from the server; its rows are remembered. */
@@ -94,16 +74,11 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
     return this.all().find((m) => m.code.toUpperCase() === wanted);
   }
 
-  ledger(id: EntityId | null | undefined): Ledger | undefined {
-    return id ? this.ledgers().get(id) : undefined;
-  }
-
   /** Creates the card; the opening quantities become receipt movements on the server. */
   async create(data: NewMaterial): Promise<Material> {
     const material = await this.add(data);
     this.changed();
     if (data.specFiles.some((f) => f.file)) await this.addSpecFiles(material.id, data.specFiles);
-    if (data.opening?.some((o) => o.quantity > 0)) await this.reloadMovements();
     return material;
   }
 
@@ -189,7 +164,7 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
     this.changed();
   }
 
-  /** Reads the cards and movements again (a purchase receipt, a requisition issue or a finished operation moved stock). */
+  /** Reads the cards again (a purchase receipt, a requisition issue or a finished operation moved stock). */
   async reload(): Promise<void> {
     await this.load();
   }
@@ -197,7 +172,6 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
   private async post(call: () => Promise<StockPosted>): Promise<StockMovement | undefined> {
     try {
       const posted = await call();
-      this.movementState.update((items) => [...items, ...posted.movements]);
       await this.refresh(posted.materialId);
       return posted.movements[0];
     } catch (error) {

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, effect, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { InventoryReportsStore } from '@application/state/inventory-reports.store';
+import { CardLedgers } from '@application/state/card-ledgers';
 import { InventoryStore } from '@application/state/inventory.store';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { SupplierStore } from '@application/state/supplier.store';
@@ -42,6 +43,12 @@ const PRIORITY_ORDER: Record<PurchasePriority, number> = { urgent: 0, high: 1, n
   styleUrls: ['../shared/warehouse-common.scss', './supply-requests-page.scss'],
 })
 export class SupplyRequestsPage implements OnInit {
+  private readonly ledgers = inject(CardLedgers);
+  /** Reads the chosen card's ledger, for the last purchase price shown in the form. */
+  private readonly neededLedger = effect(() => {
+    const id = this.itemId();
+    untracked(() => this.ledgers.need(id));
+  });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
@@ -156,14 +163,14 @@ export class SupplyRequestsPage implements OnInit {
   protected readonly selectedInfo = computed(() => {
     const m = this.selected();
     if (!m) return null;
-    const ledger = this.inventory.ledger(m.id);
-    const lastPurchase = [...(ledger?.rows ?? [])].reverse().find((r) => r.quantity > 0 && r.movement.type === 'receipt');
+    const ledger = this.ledgers.get(m.id);
+    const lastPurchase = [...(ledger?.rows ?? [])].reverse().find((r) => r.quantity > 0 && r.type === 'receipt');
     return {
       material: m,
       level: stockLevel(m.stock, m.minStock, m.maxStock),
       suggested: this.suggestedFor(m),
       lastPrice: lastPurchase?.unitPrice ?? null,
-      lastDate: lastPurchase?.movement.date ?? null,
+      lastDate: lastPurchase?.date ?? null,
       places: m.locations.filter((l) => l.quantity > 0).map((l) => `${this.warehouses.locationLabel(l.warehouseId, l.shelfId)}: ${l.quantity}`),
       open: this.supplyRequests().filter((r) => r.materialId === m.id && !isStageDone(r, 'warehouseReceipt')),
     };

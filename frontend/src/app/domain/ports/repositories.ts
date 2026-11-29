@@ -42,6 +42,7 @@ import {
   WorkTask,
   Workstation,
 } from '../models';
+import { MovementFilter, MovementGroup, MovementGrouping, MovementPage, MovementRow, MovementTotals } from './stock-movements';
 
 /**
  * Server-backed contract: the server assigns ids and versions, so a create returns the saved record.
@@ -180,7 +181,10 @@ export interface StockPosted {
 
 /** The movement log is read from the server; movements are only created through these operations. */
 export abstract class StockMovementRepository {
-  abstract getAll(): Promise<StockMovement[]>;
+  /** One page, newest first. */
+  abstract list(filter: MovementFilter, page: number, pageSize: number): Promise<MovementPage<MovementRow>>;
+  abstract groups(filter: MovementFilter, by: MovementGrouping, page: number, pageSize: number): Promise<MovementPage<MovementGroup>>;
+  abstract totals(filter: MovementFilter): Promise<MovementTotals>;
   abstract receive(input: ReceiptInput): Promise<StockPosted>;
   abstract issue(input: IssueInput): Promise<StockPosted>;
   abstract transfer(input: TransferInput): Promise<StockPosted>;
@@ -323,7 +327,17 @@ export interface RequisitionIssueLine {
   readonly sellPrice: number | null;
 }
 
+export interface RequisitionCounts {
+  readonly open: number;
+  readonly new: number;
+  readonly preparing: number;
+  readonly ready: number;
+  readonly overdue: number;
+}
+
 export abstract class RequisitionRepository extends RemoteRepository<Requisition, RequisitionDraft> {
+  /** How many requisitions are in each state, over all of them. */
+  abstract counts(): Promise<RequisitionCounts>;
   abstract setStatus(requisition: Requisition, status: RequisitionStatus): Promise<Requisition>;
   abstract issue(requisition: Requisition, date: IsoDate, lines: readonly RequisitionIssueLine[]): Promise<Requisition>;
 }

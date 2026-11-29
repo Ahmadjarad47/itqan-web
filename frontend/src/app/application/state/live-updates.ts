@@ -109,10 +109,10 @@ export class LiveUpdates {
         this.inventory.changed();
         break;
       case 'stock-movement':
-        // Movements arrive in bursts (a transfer or a requisition issue posts several): read them once
-        // (that read also tells the open reports to reload).
+        // Movements arrive in bursts (a transfer or a requisition issue posts several): the open screens read their
+        // page, totals and reports again once.
         clearTimeout(this.movementTimer);
-        this.movementTimer = setTimeout(() => void this.inventory.reloadMovements().catch(() => undefined), 2000);
+        this.movementTimer = setTimeout(() => this.inventory.changed(), 2000);
         break;
       case 'warehouse':
         void this.warehouses.syncOne(m.id, m.action);

@@ -130,51 +130,52 @@
     </div>
     <div class="row">
       <div class="segmented">
-        <button type="button" [class.active]="view() === 'invoices'" (click)="view.set('invoices')">حسب المستند</button>
-        <button type="button" [class.active]="view() === 'lines'" (click)="view.set('lines')">حسب السطر</button>
+        <button type="button" [class.active]="view() === 'invoices'" (click)="setView('invoices')">حسب المستند</button>
+        <button type="button" [class.active]="view() === 'lines'" (click)="setView('lines')">حسب السطر</button>
       </div>
-      <button type="button" class="btn btn--sm btn--ghost" (click)="exportCsv()"><app-icon name="download" [size]="14" /> CSV</button>
+      <button type="button" class="btn btn--sm btn--ghost" [disabled]="exporting()" (click)="exportCsv()"><app-icon name="download" [size]="14" /> {{ exporting() ? '…' : 'CSV' }}</button>
     </div>
   </div>
   <div class="filters">
     <div class="toolbar">
       <div class="search-box">
         <app-icon name="search" [size]="16" />
-        <input class="input input--sm" placeholder="رقم الفاتورة أو العنصر" [value]="search()" (input)="search.set($any($event.target).value)" />
+        <input class="input input--sm" placeholder="رقم الفاتورة أو العنصر" [value]="receipts().filter().q" (input)="filterReceipts({ q: $any($event.target).value }, { debounce: true })" />
       </div>
-      <select class="select input--sm" (change)="sourceFilter.set($any($event.target).value)">
+      <select class="select input--sm" (change)="filterReceipts({ source: $any($event.target).value })">
         <option value="">كل المصادر</option>
         @for (s of allSources; track s) {
           <option [value]="s">{{ sourceLabels[s] }}</option>
         }
       </select>
-      <select class="select input--sm" (change)="supplierFilter.set($any($event.target).value)">
+      <select class="select input--sm" (change)="filterReceipts({ supplierId: $any($event.target).value })">
         <option value="">كل الموردين</option>
         @for (s of suppliers.sorted(); track s.id) {
           <option [value]="s.id">{{ s.name }}</option>
         }
       </select>
-      <label class="date"><span>من</span><input class="input input--sm" type="date" [value]="from()" (change)="from.set($any($event.target).value)" /></label>
-      <label class="date"><span>إلى</span><input class="input input--sm" type="date" [value]="to()" (change)="to.set($any($event.target).value)" /></label>
+      <label class="date"><span>من</span><input class="input input--sm" type="date" [value]="receipts().filter().from" (change)="filterReceipts({ from: $any($event.target).value })" /></label>
+      <label class="date"><span>إلى</span><input class="input input--sm" type="date" [value]="receipts().filter().to" (change)="filterReceipts({ to: $any($event.target).value })" /></label>
     </div>
   </div>
   <div class="table-wrap">
     @if (view() === 'invoices') {
       <table class="table">
-        <thead><tr><th>المستند</th><th>المصدر</th><th>التاريخ</th><th>المورد</th><th>عدد الأسطر</th><th>الإجمالي</th><th>مرفقات</th></tr></thead>
+        <thead><tr><th>المستند</th><th>المصدر</th><th>التاريخ</th><th>المورد</th><th>عدد الأسطر</th><th>الإجمالي</th></tr></thead>
         <tbody>
-          @for (g of invoices(); track g.key) {
+          @for (g of invoicePages.items(); track $index) {
             <tr class="clickable" (click)="showInvoice(g)">
               <td><strong class="ltr">{{ g.documentNo || '—' }}</strong></td>
               <td><span class="badge">{{ g.source ? sourceLabels[g.source] : '—' }}</span></td>
-              <td class="num">{{ g.date | arDate }}</td>
+              <td class="num">{{ g.date! | arDate }}</td>
               <td>{{ suppliers.find(g.supplierId)?.name ?? '—' }}</td>
-              <td class="num">{{ g.lines.length }}</td>
-              <td class="num"><strong>{{ g.total | money }}</strong></td>
-              <td>@if (g.attachments.length) {<app-icon name="file" [size]="14" /> {{ g.attachments.length }}}</td>
+              <td class="num">{{ g.count }}</td>
+              <td class="num"><strong>{{ g.value | money }}</strong></td>
             </tr>
           } @empty {
-            <tr><td colspan="7"><app-empty-state icon="file" title="لا توجد واردات مطابقة" /></td></tr>
+            @if (invoicePages.answered()) {
+              <tr><td colspan="6"><app-empty-state icon="file" title="لا توجد واردات مطابقة" /></td></tr>
+            }
           }
         </tbody>
       </table>
@@ -185,7 +186,7 @@
           @for (l of lines(); track l.movement.id) {
             <tr>
               <td class="num nowrap">{{ l.movement.date | arDate }}</td>
-              <td><a class="title" [routerLink]="['/warehouse/items', l.movement.materialId]"><strong>{{ l.material?.name }}</strong><span class="code">{{ l.material?.code }}</span></a></td>
+              <td><a class="title" [routerLink]="['/warehouse/items', l.movement.materialId]"><strong>{{ l.materialName }}</strong><span class="code">{{ l.materialCode }}</span></a></td>
               <td class="num pos">+{{ l.movement.quantity | num }}</td>
               <td class="num">{{ l.movement.unitCost | money }}</td>
               <td class="num">{{ l.movement.quantity * (l.movement.unitCost ?? 0) | money }}</td>
@@ -194,41 +195,50 @@
               <td class="num">{{ l.movement.expiryDate ? (l.movement.expiryDate | arDate) : '—' }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="8"><app-empty-state icon="file" title="لا توجد واردات مطابقة" /></td></tr>
+            @if (linePages.answered()) {
+              <tr><td colspan="8"><app-empty-state icon="file" title="لا توجد واردات مطابقة" /></td></tr>
+            }
           }
         </tbody>
       </table>
     }
   </div>
+  @if (view() === 'invoices') {
+    <app-pager [page]="invoicePages.page()" [pageSize]="invoicePages.pageSize" [total]="invoicePages.total()" (pageChange)="invoicePages.goTo($event)" />
+  } @else {
+    <app-pager [page]="linePages.page()" [pageSize]="linePages.pageSize" [total]="linePages.total()" (pageChange)="linePages.goTo($event)" />
+  }
 </section>
 
-<app-modal [(open)]="invoiceOpen" [title]="(openInvoice()?.source ? sourceLabels[openInvoice()!.source!] : 'مستند') + ' ' + (openInvoice()?.documentNo ?? '')" width="760px">
-  @if (openInvoice(); as g) {
+<app-modal [(open)]="invoiceOpen" [title]="(openInvoice()?.group?.source ? sourceLabels[openInvoice()!.group.source!] : 'مستند') + ' ' + (openInvoice()?.group?.documentNo ?? '')" width="760px">
+  @if (openInvoice(); as open) {
     <div class="info-grid">
-      <div><span>التاريخ</span><strong class="num">{{ g.date | arDate }}</strong></div>
-      <div><span>المورد</span><strong>{{ suppliers.find(g.supplierId)?.name ?? '—' }}</strong></div>
-      <div><span>الإجمالي</span><strong class="num">{{ g.total | money }}</strong></div>
+      <div><span>التاريخ</span><strong class="num">{{ open.group.date! | arDate }}</strong></div>
+      <div><span>المورد</span><strong>{{ suppliers.find(open.group.supplierId)?.name ?? '—' }}</strong></div>
+      <div><span>الإجمالي</span><strong class="num">{{ open.group.value | money }}</strong></div>
     </div>
-    <div class="table-wrap spaced">
-      <table class="table">
-        <thead><tr><th>العنصر</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ</th><th>الموقع</th></tr></thead>
-        <tbody>
-          @for (m of g.lines; track m.id) {
-            @let item = inventory.find(m.materialId);
-            <tr>
-              <td><strong>{{ item?.name }}</strong> <span class="code">{{ item?.code }}</span></td>
-              <td class="num">{{ m.quantity | num }} {{ item ? unitLabels[item.unit] : '' }}</td>
-              <td class="num">{{ m.unitCost | money }}</td>
-              <td class="num">{{ m.quantity * (m.unitCost ?? 0) | money }}</td>
-              <td class="muted">{{ warehouses.locationLabel(m.warehouseId, m.shelfId) }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    @if (g.attachments.length) {
-      <h4 class="section-title">المرفقات</h4>
-      <app-attachment-list [attachments]="g.attachments" [removable]="false" />
+    @if (open.lines === undefined) {
+      <p class="subtle">جارٍ تحميل الأسطر…</p>
+    } @else {
+      <div class="table-wrap spaced">
+        <table class="table">
+          <thead><tr><th>العنصر</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ</th><th>الموقع</th></tr></thead>
+          <tbody>
+            @for (row of open.lines; track row.movement.id) {
+              <tr>
+                <td><strong>{{ row.materialName }}</strong> <span class="code">{{ row.materialCode }}</span></td>
+                <td class="num">{{ row.movement.quantity | num }} {{ unitLabels[row.unit] }}</td>
+                <td class="num">{{ row.movement.unitCost | money }}</td>
+                <td class="num">{{ row.movement.quantity * (row.movement.unitCost ?? 0) | money }}</td>
+                <td class="muted">{{ warehouses.locationLabel(row.movement.warehouseId, row.movement.shelfId) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (open.group.count > open.lines.length) {
+        <p class="subtle">تُعرض أول {{ open.lines.length }} سطر من {{ open.group.count }}.</p>
+      }
     }
   }
   <ng-container modal-actions>

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { CardLedgers } from '@application/state/card-ledgers';
 import { InventoryStore } from '@application/state/inventory.store';
 import { DepartmentStore } from '@application/state/organization.store';
 import { ProjectStore } from '@application/state/project.store';
@@ -50,6 +51,7 @@ interface IssueLine {
   styleUrls: ['../shared/warehouse-common.scss', './movements.scss'],
 })
 export class OutboundPanel {
+  private readonly ledgers = inject(CardLedgers);
   private readonly toast = inject(ToastService);
   private readonly flows = inject(WarehouseUseCase);
   protected readonly inventory = inject(InventoryStore);
@@ -131,13 +133,14 @@ export class OutboundPanel {
   });
 
   protected readonly issueTotals = computed(() => {
-    let cost = 0;
+    // No total until every card's cost is known: part of it would be a wrong figure.
+    let cost: number | null = 0;
     let sale = 0;
     for (const line of this.issueLines()) {
       const m = this.inventory.find(line.materialId);
-      const ledger = this.inventory.ledger(line.materialId);
-      if (!m || !ledger || line.quantity <= 0) continue;
-      cost += previewIssueCost(ledger, m.costMethod, line.quantity);
+      const ledger = this.ledgers.get(line.materialId);
+      if (!m || line.quantity <= 0) continue;
+      cost = cost === null || !ledger ? null : cost + previewIssueCost(ledger, m.costMethod, line.quantity);
       sale += (line.sellPrice ?? 0) * line.quantity;
     }
     return { cost, sale };
@@ -157,7 +160,7 @@ export class OutboundPanel {
   protected readonly material = computed(() => this.inventory.find(this.itemId()));
   protected readonly moveCost = computed(() => {
     const m = this.material();
-    const ledger = this.inventory.ledger(this.itemId());
+    const ledger = this.ledgers.get(this.itemId());
     return m && ledger && this.quantity() > 0 ? previewIssueCost(ledger, m.costMethod, this.quantity()) : 0;
   });
 
@@ -185,6 +188,11 @@ export class OutboundPanel {
   });
 
   constructor() {
+    // The cost of an issue comes from the whole history of each card being issued or moved.
+    effect(() => {
+      const ids = [this.itemId(), ...this.issueLines().map((line) => line.materialId)];
+      untracked(() => this.ledgers.need(...ids));
+    });
     effect(() => {
       const item = this.presetItem();
       if (item) untracked(() => this.selectItem(item));
@@ -242,10 +250,12 @@ export class OutboundPanel {
     if (m) this.patchLine(line.lineId, { sellPrice: Math.round(sellingPrice(m.unitCost, m.margin) * 100) / 100 });
   }
 
-  protected lineCost(line: IssueLine): number {
+  /** Null while the card's ledger is being read. */
+  protected lineCost(line: IssueLine): number | null {
     const m = this.inventory.find(line.materialId);
-    const ledger = this.inventory.ledger(line.materialId);
-    return m && ledger && line.quantity > 0 ? previewIssueCost(ledger, m.costMethod, line.quantity) / line.quantity : (m?.unitCost ?? 0);
+    const ledger = this.ledgers.get(line.materialId);
+    if (!m || line.quantity <= 0) return m?.unitCost ?? 0;
+    return ledger ? previewIssueCost(ledger, m.costMethod, line.quantity) / line.quantity : null;
   }
 
   protected async confirmIssue(): Promise<void> {

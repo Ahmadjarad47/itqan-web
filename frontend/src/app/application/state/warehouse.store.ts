@@ -1,4 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { RequisitionCounts } from '@domain/ports/repositories';
 import { CatalogList, CatalogOption, EntityId, IsoDate, Requisition, RequisitionLine, RequisitionStatus, Shelf, Warehouse } from '@domain/models';
 import {
   CatalogOptionDraft,
@@ -181,6 +182,11 @@ export type NewRequisition = Omit<Requisition, 'id' | 'number' | 'status' | 'del
 
 @Injectable({ providedIn: 'root' })
 export class RequisitionStore extends RemoteEntityStore<Requisition, RequisitionDraft> {
+  /** Counted by the server over every requisition. */
+  serverCounts(): Promise<RequisitionCounts> {
+    return (this.repository as RequisitionRepository).counts();
+  }
+
   protected readonly repository = inject(RequisitionRepository);
 
   readonly open = computed(() => this.all().filter((r) => r.status !== 'delivered' && r.status !== 'cancelled'));

@@ -1,10 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { MovementTotals } from '@domain/ports/stock-movements';
+import { DataCoverage } from '@core/data/data-coverage';
+import { RequisitionCounts } from '@domain/ports/repositories';
+import { ChangeDetectionStrategy, Component, computed, inject, effect, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { InventoryStore } from '@application/state/inventory.store';
 import { RequisitionStore } from '@application/state/warehouse.store';
 import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
-import { addDays, movementDate, todayIso } from '@domain/rules';
+import { addDays, todayIso } from '@domain/rules';
 import { MoneyPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { PageHeader } from '@shared/ui/page-header/page-header';
@@ -27,10 +30,10 @@ import { OutboundPanel } from './outbound-panel';
 
     @let k = kpis();
     <section class="kpis">
-      <app-stat-card label="وارد آخر 30 يوم" [value]="(k.inValue | money: true)" icon="download" tone="success" [hint]="k.inCount + ' عملية إدخال'" />
-      <app-stat-card label="صادر آخر 30 يوم (تكلفة)" [value]="(k.outValue | money: true)" icon="upload" tone="info" [hint]="k.outCount + ' عملية إخراج'" />
-      <app-stat-card label="طلبات توريد بانتظار الاستلام" [value]="k.awaiting" icon="truck" [tone]="k.awaiting ? 'warning' : 'success'" />
-      <app-stat-card label="طلبات احتياج مفتوحة" [value]="k.requisitions" icon="inbox" [tone]="k.overdue ? 'danger' : 'primary'" [hint]="k.overdue ? k.overdue + ' متأخر' : ''" />
+      <app-stat-card label="وارد آخر 30 يوم" [value]="k.inValue === null ? '…' : (k.inValue | money: true)" icon="download" tone="success" [hint]="k.inCount === null ? '' : k.inCount.toLocaleString('en') + ' عملية إدخال'" />
+      <app-stat-card label="صادر آخر 30 يوم (تكلفة)" [value]="k.outValue === null ? '…' : (k.outValue | money: true)" icon="upload" tone="info" [hint]="k.outCount === null ? '' : k.outCount.toLocaleString('en') + ' عملية إخراج'" />
+      <app-stat-card label="طلبات توريد بانتظار الاستلام" [value]="k.awaiting ?? '—'" icon="truck" [tone]="k.awaiting ? 'warning' : 'success'" />
+      <app-stat-card label="طلبات احتياج مفتوحة" [value]="k.requisitions === null ? '…' : k.requisitions.toLocaleString('en')" icon="inbox" [tone]="k.overdue ? 'danger' : 'primary'" [hint]="k.overdue ? k.overdue + ' متأخر' : ''" />
     </section>
 
     @if (tab() === 'in') {
@@ -65,20 +68,40 @@ export class MovementsPage {
   protected readonly item = computed(() => this.params().get('item'));
   protected readonly supply = computed(() => this.params().get('supply'));
 
+  /** The last 30 days' movements, added up by the server over the whole ledger. */
+  private readonly recent = signal<MovementTotals | undefined>(undefined);
+  private readonly requisitionCounts = signal<RequisitionCounts | undefined>(undefined);
+  private readonly coverage = inject(DataCoverage);
+
+  constructor() {
+    let first = true;
+    effect((onCleanup) => {
+      this.inventory.revision();
+      const timer = setTimeout(
+        () =>
+          untracked(() => {
+            this.inventory.movementTotals({ from: addDays(todayIso(), -30) }).then((t) => this.recent.set(t), () => this.recent.set(undefined));
+            this.requisitions.serverCounts().then((c) => this.requisitionCounts.set(c), () => this.requisitionCounts.set(undefined));
+          }),
+        first ? 0 : 1000,
+      );
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
   protected readonly kpis = computed(() => {
-    const since = addDays(todayIso(), -30);
-    const recent = this.inventory.movements().filter((m) => m.type !== 'transfer' && movementDate(m) >= since);
-    const incoming = recent.filter((m) => m.quantity > 0);
-    const outgoing = recent.filter((m) => m.quantity < 0);
-    const today = todayIso();
+    const recent = this.recent();
+    const requisitions = this.requisitionCounts();
     return {
-      inCount: incoming.length,
-      inValue: incoming.reduce((s, m) => s + m.quantity * (m.unitCost ?? 0), 0),
-      outCount: outgoing.length,
-      outValue: outgoing.reduce((s, m) => s - m.quantity * (m.unitCost ?? 0), 0),
-      awaiting: this.flows.awaitingReceipt().length,
-      requisitions: this.requisitions.open().length,
-      overdue: this.requisitions.open().filter((r) => r.dueDate < today).length,
+      inCount: recent?.inCount ?? null,
+      inValue: recent?.inValue ?? null,
+      outCount: recent?.outCount ?? null,
+      outValue: recent?.outValue ?? null,
+      // Counted from the purchase requests, which are not read whole yet: no figure rather than a wrong one.
+      awaiting: this.coverage.isPartial('purchases') ? null : this.flows.awaitingReceipt().length,
+      requisitions: requisitions?.open ?? null,
+      overdue: requisitions?.overdue ?? 0,
     };
   });
 
