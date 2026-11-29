@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { BomStore } from '@application/state/bom.store';
 import { CustomFieldStore } from '@application/state/custom-field.store';
-import { ProjectStore } from '@application/state/project.store';
+import { PagedQuery } from '@application/state/paged-query';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { SupplierStore } from '@application/state/supplier.store';
 import { ConfirmService } from '@core/feedback/confirm.service';
@@ -20,17 +19,22 @@ import {
   Supplier,
   SUPPLIER_CATEGORIES,
 } from '@domain/models';
-import { isStageDone } from '@domain/rules';
+import { PurchaseRow } from '@domain/ports/purchase-list';
+import { SupplierFilter } from '@domain/ports/supplier-list';
+import { PURCHASE_STAGES } from '@domain/rules';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { FormDraft } from '@shared/ui/form-draft/form-draft';
+
+const DELIVERED_STAGE = PURCHASE_STAGES.findIndex((stage) => stage.key === 'delivered');
 
 @Component({
   selector: 'app-suppliers-page',
-  imports: [ReactiveFormsModule, FormDraft, RouterLink, CanDirective, CustomFieldsForm, PageHeader, Icon, Modal, Avatar, EmptyState],
+  imports: [ReactiveFormsModule, FormDraft, RouterLink, CanDirective, CustomFieldsForm, PageHeader, Icon, Modal, Avatar, EmptyState, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './suppliers-page.html',
   styleUrl: './suppliers-page.scss',
@@ -38,8 +42,6 @@ import { FormDraft } from '@shared/ui/form-draft/form-draft';
 export class SuppliersPage {
   private readonly store = inject(SupplierStore);
   private readonly purchases = inject(PurchaseStore);
-  private readonly bom = inject(BomStore);
-  private readonly projects = inject(ProjectStore);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -50,39 +52,57 @@ export class SuppliersPage {
   protected readonly customValues = signal<CustomFieldValues>({});
   protected readonly categories = SUPPLIER_CATEGORIES;
   protected readonly stars = [1, 2, 3, 4, 5];
-  protected readonly search = signal('');
-  protected readonly category = signal('');
   protected readonly editingId = signal<EntityId | null>(null);
   protected readonly dialogOpen = signal(false);
   protected readonly expandedId = signal<EntityId | null>(null);
 
-  /** Supply history: which component of which project each supplier has been awarded. */
-  private readonly history = computed(() => {
-    const map = new Map<EntityId, { id: string; component: string; code: string; project: string; delivered: boolean }[]>();
-    for (const request of this.purchases.all()) {
-      if (!request.supplierId) continue;
-      const node = this.bom.find(request.nodeId);
-      const list = map.get(request.supplierId) ?? [];
-      list.push({
-        id: request.id,
-        component: request.title,
-        code: node?.code ?? request.number,
-        project: this.projects.find(request.projectId)?.code ?? 'مستقل',
-        delivered: isStageDone(request, 'delivered'),
-      });
-      map.set(request.supplierId, list);
-    }
-    return map;
+  /** One page of suppliers by name, as the server searches them. */
+  protected readonly list = new PagedQuery<SupplierFilter, Supplier>({ q: '', category: '' }, 50, async (filter, page, size) => {
+    const result = await this.store.search(filter, page, size);
+    this.awarded.update((known) => new Map([...known, ...result.awarded]));
+    return result;
   });
+  /** How many requests each listed supplier was chosen for. */
+  private readonly awarded = signal<ReadonlyMap<EntityId, number>>(new Map());
 
-  protected readonly rows = computed(() => {
-    const term = this.search().trim();
-    return this.store
-      .sorted()
-      .filter((s) => !this.category() || s.category === this.category())
-      .filter((s) => !term || s.name.includes(term) || s.contactPerson.includes(term) || s.city.includes(term))
-      .map((supplier) => ({ supplier, history: this.history().get(supplier.id) ?? [] }));
-  });
+  protected readonly rows = computed(() =>
+    // The held copy carries an edit made here before the page is read again.
+    this.list.items().map((listed) => ({ supplier: this.store.find(listed.id) ?? listed, awarded: this.awarded().get(listed.id) ?? 0 })),
+  );
+
+  /** Supply history of the opened supplier: which component of which project it has been awarded, newest first. */
+  protected readonly history = signal<{ supplierId: EntityId; items: readonly PurchaseRow[]; total: number } | undefined>(undefined);
+
+  constructor() {
+    let first = true;
+    effect((onCleanup) => {
+      this.store.revision();
+      this.purchases.revision();
+      const timer = setTimeout(() => untracked(() => void this.list.reload()), first ? 0 : 1000);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    effect(() => {
+      const id = this.expandedId();
+      this.purchases.revision();
+      untracked(() => void this.readHistory(id));
+    });
+    inject(DestroyRef).onDestroy(() => this.list.destroy());
+  }
+
+  private async readHistory(supplierId: EntityId | null): Promise<void> {
+    if (!supplierId) return;
+    try {
+      const page = await this.purchases.search({ segment: 'all', q: '', projectId: '', involving: '', awardedTo: supplierId }, 1, 200);
+      if (this.expandedId() === supplierId) this.history.set({ supplierId, items: page.items, total: page.total });
+    } catch {
+      this.toast.error('تعذّر تحميل التوريدات السابقة', 'أغلق السطر وافتحه من جديد.');
+    }
+  }
+
+  protected delivered(request: PurchaseRow): boolean {
+    return request.stagesDone[DELIVERED_STAGE] ?? false;
+  }
 
   protected readonly form = this.fb.group({
     name: ['', Validators.required],

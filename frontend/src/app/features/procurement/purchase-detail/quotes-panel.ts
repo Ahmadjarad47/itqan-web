@@ -15,6 +15,7 @@ import {
 import { quoteTotal, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
+import { SupplierPicker } from '../shared/supplier-picker';
 
 interface QuoteRow {
   readonly quote: SupplierQuote;
@@ -31,7 +32,7 @@ interface QuoteRow {
  */
 @Component({
   selector: 'app-quotes-panel',
-  imports: [Icon, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [Icon, MoneyPipe, NumPipe, ArDatePipe, SupplierPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (pending().length) {
@@ -98,12 +99,7 @@ interface QuoteRow {
     <div class="add">
       <label class="mini span-2">
         <span>المورد</span>
-        <select class="select input--sm" [value]="supplierId()" (change)="supplierId.set($any($event.target).value)">
-          <option value="">اختر المورد...</option>
-          @for (s of available(); track s.id) {
-            <option [value]="s.id" [selected]="s.id === supplierId()">{{ s.name }}</option>
-          }
-        </select>
+        <app-supplier-picker [value]="supplierId()" emptyLabel="اختر المورد..." [small]="true" [exclude]="used()" (picked)="supplierId.set($event)" />
       </label>
       <label class="mini">
         <span>سعر الوحدة *</span>
@@ -301,10 +297,8 @@ export class QuotesPanel {
   protected readonly warranty = signal('');
   protected readonly note = signal('');
 
-  protected readonly available = computed(() => {
-    const used = new Set(this.request().quotes.map((q) => q.supplierId));
-    return this.suppliers.sorted().filter((s) => !used.has(s.id));
-  });
+  /** Suppliers already quoted are not offered again. */
+  protected readonly used = computed(() => this.request().quotes.map((entry) => entry.supplierId));
 
   /** Suppliers contacted during the RFQ stage that have not sent a quotation yet. */
   protected readonly pending = computed(() => {

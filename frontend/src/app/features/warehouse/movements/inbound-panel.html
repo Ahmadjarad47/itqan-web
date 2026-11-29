@@ -50,12 +50,7 @@
           </label>
           <label class="field">
             <span class="field__label">المورد</span>
-            <select class="select" (change)="supplierId.set($any($event.target).value || null)">
-              <option value="">—</option>
-              @for (s of suppliers.sorted(); track s.id) {
-                <option [value]="s.id" [selected]="s.id === supplierId()">{{ s.name }}</option>
-              }
-            </select>
+            <app-supplier-picker [value]="supplierId() ?? ''" (picked)="supplierId.set($event || null)" />
           </label>
         }
         @default {
@@ -148,12 +143,7 @@
           <option [value]="s">{{ sourceLabels[s] }}</option>
         }
       </select>
-      <select class="select input--sm" (change)="filterReceipts({ supplierId: $any($event.target).value })">
-        <option value="">كل الموردين</option>
-        @for (s of suppliers.sorted(); track s.id) {
-          <option [value]="s.id">{{ s.name }}</option>
-        }
-      </select>
+      <app-supplier-picker [value]="receipts().filter().supplierId" emptyLabel="كل الموردين" [small]="true" (picked)="filterReceipts({ supplierId: $event })" />
       <label class="date"><span>من</span><input class="input input--sm" type="date" [value]="receipts().filter().from" (change)="filterReceipts({ from: $any($event.target).value })" /></label>
       <label class="date"><span>إلى</span><input class="input input--sm" type="date" [value]="receipts().filter().to" (change)="filterReceipts({ to: $any($event.target).value })" /></label>
     </div>

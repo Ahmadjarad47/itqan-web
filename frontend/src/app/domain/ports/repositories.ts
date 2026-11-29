@@ -1,4 +1,6 @@
+import { PurchaseListFilter, PurchaseListPage, PurchaseSummary } from './purchase-list';
 import { RequisitionFilter, RequisitionPage } from './requisition-board';
+import { SupplierFilter, SupplierListPage } from './supplier-list';
 import { ShelfUsage, WarehouseStockFilter, WarehouseStockPage } from './warehouse-stock';
 import {
   Attachment,
@@ -196,7 +198,12 @@ export abstract class StockMovementRepository {
   abstract transfer(input: TransferInput): Promise<StockPosted>;
   abstract adjust(input: AdjustmentInput): Promise<StockPosted>;
 }
-export abstract class SupplierRepository extends RemoteRepository<Supplier> {}
+export abstract class SupplierRepository extends RemoteRepository<Supplier> {
+  /** One page by name, as the server searches them. */
+  abstract list(filter: SupplierFilter, page: number, pageSize: number): Promise<SupplierListPage>;
+  /** The suppliers with these ids; unknown ids are left out. */
+  abstract byIds(ids: readonly EntityId[]): Promise<Supplier[]>;
+}
 /** A standalone or supply request; component requests are opened by the server when a component is decided as «buy». */
 export type PurchaseDraft = Pick<PurchaseRequest, 'title' | 'quantity' | 'unit' | 'priority'> & Partial<Pick<PurchaseRequest, 'materialId' | 'warehouseId'>>;
 
@@ -208,6 +215,10 @@ export interface PurchaseStageChange {
 }
 
 export abstract class PurchaseRepository extends RemoteRepository<PurchaseRequest, PurchaseDraft> {
+  /** One page of list rows, newest number first. */
+  abstract search(filter: PurchaseListFilter, page: number, pageSize: number): Promise<PurchaseListPage>;
+  /** Figures over every request. */
+  abstract summary(): Promise<PurchaseSummary>;
   abstract setStage(purchase: PurchaseRequest, key: PurchaseStageKey, change: PurchaseStageChange): Promise<PurchaseRequest>;
   abstract setMcdm(purchase: PurchaseRequest, mcdm: McdmMatrix): Promise<PurchaseRequest>;
   abstract setQuality(purchase: PurchaseRequest, result: QualityResult | null, correctiveAction: string): Promise<PurchaseRequest>;

@@ -21,6 +21,7 @@ import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
 import { FileDrop } from '@shared/ui/file-drop/file-drop';
 import { Icon } from '@shared/ui/icon/icon';
+import { SupplierPicker } from '../../procurement/shared/supplier-picker';
 import { Modal } from '@shared/ui/modal/modal';
 import { downloadCsv } from '../shared/csv';
 import { ItemPicker } from '../shared/item-picker';
@@ -43,7 +44,7 @@ interface OpenInvoice {
 /** Section 1 of screen 4 — recording incoming material (تسجيل الوارد) and browsing invoices. */
 @Component({
   selector: 'app-inbound-panel',
-  imports: [RouterLink, CanDirective, Icon, Modal, EmptyState, FileDrop, AttachmentList, ItemPicker, LocationPicker, MoneyPipe, NumPipe, ArDatePipe, Pager],
+  imports: [RouterLink, CanDirective, Icon, Modal, EmptyState, FileDrop, AttachmentList, ItemPicker, LocationPicker, MoneyPipe, NumPipe, ArDatePipe, Pager, SupplierPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inbound-panel.html',
   styleUrls: ['../shared/warehouse-common.scss', './movements.scss'],
@@ -173,6 +174,11 @@ export class InboundPanel {
   }
 
   constructor() {
+    // The documents name their supplier by id: read the ones on screen.
+    effect(() => {
+      const ids = [...this.invoicePages.items().map((g) => g.supplierId), this.openInvoice()?.group.supplierId];
+      untracked(() => void this.suppliers.ensureMany(ids));
+    });
     effect(() => {
       const item = this.itemId();
       untracked(() => this.ledgers.need(item));
@@ -318,6 +324,7 @@ export class InboundPanel {
       const filter = this.receiptFilter(this.shown().filter());
       const rows = await readAllPages((page) => this.inventory.movementPage(filter, page, 200), this.toast, 'سطر');
       if (!rows) return;
+      await this.suppliers.ensureMany(rows.map((row) => row.movement.supplierId));
       downloadCsv(
         'receipts',
         ['التاريخ', 'المصدر', 'رقم المستند', 'المورد', 'الرمز', 'العنصر', 'الكمية', 'سعر الوحدة', 'المبلغ', 'الموقع'],

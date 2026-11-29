@@ -42,8 +42,7 @@ describe('RemoteEntityStore after a refused change', () => {
       ],
     });
     store = TestBed.inject(SupplierStore);
-    await store.load();
-    store.remember([server.get('far')!]);
+    store.remember([server.get('s1')!, server.get('far')!]);
     listReads = 0;
   });
 

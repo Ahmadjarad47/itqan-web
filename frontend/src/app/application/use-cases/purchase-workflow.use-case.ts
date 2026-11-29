@@ -25,9 +25,20 @@ export class PurchaseWorkflowUseCase {
     this.purchases.updateStage(requestId, key, { done, date: done ? (stage.date ?? todayIso()) : stage.date });
 
     if (key === 'warehouseReceipt' && done) {
-      void this.purchases.settled().then(() => this.inventory.reload().catch(() => undefined));
+      void this.purchases.settled().then(() => this.readReceivedCard(requestId).catch(() => undefined));
     }
     return guard;
+  }
+
+  /** The card the receipt posted to; for a component it may be one the server has just opened. */
+  private async readReceivedCard(requestId: EntityId): Promise<void> {
+    const materialId = this.purchases.find(requestId)?.materialId;
+    if (!materialId) {
+      this.inventory.changed();
+      return;
+    }
+    await this.inventory.ensure(materialId);
+    await this.inventory.refresh(materialId);
   }
 
   /** Approves a quote as the MCDM winner: sets supplier and price. */

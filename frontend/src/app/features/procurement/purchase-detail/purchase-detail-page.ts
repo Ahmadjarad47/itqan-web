@@ -97,6 +97,13 @@ export class PurchaseDetailPage {
     return canToggleStage(this.request()!, key);
   }
 
+  private readonly nameSuppliers = effect(() => {
+    const request = this.request();
+    if (!request) return;
+    const ids = [request.supplierId, ...request.contacts.map((c) => c.supplierId), ...request.quotes.map((q) => q.supplierId)];
+    untracked(() => void this.suppliers.ensureMany(ids));
+  });
+
   private readonly fileRevision = inject(AttachmentStore).revision;
   private readonly loadFull = effect(() => {
     const id = this.requestId();

@@ -8,44 +8,42 @@
   <button *appCan="'procurement.manage'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> شراء مستقل</button>
 </app-page-header>
 
-@let t = totals();
+@let t = summary();
 <section class="kpis">
-  <app-stat-card label="طلبات مفتوحة" [value]="t.open" icon="inbox" />
-  <app-stat-card label="قيمة الالتزامات" [value]="(t.committed | money: true)" icon="coins" tone="accent" hint="طلبات بمورد وسعر معتمد" />
-  <app-stat-card label="منتجات واردة" [value]="t.incoming" icon="truck" tone="info" hint="أمر شراء صادر ولم تُسلّم بعد" />
-  <app-stat-card label="متأخرة عن ETA" [value]="t.delayed" icon="clock" [tone]="t.delayed ? 'danger' : 'success'" />
+  <app-stat-card label="طلبات مفتوحة" [value]="t?.open ?? '—'" icon="inbox" />
+  <app-stat-card label="قيمة الالتزامات" [value]="t ? (t.committedValue | money: true) : '—'" icon="coins" tone="accent" hint="طلبات بمورد وسعر معتمد" />
+  <app-stat-card label="منتجات واردة" [value]="t?.incoming ?? '—'" icon="truck" tone="info" hint="أمر شراء صادر ولم تُسلّم بعد" />
+  <app-stat-card label="متأخرة عن ETA" [value]="t?.late ?? '—'" icon="clock" [tone]="t?.late ? 'danger' : 'success'" />
 </section>
 
 <section class="card">
   <div class="filters">
     <div class="chips">
       @for (s of segments; track s.key) {
-        <button type="button" class="chip" [class.active]="segment() === s.key" (click)="segment.set(s.key)">
-          {{ s.label }} <span class="count num">{{ counts()[s.key] }}</span>
+        <button type="button" class="chip" [class.active]="list.filter().segment === s.key" (click)="list.patch({ segment: s.key })">
+          {{ s.label }} <span class="count num">{{ summary()?.[s.figure] ?? '…' }}</span>
         </button>
       }
     </div>
     <div class="toolbar">
       <div class="search-box">
         <app-icon name="search" [size]="16" />
-        <input class="input input--sm" placeholder="رقم الطلب أو اسم المكون" [value]="search()" (input)="search.set($any($event.target).value)" />
+        <input class="input input--sm" placeholder="رقم الطلب أو اسم المكون" [value]="list.filter().q" (input)="list.patch({ q: $any($event.target).value }, { debounce: true })" />
       </div>
-      <select class="select select--sm input--sm" (change)="projectFilter.set($any($event.target).value)">
+      <select class="select select--sm input--sm" (change)="list.patch({ projectId: $any($event.target).value })">
         <option value="">كل المشاريع</option>
         @for (p of projects.sorted(); track p.id) {
           <option [value]="p.id">{{ p.code }} — {{ p.name }}</option>
         }
       </select>
-      <select class="select input--sm" (change)="supplierFilter.set($any($event.target).value)">
-        <option value="">كل الموردين</option>
-        @for (s of suppliers.sorted(); track s.id) {
-          <option [value]="s.id">{{ s.name }}</option>
-        }
-      </select>
+      <app-supplier-picker [value]="list.filter().involving" emptyLabel="كل الموردين" [small]="true" (picked)="list.patch({ involving: $event })" />
     </div>
   </div>
 
-  <div class="table-wrap">
+  @if (list.error(); as error) {
+    <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }} <button type="button" class="btn btn--sm" (click)="list.reload()">إعادة المحاولة</button></p>
+  }
+  <div class="table-wrap" [style.opacity]="list.loading() ? 0.6 : 1" [attr.aria-busy]="list.loading()">
     <table class="table">
       <thead>
         <tr>
@@ -66,20 +64,21 @@
             <td>
               <div class="title">
                 <strong>{{ row.request.title }}</strong>
-                <span class="subtle"><span class="ltr">{{ row.request.number }}</span>@if (row.node) { · <span class="ltr">{{ row.node.code }}</span>}</span>
+                <span class="subtle"><span class="ltr">{{ row.request.number }}</span>@if (row.request.nodeCode) { · <span class="ltr">{{ row.request.nodeCode }}</span>}</span>
               </div>
             </td>
             <td>
-              @if (row.project) {
-                <span class="code">{{ row.project.code }}</span>
+              @if (row.request.projectCode) {
+                <span class="code">{{ row.request.projectCode }}</span>
               } @else {
                 <span class="badge">مستقل</span>
               }
             </td>
-            <td>{{ row.supplier?.name ?? '—' }}</td>
+            <td>{{ row.request.supplierName ?? '—' }}</td>
             <td class="num nowrap">
-              @if (row.research !== null) {
-                <span class="badge" [class.badge--danger]="row.research > 14" [class.badge--warning]="row.research > 7 && row.research <= 14">{{ row.research }} يوم</span>
+              @let research = row.request.researchDays;
+              @if (research !== null) {
+                <span class="badge" [class.badge--danger]="research > 14" [class.badge--warning]="research > 7 && research <= 14">{{ research }} يوم</span>
               } @else {
                 <span class="subtle">—</span>
               }
@@ -94,32 +93,35 @@
             </td>
             <td>
               <div class="status">
-                <app-stage-dots [request]="row.request" />
-                <span [class.done]="row.completed" [class.failed]="row.request.qualityResult === 'failed' && !row.completed">{{ row.status }}</span>
+                <app-stage-dots [request]="row.flow" />
+                <span [class.done]="row.request.completed" [class.failed]="row.request.qualityResult === 'failed' && !row.request.completed">{{ row.request.status }}</span>
               </div>
             </td>
             <td>
               @if (row.request.eta) {
                 <div class="eta">
                   <span class="num">{{ row.request.eta | arDate: 'short' }}</span>
-                  @if (row.delay > 0 && !row.completed) {
-                    <span class="badge badge--danger num">+{{ row.delay }} يوم</span>
+                  @if (row.request.etaDelayDays > 0 && !row.request.completed) {
+                    <span class="badge badge--danger num">+{{ row.request.etaDelayDays }} يوم</span>
                   }
                 </div>
               } @else {
                 <span class="subtle">—</span>
               }
             </td>
-            <td style="width: 140px"><app-progress-bar [value]="row.progress" /></td>
+            <td style="width: 140px"><app-progress-bar [value]="row.request.progress" /></td>
           </tr>
         } @empty {
-          <tr>
-            <td colspan="9"><app-empty-state icon="cart" title="لا توجد طلبات مطابقة" text="غيّر المرشحات أو افتح سجل شراء مستقل." /></td>
-          </tr>
+          @if (list.answered()) {
+            <tr>
+              <td colspan="9"><app-empty-state icon="cart" title="لا توجد طلبات مطابقة" text="غيّر المرشحات أو افتح سجل شراء مستقل." /></td>
+            </tr>
+          }
         }
       </tbody>
     </table>
   </div>
+  <app-pager [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
 <app-modal [(open)]="creating" title="سجل شراء مستقل" subtitle="شراء مباشر غير مرتبط بأي مشروع" width="520px">

@@ -11,6 +11,7 @@ import {
 } from '@domain/models';
 import { addDays, isContactOverdue, todayIso } from '@domain/rules';
 import { Icon } from '@shared/ui/icon/icon';
+import { SupplierPicker } from '../shared/supplier-picker';
 
 /**
  * RFQ follow-up: which suppliers were contacted, when and how, and when each one is
@@ -18,7 +19,7 @@ import { Icon } from '@shared/ui/icon/icon';
  */
 @Component({
   selector: 'app-contacts-panel',
-  imports: [Icon],
+  imports: [Icon, SupplierPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="summary">
@@ -85,12 +86,7 @@ import { Icon } from '@shared/ui/icon/icon';
     </div>
 
     <div class="add">
-      <select class="select input--sm" [value]="supplierId()" (change)="supplierId.set($any($event.target).value)">
-        <option value="">المورد الذي تم التواصل معه...</option>
-        @for (s of available(); track s.id) {
-          <option [value]="s.id">{{ s.name }} — {{ s.category }}</option>
-        }
-      </select>
+      <app-supplier-picker [value]="supplierId()" emptyLabel="المورد الذي تم التواصل معه..." [small]="true" [exclude]="used()" (picked)="supplierId.set($event)" />
       <label class="mini">
         <span>تاريخ التواصل</span>
         <input class="input input--sm" type="date" [value]="contactedAt()" (change)="contactedAt.set($any($event.target).value || today)" />
@@ -190,10 +186,8 @@ export class ContactsPanel {
   protected readonly expected = signal(addDays(this.today, 3));
   protected readonly note = signal('');
 
-  protected readonly available = computed(() => {
-    const used = new Set(this.request().contacts.map((c) => c.supplierId));
-    return this.suppliers.sorted().filter((s) => !used.has(s.id));
-  });
+  /** Suppliers already contacted are not offered again. */
+  protected readonly used = computed(() => this.request().contacts.map((entry) => entry.supplierId));
 
   protected readonly stats = computed(() => {
     const contacts = this.request().contacts;

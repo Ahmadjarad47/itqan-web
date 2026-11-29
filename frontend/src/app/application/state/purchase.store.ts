@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import {
   Attachment,
   EntityId,
@@ -10,6 +10,7 @@ import {
   SupplierContact,
   SupplierQuote,
 } from '@domain/models';
+import { PurchaseListFilter, PurchaseListPage, PurchaseSummary } from '@domain/ports/purchase-list';
 import { PurchaseDraft, PurchaseRepository } from '@domain/ports/repositories';
 import { AttachmentStore } from './attachment.store';
 import { RemoteEntityStore } from './entity-store';
@@ -33,6 +34,28 @@ export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDr
   });
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => b.number.localeCompare(a.number)));
+
+  /** Goes up after every change, here or by someone else: the list reads its page and figures again. */
+  readonly revision = signal(0);
+
+  /** One page of list rows from the server. They are summaries, so they are not remembered. */
+  search(filter: PurchaseListFilter, page: number, pageSize: number): Promise<PurchaseListPage> {
+    return (this.repository as PurchaseRepository).search(filter, page, pageSize);
+  }
+
+  summary(): Promise<PurchaseSummary> {
+    return (this.repository as PurchaseRepository).summary();
+  }
+
+  override async syncOne(id: EntityId, action: 'created' | 'updated' | 'deleted'): Promise<void> {
+    await super.syncOne(id, action);
+    this.revision.update((n) => n + 1);
+  }
+
+  protected override reportsChanged(): void {
+    this.revision.update((n) => n + 1);
+    super.reportsChanged();
+  }
 
   /** A standalone or supply request; the server numbers it (PR-<year>-NNN). */
   create(data: NewPurchase): Promise<PurchaseRequest> {

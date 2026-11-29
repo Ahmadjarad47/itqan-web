@@ -14,6 +14,7 @@ import {
   SupplierQuote,
   Unit,
 } from '@domain/models';
+import { PurchaseListFilter, PurchaseListPage, PurchaseSegment, PurchaseSummary } from '@domain/ports/purchase-list';
 import { PurchaseDraft, PurchaseRepository, PurchaseStageChange } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { HttpRepository, ifMatch } from '../http-repository';
@@ -76,6 +77,16 @@ interface PurchaseDto {
   customFields?: Record<string, CustomFieldValue> | null;
 }
 
+/** The server's query for each tab of the list. */
+const SEGMENT_QUERY: Record<PurchaseSegment, Record<string, string>> = {
+  all: {},
+  quotes: { state: 'awaiting-quotes' },
+  incoming: { state: 'incoming' },
+  delayed: { state: 'late' },
+  completed: { state: 'completed' },
+  standalone: { withoutProject: 'true' },
+};
+
 const toKebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const toCamel = (key: string) => key.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
@@ -84,6 +95,19 @@ export class HttpPurchaseRepository extends HttpRepository<PurchaseRequest, Purc
   protected readonly path = '/purchases';
   // The list carries every record in full (one call, `?view=full`).
   protected override readonly fullList = true;
+
+  async search(filter: PurchaseListFilter, page: number, pageSize: number): Promise<PurchaseListPage> {
+    const params = new URLSearchParams({ ...SEGMENT_QUERY[filter.segment], page: String(page), pageSize: String(pageSize) });
+    if (filter.q.trim()) params.set('q', filter.q.trim());
+    if (filter.projectId) params.set('projectId', filter.projectId);
+    if (filter.involving) params.set('involving', filter.involving);
+    if (filter.awardedTo) params.set('supplierId', filter.awardedTo);
+    return firstValueFrom(this.http.get<PurchaseListPage>(this.url(`?${params}`)));
+  }
+
+  summary(): Promise<PurchaseSummary> {
+    return firstValueFrom(this.http.get<PurchaseSummary>(this.url('/summary')));
+  }
 
   protected fromDto(dto: PurchaseDto): PurchaseRequest {
     return {
