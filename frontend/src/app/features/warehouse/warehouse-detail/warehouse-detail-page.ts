@@ -1,19 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { WarehouseReportsQuery } from '@application/queries/warehouse-reports.query';
 import { InventoryStore } from '@application/state/inventory.store';
+import { PagedQuery } from '@application/state/paged-query';
 import { EmployeeStore } from '@application/state/organization.store';
 import { CatalogOptionStore, WarehouseStore } from '@application/state/warehouse.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, Shelf, UNIT_LABELS } from '@domain/models';
-import { stockLevel } from '@domain/rules';
+import { ShelfUsage, WarehouseStockFilter, WarehouseStockRow } from '@domain/ports/warehouse-stock';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { StatCard } from '@shared/ui/stat-card/stat-card';
 import { MovementLog } from '../shared/movement-log';
 import { WarehouseFormDialog } from '../shared/warehouse-form-dialog';
@@ -24,7 +26,7 @@ type Tab = 'items' | 'shelves' | 'movements' | 'reports';
 /** One warehouse: shelves, items with their quantities, movement log and reports. */
 @Component({
   selector: 'app-warehouse-detail-page',
-  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, MovementLog, WarehouseReports, WarehouseFormDialog],
+  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, MovementLog, WarehouseReports, WarehouseFormDialog, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warehouse-detail-page.html',
   styleUrls: ['../shared/warehouse-common.scss', './warehouse-detail-page.scss'],
@@ -41,15 +43,8 @@ export class WarehouseDetailPage {
 
   readonly warehouseId = input.required<string>();
 
-  constructor() {
-    this.reports.watch();
-  }
-
   protected readonly unitLabels = UNIT_LABELS;
   protected readonly tab = signal<Tab>('items');
-  protected readonly shelfFilter = signal<string>('');
-  protected readonly includeChildren = signal(true);
-  protected readonly search = signal('');
   protected readonly editing = signal(false);
   protected readonly addingChild = signal(false);
 
@@ -65,45 +60,64 @@ export class WarehouseDetailPage {
   protected readonly children = computed(() => this.warehouses.children(this.warehouseId()));
   protected readonly manager = computed(() => this.employees.find(this.warehouse()?.managerId));
   protected readonly summary = computed(() => this.reports.summaries().get(this.warehouseId()));
-  protected readonly scope = computed<ReadonlySet<EntityId>>(() =>
-    this.includeChildren() ? this.warehouses.subtreeIds(this.warehouseId()) : new Set([this.warehouseId()]),
+
+  /** What is stored here as the server filters and pages it: one row per card and place. */
+  protected readonly stock = new PagedQuery<WarehouseStockFilter & { warehouseId: EntityId }, WarehouseStockRow>(
+    { warehouseId: '', includeChildren: true, shelfId: '', q: '' },
+    50,
+    async (filter, page, size) => {
+      const result = await this.warehouses.stockPage(filter.warehouseId, filter, page, size);
+      // A late reply to an older filter must not replace the value of the shown one.
+      if (filter === this.stock.filter()) this.stockValue.set(result.stockValue);
+      return result;
+    },
   );
+  /** The value of every matching row, on all pages. */
+  protected readonly stockValue = signal(0);
 
-  /** Items stored here, one row per item and shelf. */
-  protected readonly stockRows = computed(() => {
-    const scope = this.scope();
-    const term = this.search().trim().toLowerCase();
-    const rows = [];
-    for (const material of this.inventory.sorted()) {
-      if (term && !`${material.name} ${material.code}`.toLowerCase().includes(term)) continue;
-      for (const location of material.locations) {
-        if (!scope.has(location.warehouseId)) continue;
-        if (this.shelfFilter() && (location.shelfId ?? '') !== this.shelfFilter()) continue;
-        rows.push({
-          material,
-          location,
-          place: this.warehouses.locationLabel(location.warehouseId, location.shelfId),
-          value: location.quantity * material.unitCost,
-          level: stockLevel(material.stock, material.minStock, material.maxStock),
-        });
+  private readonly usage = signal<readonly ShelfUsage[]>([]);
+  protected readonly shelfStats = computed(() => new Map(this.usage().map((u) => [u.shelfId, u] as const)));
+
+  constructor() {
+    this.reports.watch();
+
+    // Opening a warehouse (this screen is reused from one to another) reads its first page at once.
+    effect(() => {
+      const warehouseId = this.warehouseId();
+      untracked(() => {
+        this.stockValue.set(0);
+        this.usage.set([]);
+        this.stock.patch({ warehouseId, shelfId: '', q: '' });
+        void this.readUsage(warehouseId);
+      });
+    });
+
+    // Whenever the inventory changes (here or by someone else) the shown page and the shelves are read again, at most once a second.
+    let seen: number | undefined;
+    effect((onCleanup) => {
+      const revision = this.inventory.revision();
+      if (seen === undefined) {
+        seen = revision;
+        return;
       }
-    }
-    return rows;
-  });
+      const timer = setTimeout(
+        () =>
+          untracked(() => {
+            seen = revision;
+            void this.stock.reload();
+            void this.readUsage(this.warehouseId());
+          }),
+        1000,
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+    inject(DestroyRef).onDestroy(() => this.stock.destroy());
+  }
 
-  protected readonly shelfStats = computed(() => {
-    const map = new Map<string, { items: number; quantity: number }>();
-    for (const material of this.inventory.all()) {
-      for (const l of material.locations) {
-        if (l.warehouseId !== this.warehouseId() || !l.shelfId) continue;
-        const s = map.get(l.shelfId) ?? { items: 0, quantity: 0 };
-        map.set(l.shelfId, { items: s.items + (l.quantity > 0 ? 1 : 0), quantity: s.quantity + l.quantity });
-      }
-    }
-    return map;
-  });
-
-  protected readonly stockValue = computed(() => this.stockRows().reduce((s, r) => s + r.value, 0));
+  private async readUsage(warehouseId: EntityId): Promise<void> {
+    const usage = await this.warehouses.shelfUsage(warehouseId).catch(() => []);
+    if (warehouseId === this.warehouseId()) this.usage.set(usage);
+  }
 
   protected openShelf(shelf: Shelf | null = null): void {
     this.shelfEditing.set(shelf);
@@ -149,11 +163,6 @@ export class WarehouseDetailPage {
   protected async removeWarehouse(): Promise<void> {
     const w = this.warehouse();
     if (!w) return;
-    const hasStock = this.inventory.all().some((m) => m.locations.some((l) => l.warehouseId === w.id && l.quantity > 0));
-    if (hasStock) {
-      this.toast.warning('لا يمكن حذف المستودع', 'يحتوي على أرصدة؛ انقلها إلى مستودع آخر أولاً');
-      return;
-    }
     const ok = await this.confirm.ask({
       title: 'حذف المستودع',
       message: `سيتم حذف «${w.name}» ورفوفه، وتنتقل المستودعات التابعة له إلى المستوى الأعلى.`,
@@ -161,7 +170,8 @@ export class WarehouseDetailPage {
       danger: true,
     });
     if (!ok) return;
-    this.warehouses.remove(w.id);
+    // The server refuses a warehouse that holds stock or has movements; the store then shows why and keeps it.
+    if (!(await this.warehouses.remove(w.id))) return;
     this.toast.success('تم حذف المستودع', w.name);
     void this.router.navigate(['/warehouse/dashboard']);
   }

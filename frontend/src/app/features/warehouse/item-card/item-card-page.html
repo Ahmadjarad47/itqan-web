@@ -111,16 +111,19 @@
             <p class="card__subtitle">الدخول والخروج والمناقلة والإتلاف مع رقم المرجع وسعر الوحدة عند كل عملية — مسحوب من شاشة حركة المستودع</p>
           </div>
           <div class="row no-print">
-            <select class="select input--sm" (change)="historyType.set($any($event.target).value)">
+            <select class="select input--sm" (change)="history.patch({ type: $any($event.target).value })">
               <option value="">كل العمليات</option>
               @for (t of historyTypes; track t) {
-                <option [value]="t">{{ movementLabels[t] }}</option>
+                <option [value]="t" [selected]="history.filter().type === t">{{ movementLabels[t] }}</option>
               }
             </select>
-            <button type="button" class="btn btn--sm btn--ghost" (click)="exportHistory()"><app-icon name="download" [size]="14" /> CSV</button>
+            <button type="button" class="btn btn--sm btn--ghost" [disabled]="exporting()" (click)="exportHistory()"><app-icon name="download" [size]="14" /> CSV</button>
           </div>
         </div>
-        <div class="table-wrap">
+        @if (history.error(); as error) {
+          <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }} <button type="button" class="btn btn--sm" (click)="history.reload()">إعادة المحاولة</button></p>
+        }
+        <div class="table-wrap" [style.opacity]="history.loading() ? 0.6 : 1" [attr.aria-busy]="history.loading()">
           <table class="table ledger">
             <thead>
               <tr>
@@ -136,7 +139,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (r of history(); track r.movementId) {
+              @for (r of historyRows(); track r.movementId) {
                 <tr>
                   <td class="num nowrap">{{ r.date | arDate }}</td>
                   <td>
@@ -163,11 +166,12 @@
                   <td class="num">{{ r.balanceValue | money }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="9">@if (ledgerLoading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="clock" title="لا توجد حركات بعد" />}</td></tr>
+                <tr><td colspan="9">@if (!history.answered()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="clock" title="لا توجد حركات" />}</td></tr>
               }
             </tbody>
           </table>
         </div>
+        <app-pager [page]="history.page()" [pageSize]="history.pageSize" [total]="history.total()" (pageChange)="history.goTo($event)" />
       </section>
     }
 
@@ -234,7 +238,7 @@
               <table class="table">
                 <thead><tr><th>التاريخ</th><th>المرجع</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ</th></tr></thead>
                 <tbody>
-                  @for (p of purchases(); track p.movementId) {
+                  @for (p of bought.items(); track p.movementId) {
                     <tr>
                       <td class="num">{{ p.date | arDate }}</td>
                       <td class="ltr muted">{{ p.documentNo || p.reference }}</td>
@@ -246,6 +250,7 @@
                 </tbody>
               </table>
             </div>
+            <app-pager [page]="bought.page()" [pageSize]="bought.pageSize" [total]="bought.total()" (pageChange)="bought.goTo($event)" />
 
             <h4 class="section-title">الدفعات المتبقية في المخزون {{ m.costMethod === 'average' ? '(مقيّمة بالمتوسط)' : '(ترتيب الصرف FIFO)' }}</h4>
             <div class="table-wrap">
@@ -377,6 +382,8 @@
       <button type="button" class="btn btn--primary" [disabled]="!placeWarehouse()" (click)="savePlace()"><app-icon name="check" [size]="16" /> إضافة</button>
     </ng-container>
   </app-modal>
+} @else if (opening()) {
+  <p class="loading-note" role="status">جارٍ تحميل البطاقة…</p>
 } @else {
   <app-empty-state icon="package" title="البطاقة غير موجودة" />
 }

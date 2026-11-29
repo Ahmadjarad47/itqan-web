@@ -32,6 +32,7 @@ describe('WarehouseReportsQuery', () => {
     data.set({
       totals: {} as never,
       warehouses: [],
+      alertCounts: { danger: 40, warning: 1, info: 0 },
       alerts: [
         { kind: 'stock-empty', tone: 'danger', title: 'نفد المخزون', text: 'صاج — 0 / 10', materialId: 'm1', requisitionId: null },
         { kind: 'expiring', tone: 'warning', title: 'تنتهي صلاحيته خلال 5 يوم', text: 'غراء — 2', materialId: 'm2', requisitionId: null },
@@ -47,8 +48,14 @@ describe('WarehouseReportsQuery', () => {
     expect(new Set(alerts.map((a) => a.id)).size).toBe(3);
   });
 
+  it("takes the alert counts from the server, which counts more than it sends", () => {
+    expect(query.alertCounts()).toEqual({ danger: 0, warning: 0, info: 0, all: 0 });
+    data.set({ totals: {} as never, warehouses: [], alerts: [], alertCounts: { danger: 300, warning: 20, info: 4 } });
+    expect(query.alertCounts()).toEqual({ danger: 300, warning: 20, info: 4, all: 324 });
+  });
+
   it('adds the root warehouses only (their summaries already include the sub-warehouses)', () => {
-    data.set({ totals: {} as never, alerts: [], warehouses: [summary('root', 5, 2), summary('child', 3, 1), summary('other', 1, 1)] });
+    data.set({ totals: {} as never, alerts: [], alertCounts: { danger: 0, warning: 0, info: 0 }, warehouses: [summary('root', 5, 2), summary('child', 3, 1), summary('other', 1, 1)] });
     expect(query.flow()).toEqual({ inCount: 6, outCount: 3 });
     expect(query.summaries().get('child')?.inCount).toBe(3);
   });

@@ -96,6 +96,9 @@
       } @empty {
         <app-empty-state icon="check-circle" title="لا توجد تنبيهات" />
       }
+      @if (hiddenAlerts() > 0) {
+        <p class="subtle alert-more">و<span class="num">{{ hiddenAlerts() }}</span> تنبيه آخر: تُعرض أول التنبيهات من كل نوع.</p>
+      }
     </div>
   </section>
 </div>

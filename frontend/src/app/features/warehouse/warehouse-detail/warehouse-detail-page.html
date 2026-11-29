@@ -59,32 +59,35 @@
           <div class="toolbar">
             <div class="search-box">
               <app-icon name="search" [size]="16" />
-              <input class="input input--sm" placeholder="بحث بالرمز أو الاسم" [value]="search()" (input)="search.set($any($event.target).value)" />
+              <input class="input input--sm" placeholder="بحث بالرمز أو الاسم" [value]="stock.filter().q" (input)="stock.patch({ q: $any($event.target).value }, { debounce: true })" />
             </div>
-            <select class="select input--sm" (change)="shelfFilter.set($any($event.target).value)">
+            <select class="select input--sm" (change)="stock.patch({ shelfId: $any($event.target).value })">
               <option value="">كل الرفوف</option>
               @for (sh of w.shelves; track sh.id) {
-                <option [value]="sh.id">{{ sh.code }}{{ sh.name ? ' — ' + sh.name : '' }}</option>
+                <option [value]="sh.id" [selected]="stock.filter().shelfId === sh.id">{{ sh.code }}{{ sh.name ? ' — ' + sh.name : '' }}</option>
               }
             </select>
             @if (children().length) {
-              <label class="checkbox"><input type="checkbox" [checked]="includeChildren()" (change)="includeChildren.set($any($event.target).checked)" /> يشمل المستودعات التابعة</label>
+              <label class="checkbox"><input type="checkbox" [checked]="stock.filter().includeChildren" (change)="stock.patch({ includeChildren: $any($event.target).checked })" /> يشمل المستودعات التابعة</label>
             }
           </div>
-          <span class="subtle">القيمة: <strong class="num">{{ stockValue() | money }}</strong></span>
+          <span class="subtle">قيمة كل النتائج: <strong class="num">{{ stockValue() | money }}</strong></span>
         </div>
-        <div class="table-wrap">
+        @if (stock.error(); as error) {
+          <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }} <button type="button" class="btn btn--sm" (click)="stock.reload()">إعادة المحاولة</button></p>
+        }
+        <div class="table-wrap" [style.opacity]="stock.loading() ? 0.6 : 1" [attr.aria-busy]="stock.loading()">
           <table class="table">
             <thead>
               <tr><th>العنصر</th><th>الموقع (المستودع · الرف)</th><th>الكمية</th><th>تكلفة الوحدة</th><th>القيمة</th><th>حالة البطاقة</th></tr>
             </thead>
             <tbody>
-              @for (r of stockRows(); track r.material.id + r.location.warehouseId + r.location.shelfId) {
-                <tr class="clickable" [routerLink]="['/warehouse/items', r.material.id]">
-                  <td><div class="title"><strong>{{ r.material.name }}</strong><span class="code">{{ r.material.code }}</span></div></td>
-                  <td class="muted">{{ r.place }}</td>
-                  <td class="num"><strong>{{ r.location.quantity | num }}</strong> {{ unitLabels[r.material.unit] }}</td>
-                  <td class="num">{{ r.material.unitCost | money }}</td>
+              @for (r of stock.items(); track r.materialId + r.warehouseId + r.shelfId) {
+                <tr class="clickable" [routerLink]="['/warehouse/items', r.materialId]">
+                  <td><div class="title"><strong>{{ r.name }}</strong><span class="code">{{ r.code }}</span></div></td>
+                  <td class="muted">{{ warehouses.locationLabel(r.warehouseId, r.shelfId) }}</td>
+                  <td class="num"><strong>{{ r.quantity | num }}</strong> {{ unitLabels[r.unit] }}</td>
+                  <td class="num">{{ r.unitCost | money }}</td>
                   <td class="num">{{ r.value | money }}</td>
                   <td>
                     @switch (r.level) {
@@ -96,11 +99,14 @@
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="6"><app-empty-state icon="package" title="لا توجد عناصر في هذا المستودع" /></td></tr>
+                @if (stock.answered()) {
+                  <tr><td colspan="6"><app-empty-state icon="package" title="لا توجد عناصر مطابقة في هذا المستودع" /></td></tr>
+                }
               }
             </tbody>
           </table>
         </div>
+        <app-pager [page]="stock.page()" [pageSize]="stock.pageSize" [total]="stock.total()" (pageChange)="stock.goTo($event)" />
       </section>
     }
     @case ('shelves') {

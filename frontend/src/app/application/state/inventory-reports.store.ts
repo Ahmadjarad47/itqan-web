@@ -5,6 +5,7 @@ import {
   CriticalItem,
   ExpiringLot,
   InventoryDashboard,
+  HistoryFilter,
   InventoryReportsGateway,
   MaterialLedger,
   MovingItem,
@@ -139,6 +140,11 @@ export class InventoryReportsStore {
       }
       untracked(() => this.refresh());
     });
+  }
+
+  /** One page of a card's history, for a screen that pages it itself. */
+  history(materialId: EntityId, filter: HistoryFilter, page: number, pageSize: number) {
+    return this.gateway.history(materialId, filter, page, pageSize);
   }
 
   /** One page of the cards under their minimum, for a screen that pages them itself. */

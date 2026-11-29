@@ -1,4 +1,5 @@
 import { RequisitionFilter, RequisitionPage } from '@domain/ports/requisition-board';
+import { ShelfUsage, WarehouseStockFilter, WarehouseStockPage } from '@domain/ports/warehouse-stock';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { RequisitionCounts } from '@domain/ports/repositories';
 import { CatalogList, CatalogOption, EntityId, IsoDate, Requisition, RequisitionLine, RequisitionStatus, Shelf, Warehouse } from '@domain/models';
@@ -21,6 +22,15 @@ export interface WarehouseTreeRow {
 @Injectable({ providedIn: 'root' })
 export class WarehouseStore extends RemoteEntityStore<Warehouse, WarehouseDraft> {
   protected readonly repository = inject(WarehouseRepository);
+
+  /** What a warehouse holds is read from the server a page at a time. */
+  stockPage(id: EntityId, filter: WarehouseStockFilter, page: number, pageSize: number): Promise<WarehouseStockPage> {
+    return (this.repository as WarehouseRepository).stock(id, filter, page, pageSize);
+  }
+
+  shelfUsage(id: EntityId): Promise<ShelfUsage[]> {
+    return (this.repository as WarehouseRepository).shelfUsage(id);
+  }
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
 

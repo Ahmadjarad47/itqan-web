@@ -1,6 +1,8 @@
+import { HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { EntityId, Shelf, Warehouse } from '@domain/models';
 import { WarehouseDraft, WarehouseRepository } from '@domain/ports/repositories';
+import { ShelfUsage, WarehouseStockFilter, WarehouseStockPage, WarehouseStockRow } from '@domain/ports/warehouse-stock';
 import { firstValueFrom } from 'rxjs';
 import { HttpRepository, ifMatch } from '../http-repository';
 
@@ -44,6 +46,20 @@ export class HttpWarehouseRepository extends HttpRepository<Warehouse, Warehouse
 
   protected toUpdate(w: Warehouse): unknown {
     return { code: w.code, name: w.name, address: w.address, phones: w.phones, managerId: w.managerId, parentId: w.parentId };
+  }
+
+  async stock(id: EntityId, filter: WarehouseStockFilter, page: number, pageSize: number): Promise<WarehouseStockPage> {
+    let params = new HttpParams().set('includeChildren', filter.includeChildren).set('page', page).set('pageSize', pageSize);
+    if (filter.shelfId) params = params.set('shelfId', filter.shelfId);
+    if (filter.q.trim()) params = params.set('q', filter.q.trim());
+    const reply = await firstValueFrom(
+      this.http.get<{ stockValue: number; page: { items: WarehouseStockRow[]; page: number; pageSize: number; total: number } }>(this.url(`/${id}/stock`), { params }),
+    );
+    return { ...reply.page, stockValue: reply.stockValue };
+  }
+
+  shelfUsage(id: EntityId): Promise<ShelfUsage[]> {
+    return firstValueFrom(this.http.get<ShelfUsage[]>(this.url(`/${id}/shelves/usage`)));
   }
 
   async addShelf(w: Warehouse, shelf: Omit<Shelf, 'id'>): Promise<Warehouse> {

@@ -4,6 +4,7 @@ import { AuthorizationService } from '@application/auth/authorization.service';
 import { AttachmentStore } from '@application/state/attachment.store';
 import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { InventoryStore } from '@application/state/inventory.store';
+import { PagedQuery } from '@application/state/paged-query';
 import { CatalogOptionStore, WarehouseStore } from '@application/state/warehouse.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
@@ -22,7 +23,7 @@ import {
   Unit,
   UNIT_LABELS,
 } from '@domain/models';
-import { LedgerRow } from '@domain/ports/inventory-reports.gateway';
+import { HistoryFilter, LedgerRow } from '@domain/ports/inventory-reports.gateway';
 import { previewIssueCost, sellingPrice, stockLevel, suggestedSupply, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
@@ -31,8 +32,10 @@ import { FileDrop } from '@shared/ui/file-drop/file-drop';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { StatCard } from '@shared/ui/stat-card/stat-card';
 import { downloadCsv } from '../shared/csv';
+import { readAllPages } from '../shared/export-pages';
 import { LocationPicker } from '../shared/location-picker';
 
 type Tab = 'info' | 'locations' | 'history' | 'pricing';
@@ -51,7 +54,7 @@ interface EditDraft {
 /** Product card: data, locations, history (سجل العنصر), cost and selling price. */
 @Component({
   selector: 'app-item-card-page',
-  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, FileDrop, AttachmentList, LocationPicker, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, FileDrop, AttachmentList, LocationPicker, MoneyPipe, NumPipe, ArDatePipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-card-page.html',
   styleUrls: ['../shared/warehouse-common.scss', './item-card-page.scss'],
@@ -79,7 +82,7 @@ export class ItemCardPage {
   protected readonly historyTypes: StockMovementType[] = ['receipt', 'issue', 'transfer', 'writeoff', 'consumption', 'adjustment'];
 
   protected readonly tab = signal<Tab>('info');
-  protected readonly historyType = signal<StockMovementType | ''>('');
+  protected readonly exporting = signal(false);
   protected readonly pricingOpen = signal(false);
   protected readonly previewQty = signal(0);
 
@@ -117,15 +120,13 @@ export class ItemCardPage {
     return m ? suggestedSupply(m) : 0;
   });
 
-  /** History rows, newest first (the ledger runs oldest first). */
-  protected readonly history = computed(() => {
-    const rows = this.ledger()?.rows ?? [];
-    const type = this.historyType();
-    return [...rows]
-      .filter((r) => !type || r.type === type)
-      .reverse()
-      .map((row) => ({ ...row, place: this.warehouses.locationLabel(row.warehouseId, row.shelfId) }));
-  });
+  /** The card's history and its purchases, a page at a time, newest first. Read when their part of the screen is shown. */
+  protected readonly history = this.historyQuery({ type: '', incoming: false });
+  protected readonly bought = this.historyQuery({ type: '', incoming: true });
+  protected readonly historyRows = computed(() => this.history.items().map((row) => this.withPlace(row)));
+
+  /** True until the card has been looked for on the server: only then is it «not found». */
+  protected readonly opening = signal(true);
 
   protected readonly locations = computed(() =>
     (this.material()?.locations ?? []).map((location) => ({
@@ -136,7 +137,6 @@ export class ItemCardPage {
     })),
   );
 
-  protected readonly purchases = computed(() => (this.ledger()?.rows ?? []).filter((r) => r.quantity > 0 && r.type !== 'transfer'));
   protected readonly issuePreview = computed(() => {
     const ledger = this.ledger();
     const m = this.material();
@@ -154,7 +154,35 @@ export class ItemCardPage {
       const id = this.materialId();
       untracked(() => void report.load(id));
     });
-    inject(DestroyRef).onDestroy(() => report.detach());
+    this.follow(this.history, () => this.tab() === 'history');
+    this.follow(this.bought, () => this.tab() === 'pricing' && this.pricingOpen());
+    inject(DestroyRef).onDestroy(() => {
+      report.detach();
+      this.history.destroy();
+      this.bought.destroy();
+    });
+  }
+
+  private historyQuery(filter: HistoryFilter) {
+    return new PagedQuery<HistoryFilter & { materialId: EntityId }, LedgerRow>({ ...filter, materialId: '' }, 50, (f, page, size) =>
+      this.reports.history(f.materialId, f, page, size),
+    );
+  }
+
+  /** While its part is shown: the first page of another card at once; the same page again after the inventory changed. */
+  private follow(list: ReturnType<ItemCardPage['historyQuery']>, shown: () => boolean): void {
+    effect((onCleanup) => {
+      const materialId = this.materialId();
+      this.inventory.revision();
+      if (!shown()) return;
+      const other = untracked(() => list.filter().materialId !== materialId);
+      const timer = setTimeout(() => untracked(() => (other ? list.patch({ materialId }) : void list.reload())), other ? 0 : 500);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  private withPlace(row: LedgerRow) {
+    return { ...row, place: this.warehouses.locationLabel(row.warehouseId, row.shelfId) };
   }
 
   /** An outgoing row sold above its cost shows the cost under the price (the ledger's price is the selling price when one was set). */
@@ -221,11 +249,22 @@ export class ItemCardPage {
   }
 
   private readonly fileRevision = inject(AttachmentStore).revision;
-  private readonly loadFiles = effect(() => {
+  private readonly missing = computed(() => !this.material());
+  /** The card may not be among those the app holds (or a full reload may have dropped it): it is read, then its files. */
+  private readonly loadCard = effect(() => {
     const id = this.materialId();
     this.fileRevision();
-    untracked(() => void this.inventory.loadFiles(id));
+    this.missing();
+    untracked(() => void this.openCard(id));
   });
+
+  private async openCard(id: EntityId): Promise<void> {
+    if (!this.inventory.find(id)) this.opening.set(true);
+    const card = await this.inventory.ensure(id);
+    if (id !== this.materialId()) return;
+    this.opening.set(false);
+    if (card) await this.inventory.loadFiles(id);
+  }
 
   protected async addFiles(files: readonly Attachment[]): Promise<void> {
     await this.inventory.addSpecFiles(this.materialId(), files);
@@ -288,12 +327,19 @@ export class ItemCardPage {
     this.inventory.removeEmptyLocation(this.materialId(), location.warehouseId, location.shelfId);
   }
 
-  protected exportHistory(): void {
+  /** Exports every row of the chosen operation, not only the shown page. */
+  protected async exportHistory(): Promise<void> {
+    if (this.exporting()) return;
     const m = this.material();
+    this.exporting.set(true);
+    const filter = this.history.filter();
+    const rows = await readAllPages((page) => this.reports.history(filter.materialId, filter, page, 200), this.toast, 'حركة');
+    this.exporting.set(false);
+    if (!rows) return;
     downloadCsv(
       `history-${m?.code ?? 'item'}`,
       ['التاريخ', 'العملية', 'الكمية', 'سعر الوحدة', 'المبلغ الإجمالي', 'الكمية المتبقية', 'متوسط تكلفة الوحدة', 'تكلفة المخزون المتبقي', 'المرجع', 'الموقع'],
-      this.history().map((r) => [
+      rows.map((row) => this.withPlace(row)).map((r) => [
         r.date,
         MOVEMENT_LABELS[r.type],
         r.quantity,

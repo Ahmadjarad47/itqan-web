@@ -54,6 +54,17 @@ export interface DashboardTotals {
   readonly expiringLots: number;
   readonly openRequisitions: number;
   readonly overdueRequisitions: number;
+  /** Cards with a balance. */
+  readonly inStock: number;
+  /** Supply requests that passed quality control and are not received yet. */
+  readonly awaitingReceipt: number;
+}
+
+/** How many alerts there are of each tone, over all of them. */
+export interface AlertCounts {
+  readonly danger: number;
+  readonly warning: number;
+  readonly info: number;
 }
 
 /** One warehouse with its sub-warehouses: cards on hand, quantity and value, and movements in the last 30 days. */
@@ -85,7 +96,9 @@ export interface InventoryAlert {
 export interface InventoryDashboard {
   readonly totals: DashboardTotals;
   readonly warehouses: readonly WarehouseSummary[];
+  /** Only the first alerts of each kind; `alertCounts` covers them all. */
   readonly alerts: readonly InventoryAlert[];
+  readonly alertCounts: AlertCounts;
 }
 
 /** A low or empty card with the quantity that refills it; `openRequestId` is set when a supply request is already open for it. */
@@ -150,6 +163,19 @@ export interface MaterialLedger {
   readonly lots: readonly LedgerLot[];
 }
 
+/** What a card's history is narrowed to. `incoming` keeps the quantities that entered the stock. */
+export interface HistoryFilter {
+  readonly type: StockMovementType | '';
+  readonly incoming: boolean;
+}
+
+export interface LedgerPage {
+  readonly items: readonly LedgerRow[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+
 export interface SuggestionPage {
   readonly items: readonly SupplySuggestion[];
   readonly page: number;
@@ -175,5 +201,7 @@ export abstract class InventoryReportsGateway {
   abstract supplySuggestions(filter: SuggestionFilter, page: number, pageSize: number): Promise<SuggestionPage>;
   abstract supplyRequests(filter: SupplyRequestFilter, page: number, pageSize: number): Promise<SupplyRequestPage>;
   abstract ledger(materialId: EntityId): Promise<MaterialLedger>;
+  /** One page of the ledger's rows, newest first. */
+  abstract history(materialId: EntityId, filter: HistoryFilter, page: number, pageSize: number): Promise<LedgerPage>;
   abstract similar(text: string): Promise<SimilarMaterial[]>;
 }

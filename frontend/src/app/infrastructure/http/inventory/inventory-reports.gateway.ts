@@ -4,6 +4,8 @@ import { EntityId } from '@domain/models';
 import {
   CriticalItem,
   ExpiringLot,
+  HistoryFilter,
+  LedgerPage,
   InventoryDashboard,
   InventoryReportsGateway,
   MaterialLedger,
@@ -64,6 +66,10 @@ export class HttpInventoryReportsGateway extends InventoryReportsGateway {
 
   ledger(materialId: EntityId): Promise<MaterialLedger> {
     return this.get(`/materials/${materialId}/ledger`);
+  }
+
+  history(materialId: EntityId, filter: HistoryFilter, page: number, pageSize: number): Promise<LedgerPage> {
+    return this.get(`/materials/${materialId}/history`, { type: filter.type, incoming: filter.incoming || null, page, pageSize });
   }
 
   similar(text: string): Promise<SimilarMaterial[]> {

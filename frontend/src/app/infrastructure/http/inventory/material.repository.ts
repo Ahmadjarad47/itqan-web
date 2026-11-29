@@ -47,6 +47,17 @@ export class HttpMaterialRepository extends HttpRepository<Material, MaterialDto
     return { ...dto, optionUsage: new Map(dto.optionUsage.map((u) => [u.optionId, u.cards])) };
   }
 
+  async byCode(code: string): Promise<Material | undefined> {
+    const params = new URLSearchParams({ view: 'full', code: code.trim(), pageSize: '1' });
+    const result = await firstValueFrom(this.http.get<PagedDto<MaterialDto>>(this.url(`?${params}`)));
+    return result.items.length ? this.fromDto(result.items[0]) : undefined;
+  }
+
+  async suggestedCode(categoryId: EntityId | null, natureId: EntityId | null): Promise<string> {
+    const params = new URLSearchParams({ ...(categoryId ? { categoryId } : {}), ...(natureId ? { natureId } : {}) });
+    return (await firstValueFrom(this.http.get<{ code: string }>(this.url(`/suggested-code?${params}`)))).code;
+  }
+
   protected fromDto(dto: MaterialDto): Material {
     return {
       id: dto.id,

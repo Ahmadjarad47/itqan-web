@@ -1,4 +1,5 @@
 import { RequisitionFilter, RequisitionPage } from './requisition-board';
+import { ShelfUsage, WarehouseStockFilter, WarehouseStockPage } from './warehouse-stock';
 import {
   Attachment,
   BomNode,
@@ -120,6 +121,10 @@ export abstract class MaterialRepository extends RemoteRepository<Material, Mate
   /** One page of cards, in full, as the server filters and sorts them. */
   abstract list(filter: MaterialFilter, page: number, pageSize: number): Promise<{ items: Material[]; page: number; pageSize: number; total: number }>;
   abstract summary(): Promise<MaterialSummary>;
+  /** The card with exactly this code, if any. */
+  abstract byCode(code: string): Promise<Material | undefined>;
+  /** The first free code for a new card of this category and nature. */
+  abstract suggestedCode(categoryId: EntityId | null, natureId: EntityId | null): Promise<string>;
   abstract addLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
   abstract removeLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
 }
@@ -305,6 +310,9 @@ export abstract class CompanyRepository {
 export type WarehouseDraft = Omit<Warehouse, 'id' | 'shelves' | 'createdAt' | 'version'>;
 
 export abstract class WarehouseRepository extends RemoteRepository<Warehouse, WarehouseDraft> {
+  /** One page of what the warehouse holds, one row per card and place. */
+  abstract stock(id: EntityId, filter: WarehouseStockFilter, page: number, pageSize: number): Promise<WarehouseStockPage>;
+  abstract shelfUsage(id: EntityId): Promise<ShelfUsage[]>;
   abstract addShelf(warehouse: Warehouse, shelf: Omit<Shelf, 'id'>): Promise<Warehouse>;
   abstract addShelfRange(warehouse: Warehouse, prefix: string, count: number): Promise<Warehouse>;
   abstract updateShelf(warehouse: Warehouse, shelfId: EntityId, changes: Omit<Shelf, 'id'>): Promise<Warehouse>;

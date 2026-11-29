@@ -32,7 +32,7 @@ export class WarehouseUseCase {
       // The server posts the receipt itself when this last stage closes (quantity, price and warehouse of the request).
       this.purchases.updateStage(request.id, 'warehouseReceipt', { done: true, date: input.date });
       await this.purchases.settled();
-      await this.inventory.reload();
+      await this.inventory.refresh(input.materialId);
       return isStageDone(this.purchases.find(request.id) ?? request, 'warehouseReceipt');
     }
     return !!(await this.inventory.receive(input));
@@ -40,12 +40,9 @@ export class WarehouseUseCase {
 
   /** Issues the prepared lines of a requisition from the places chosen; the server posts the stock and closes it. */
   async issueRequisition(requisitionId: EntityId, lines: readonly RequisitionIssueLine[], date: IsoDate = todayIso()): Promise<boolean> {
-    const issued = await this.requisitions.issue(
-      requisitionId,
-      date,
-      lines.filter((line) => line.quantity > 0),
-    );
-    if (issued) await this.inventory.reload();
+    const posted = lines.filter((line) => line.quantity > 0);
+    const issued = await this.requisitions.issue(requisitionId, date, posted);
+    if (issued) await Promise.all([...new Set(posted.map((line) => line.materialId))].map((id) => this.inventory.refresh(id)));
     return issued;
   }
 }

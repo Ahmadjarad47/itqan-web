@@ -69,9 +69,20 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
     return this.repository.summary();
   }
 
-  findByCode(code: string): Material | undefined {
-    const wanted = code.trim().toUpperCase();
-    return this.all().find((m) => m.code.toUpperCase() === wanted);
+  /** Asks the server: the card holding a code need not be one this screen has read. */
+  byCode(code: string): Promise<Material | undefined> {
+    return this.repository.byCode(code);
+  }
+
+  suggestedCode(categoryId: EntityId | null, natureId: EntityId | null): Promise<string> {
+    return this.repository.suggestedCode(categoryId, natureId);
+  }
+
+  /** Cards whose code contains the text (the server's search also reads names and notes, so its page is narrowed here). */
+  async withCodeLike(text: string): Promise<Material[]> {
+    const wanted = text.trim().toUpperCase();
+    const found = await this.page({ q: wanted, categoryId: '', natureId: '', warehouseId: '', level: '', sort: 'code' }, 1, 50);
+    return found.items.filter((m) => m.code.toUpperCase().includes(wanted));
   }
 
   /** Creates the card; the opening quantities become receipt movements on the server. */

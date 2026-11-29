@@ -1,10 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { WarehouseReportsQuery } from '@application/queries/warehouse-reports.query';
-import { InventoryStore } from '@application/state/inventory.store';
 import { EmployeeStore } from '@application/state/organization.store';
 import { WarehouseStore } from '@application/state/warehouse.store';
-import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { EntityId, Warehouse } from '@domain/models';
 import { WarehouseSummary } from '@domain/ports/inventory-reports.gateway';
@@ -27,9 +25,7 @@ import { WarehouseReports } from '../shared/warehouse-reports';
 })
 export class WarehouseDashboardPage {
   private readonly router = inject(Router);
-  private readonly inventory = inject(InventoryStore);
   private readonly reports = inject(WarehouseReportsQuery);
-  private readonly flows = inject(WarehouseUseCase);
   protected readonly warehouses = inject(WarehouseStore);
   protected readonly employees = inject(EmployeeStore);
 
@@ -68,12 +64,11 @@ export class WarehouseDashboardPage {
       warehouses: this.warehouses.all().length,
       shelves: this.warehouses.all().reduce((s, w) => s + w.shelves.length, 0),
       value: server?.stockValue ?? 0,
-      // The server's totals count every card; the screen shows only the cards that have stock.
-      items: this.inventory.all().filter((m) => m.stock > 0).length,
+      items: server?.inStock ?? 0,
       inCount: flow.inCount,
       outCount: flow.outCount,
       openRequisitions: server?.openRequisitions ?? 0,
-      awaitingReceipt: this.flows.awaitingReceipt().filter((r) => r.materialId).length,
+      awaitingReceipt: server?.awaitingReceipt ?? 0,
     };
   });
 
@@ -82,15 +77,10 @@ export class WarehouseDashboardPage {
     return this.reports.alerts().filter((a) => filter === 'all' || a.tone === filter);
   });
 
-  protected readonly alertCounts = computed(() => {
-    const all = this.reports.alerts();
-    return {
-      all: all.length,
-      danger: all.filter((a) => a.tone === 'danger').length,
-      warning: all.filter((a) => a.tone === 'warning').length,
-      info: all.filter((a) => a.tone === 'info').length,
-    };
-  });
+  protected readonly alertCounts = this.reports.alertCounts;
+
+  /** How many alerts of the chosen tone the server counted but did not send. */
+  protected readonly hiddenAlerts = computed(() => this.alertCounts()[this.alertFilter()] - this.alerts().length);
 
   protected openCreate(parentId: EntityId | null = null): void {
     this.parentForNew.set(parentId);

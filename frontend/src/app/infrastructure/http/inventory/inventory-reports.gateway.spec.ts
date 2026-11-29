@@ -38,6 +38,16 @@ describe('HttpInventoryReportsGateway', () => {
     expect((await suggestions).total).toBe(0);
   });
 
+  it("reads one page of a card's history and leaves empty filters out", async () => {
+    const all = gateway.history('m1', { type: '', incoming: false }, 1, 50);
+    expectGet('/api/v1/materials/m1/history', { page: '1', pageSize: '50' }).flush({ items: [], total: 0 });
+    await all;
+
+    const bought = gateway.history('m1', { type: 'receipt', incoming: true }, 2, 25);
+    expectGet('/api/v1/materials/m1/history', { type: 'receipt', incoming: 'true', page: '2', pageSize: '25' }).flush({ items: [], total: 30 });
+    expect((await bought).total).toBe(30);
+  });
+
   it('sends the warehouse and the period of each report, and leaves out a missing warehouse', async () => {
     const all = gateway.stagnant(null, 60);
     expectGet('/api/v1/inventory/reports/stagnant', { days: '60' }).flush([]);

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, model, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, model, output, signal, untracked, WritableSignal } from '@angular/core';
 import { InventoryReportsStore, Report } from '@application/state/inventory-reports.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { CatalogOptionStore, WarehouseStore } from '@application/state/warehouse.store';
@@ -17,7 +17,7 @@ import {
   UNIT_LABELS,
 } from '@domain/models';
 import { SimilarMaterial } from '@domain/ports/inventory-reports.gateway';
-import { generateItemCode, normalizeText, sellingPrice } from '@domain/rules';
+import { normalizeText, sellingPrice } from '@domain/rules';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
 import { FileDrop } from '@shared/ui/file-drop/file-drop';
@@ -122,16 +122,18 @@ export class ItemWizard {
   // Cards that look like the typed text: the server scores the names (and notes), once the typing paused.
   private readonly probeSearch = this.reports.similarSearch();
   private readonly nameSearch = this.reports.similarSearch();
-  protected readonly probeMatches = computed(() => this.matches(this.probeSearch, this.probe(), 0.5));
-  protected readonly nameMatches = computed(() => this.matches(this.nameSearch, this.name(), 0.6));
+  private readonly probeCodes = signal<readonly Material[]>([]);
+  private readonly nameCodes = signal<readonly Material[]>([]);
+  protected readonly probeMatches = computed(() => this.matches(this.probeSearch, this.probeCodes(), 0.5));
+  protected readonly nameMatches = computed(() => this.matches(this.nameSearch, this.nameCodes(), 0.6));
   protected readonly probeChecking = computed(() => this.probeSearch.loading() && !this.probeSearch.data());
 
   protected readonly category = computed(() => this.options.find(this.categoryId()));
   protected readonly nature = computed(() => this.options.find(this.natureId()));
-  protected readonly suggestedCode = computed(() =>
-    generateItemCode([this.category()?.code ?? '', this.nature()?.code ?? ''], this.inventory.all().map((m) => m.code)),
-  );
-  protected readonly codeTaken = computed(() => !!this.code().trim() && !!this.inventory.findByCode(this.code()));
+  /** From the server, which knows every code. */
+  protected readonly suggestedCode = signal('');
+  private readonly takenCode = signal('');
+  protected readonly codeTaken = computed(() => !!this.code().trim() && this.takenCode() === this.code().trim().toUpperCase());
 
   protected readonly openingTotal = computed(() => this.opening().reduce((s, r) => s + (r.quantity || 0), 0));
   protected readonly openingValue = computed(() => this.opening().reduce((s, r) => s + (r.quantity || 0) * (r.unitCost || 0), 0));
@@ -192,8 +194,32 @@ export class ItemWizard {
     effect(() => {
       if (this.open()) this.reset();
     });
-    this.search(this.probeSearch, () => this.probe());
-    this.search(this.nameSearch, () => this.name());
+    this.search(this.probeSearch, this.probeCodes, () => this.probe());
+    this.search(this.nameSearch, this.nameCodes, () => this.name());
+    effect((onCleanup) => {
+      if (!this.open()) return;
+      const categoryId = this.categoryId();
+      const natureId = this.natureId();
+      let stale = false;
+      onCleanup(() => (stale = true));
+      untracked(() => this.suggestedCode.set(''));
+      this.inventory.suggestedCode(categoryId, natureId).then(
+        (code) => !stale && this.suggestedCode.set(code),
+        () => undefined, // the code can still be typed by hand
+      );
+    });
+    effect((onCleanup) => {
+      const code = this.code().trim().toUpperCase();
+      if (!code) return;
+      const timer = setTimeout(() => {
+        // When the check cannot be made, the server still refuses a code that is taken when the card is saved.
+        this.inventory.byCode(code).then(
+          (card) => card && this.takenCode.set(code),
+          () => undefined,
+        );
+      }, SEARCH_DELAY_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // Keep the generated code in sync until the user switches to manual entry.
     effect(() => {
       const suggested = this.suggestedCode();
@@ -202,29 +228,36 @@ export class ItemWizard {
   }
 
   /** Asks the server for similar cards once the text stops changing (the server needs at least two letters). */
-  private search(report: Report<string, SimilarMaterial[]>, text: () => string): void {
+  private search(report: Report<string, SimilarMaterial[]>, codes: WritableSignal<readonly Material[]>, text: () => string): void {
     effect((onCleanup) => {
       const value = text().trim();
+      untracked(() => codes.set([]));
       if (normalizeText(value).length < 2) {
         untracked(() => report.clear());
         return;
       }
-      const timer = setTimeout(() => void report.load(value), SEARCH_DELAY_MS);
-      onCleanup(() => clearTimeout(timer));
+      let stale = false;
+      const timer = setTimeout(() => {
+        void report.load(value);
+        this.inventory.withCodeLike(value).then(
+          (found) => !stale && codes.set(found),
+          () => undefined,
+        );
+      }, SEARCH_DELAY_MS);
+      onCleanup(() => {
+        stale = true;
+        clearTimeout(timer);
+      });
     });
   }
 
   /** The server's similar cards, plus the cards whose code contains the text (the server compares names and notes only). */
-  private matches(report: Report<string, SimilarMaterial[]>, text: string, threshold: number) {
-    const probe = normalizeText(text);
-    if (probe.length < 2) return [];
+  private matches(report: Report<string, SimilarMaterial[]>, codes: readonly Material[], threshold: number) {
     const found = new Map<EntityId, { id: EntityId; code: string; name: string; score: number; material: Material | undefined }>();
     for (const s of report.data() ?? []) {
       if (s.score >= threshold) found.set(s.id, { ...s, material: this.inventory.find(s.id) });
     }
-    for (const m of this.inventory.all()) {
-      if (m.code.toLowerCase().includes(probe)) found.set(m.id, { id: m.id, code: m.code, name: m.name, score: 1, material: m });
-    }
+    for (const m of codes) found.set(m.id, { id: m.id, code: m.code, name: m.name, score: 1, material: m });
     return [...found.values()].sort((a, b) => b.score - a.score).slice(0, 6);
   }
 

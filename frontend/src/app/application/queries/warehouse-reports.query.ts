@@ -59,6 +59,12 @@ export class WarehouseReportsQuery {
 
   readonly alerts = computed<WarehouseAlert[]>(() => (this.report.data()?.alerts ?? []).map((alert, index) => this.toAlert(alert, index)));
 
+  /** Counted by the server over every alert, so they can be larger than the list. */
+  readonly alertCounts = computed(() => {
+    const counts = this.report.data()?.alertCounts ?? { danger: 0, warning: 0, info: 0 };
+    return { ...counts, all: counts.danger + counts.warning + counts.info };
+  });
+
   private toAlert(alert: InventoryAlert, index: number): WarehouseAlert {
     return {
       id: `${alert.kind}-${alert.materialId ?? alert.requisitionId ?? ''}-${index}`,
