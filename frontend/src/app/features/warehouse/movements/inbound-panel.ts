@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { CardLedgers } from '@application/state/card-ledgers';
+import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { PagedQuery } from '@application/state/paged-query';
+import { SupplyRequestRow } from '@domain/ports/supply-requests';
 import { MovementFilter, MovementGroup, MovementRow } from '@domain/ports/stock-movements';
 import { Pager } from '../../../shared/ui/pager/pager';
 import { readAllPages } from '../shared/export-pages';
@@ -12,7 +14,7 @@ import { WarehouseStore } from '@application/state/warehouse.store';
 import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
-import { Attachment, EntityId, IsoDate, RECEIPT_SOURCE_LABELS, ReceiptSource, UNIT_LABELS } from '@domain/models';
+import { Attachment, EntityId, IsoDate, RECEIPT_SOURCE_LABELS, ReceiptSource, Unit, UNIT_LABELS } from '@domain/models';
 import { movementDate, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
@@ -105,10 +107,17 @@ export class InboundPanel {
   protected readonly fromRequest = computed(() => !!this.request());
   protected readonly warehouseFromRequest = computed(() => !!this.request()?.warehouseId);
 
-  /** Supply requests that passed QC and wait to be received (optionally for the chosen item). */
-  protected readonly awaiting = computed(() => {
-    const item = this.itemId();
-    return this.flows.awaitingReceipt().filter((r) => !item || !r.materialId || r.materialId === item);
+  private readonly reportsStore = inject(InventoryReportsStore);
+  private readonly awaitingSupply = signal<readonly SupplyRequestRow[]>([]);
+
+  /**
+   * Requests that passed QC and wait to be received (optionally for the chosen item): the supply requests as the server
+   * lists them, then the loaded requests without a card, and the chosen one if it is in neither.
+   */
+  protected readonly awaiting = computed<readonly { id: EntityId; number: string; title: string; quantity: number; unit: Unit }[]>(() => {
+    const options = [...this.awaitingSupply(), ...this.flows.awaitingReceipt().filter((r) => !r.materialId)];
+    const chosen = this.request();
+    return chosen && !options.some((o) => o.id === chosen.id) ? [chosen, ...options] : options;
   });
 
   protected readonly costPreview = computed(() => {
@@ -168,6 +177,19 @@ export class InboundPanel {
       const item = this.itemId();
       untracked(() => this.ledgers.need(item));
     });
+    let asked = 0;
+    effect(() => {
+      const materialId = this.itemId() ?? '';
+      this.inventory.revision();
+      const ticket = ++asked;
+      untracked(
+        () =>
+          void this.reportsStore.supplyRequests({ segment: 'awaiting', materialId }, 1, 200).then(
+            (page) => ticket === asked && this.awaitingSupply.set(page.items),
+            () => undefined,
+          ),
+      );
+    });
     let first = true;
     effect((onCleanup) => {
       this.inventory.revision();
@@ -209,11 +231,14 @@ export class InboundPanel {
   }
 
   /** Choosing the supply-request number fills item, quantity, price and destination. */
-  protected selectSupply(id: string): void {
-    const request = this.purchases.find(id || null);
+  protected async selectSupply(id: string): Promise<void> {
+    const request = await this.purchases.ensure(id || null);
     this.purchaseId.set(request?.id ?? null);
     if (!request) return;
-    if (request.materialId) this.selectItem(request.materialId);
+    if (request.materialId) {
+      await this.inventory.ensure(request.materialId);
+      this.selectItem(request.materialId);
+    }
     this.quantity.set(request.quantity);
     this.documentNo.set(request.number);
     this.supplierId.set(request.supplierId);

@@ -105,6 +105,19 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
     ]);
   }
 
+  /** The record, read from the server when no screen has listed it yet; undefined when it cannot be read. */
+  async ensure(id: EntityId | null | undefined): Promise<T | undefined> {
+    if (!id) return undefined;
+    if (!this.find(id)) {
+      try {
+        this.remember([await this.fetchOne(id)]);
+      } catch {
+        return undefined;
+      }
+    }
+    return this.find(id);
+  }
+
   /** Adds a record the server already created (for example as part of another command). */
   protected adopt(entity: T): T {
     const saved = this.normalize(entity);

@@ -39,16 +39,19 @@ export function isStageDone(request: PurchaseRequest, key: PurchaseStageKey): bo
 }
 
 /** Index of the first open stage; equals the stage count when the flow is complete. */
-export function currentStageIndex(request: PurchaseRequest): number {
+/** What the flow's position is read from. */
+export type PurchaseFlowState = Pick<PurchaseRequest, 'stages' | 'qualityResult'>;
+
+export function currentStageIndex(request: PurchaseFlowState): number {
   const index = request.stages.findIndex((stage) => !stage.done);
   return index === -1 ? request.stages.length : index;
 }
 
-export function purchaseProgress(request: PurchaseRequest): number {
+export function purchaseProgress(request: PurchaseFlowState): number {
   return (request.stages.filter((stage) => stage.done).length / PURCHASE_STAGES.length) * 100;
 }
 
-export function purchaseStatusLabel(request: PurchaseRequest): string {
+export function purchaseStatusLabel(request: PurchaseFlowState): string {
   const index = currentStageIndex(request);
   if (index >= PURCHASE_STAGES.length) return 'مكتمل ومستلم';
   if (request.qualityResult === 'failed' && PURCHASE_STAGES[index].key === 'warehouseReceipt') {

@@ -10,8 +10,9 @@ import {
   MovingItem,
   SimilarMaterial,
   StagnantItem,
-  SupplySuggestion,
+  SuggestionPage,
 } from '@domain/ports/inventory-reports.gateway';
+import { SuggestionFilter, SupplyRequestFilter, SupplyRequestPage } from '@domain/ports/supply-requests';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 
@@ -26,9 +27,10 @@ const SIMILAR_MAX_LENGTH = 200;
 export class HttpInventoryReportsGateway extends InventoryReportsGateway {
   private readonly http = inject(HttpClient);
 
-  private get<T>(path: string, params: Record<string, string | number | null> = {}): Promise<T> {
+  private get<T>(path: string, params: Record<string, string | number | boolean | null | undefined> = {}): Promise<T> {
     let query = new HttpParams();
-    for (const [key, value] of Object.entries(params)) if (value !== null) query = query.set(key, String(value));
+    // An empty filter is no filter.
+    for (const [key, value] of Object.entries(params)) if (value !== null && value !== undefined && value !== '') query = query.set(key, String(value));
     return firstValueFrom(this.http.get<T>(`${API_BASE}${path}`, { params: query }));
   }
 
@@ -52,8 +54,12 @@ export class HttpInventoryReportsGateway extends InventoryReportsGateway {
     return this.get('/inventory/reports/stagnant', { warehouseId, days });
   }
 
-  supplySuggestions(): Promise<SupplySuggestion[]> {
-    return this.get('/inventory/supply-suggestions');
+  supplySuggestions(filter: SuggestionFilter, page: number, pageSize: number): Promise<SuggestionPage> {
+    return this.get('/inventory/supply-suggestions', { ...filter, q: filter.q?.trim(), page, pageSize });
+  }
+
+  supplyRequests(filter: SupplyRequestFilter, page: number, pageSize: number): Promise<SupplyRequestPage> {
+    return this.get('/inventory/supply-requests', { ...filter, q: filter.q?.trim(), page, pageSize });
   }
 
   ledger(materialId: EntityId): Promise<MaterialLedger> {

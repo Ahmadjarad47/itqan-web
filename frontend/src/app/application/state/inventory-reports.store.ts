@@ -10,8 +10,8 @@ import {
   MovingItem,
   SimilarMaterial,
   StagnantItem,
-  SupplySuggestion,
 } from '@domain/ports/inventory-reports.gateway';
+import { SuggestionFilter, SupplyRequestFilter } from '@domain/ports/supply-requests';
 import { InventoryStore } from './inventory.store';
 
 /** Wait after the last change before the open reports are read again (a burst of movements counts as one change). */
@@ -126,7 +126,6 @@ export class InventoryReportsStore {
   readonly expiring = this.track(new Report<PeriodQuery, ExpiringLot[]>((q) => this.gateway.expiring(q.warehouseId, q.days), this.failure('تعذّر تحميل تقرير الصلاحية')));
   readonly moving = this.track(new Report<MovingQuery, MovingItem[]>((q) => this.gateway.moving(q.warehouseId, q.days, q.limit), this.failure('تعذّر تحميل العناصر الأكثر حركة')));
   readonly stagnant = this.track(new Report<PeriodQuery, StagnantItem[]>((q) => this.gateway.stagnant(q.warehouseId, q.days), this.failure('تعذّر تحميل العناصر الراكدة')));
-  readonly supplySuggestions = this.track(new Report<void, SupplySuggestion[]>(() => this.gateway.supplySuggestions(), this.failure('تعذّر تحميل اقتراحات التوريد')));
   /** The open card's ledger (balance and cost after each movement, remaining batches). */
   readonly ledger = this.track(new Report<EntityId, MaterialLedger>((id) => this.gateway.ledger(id), this.failure('تعذّر تحميل سجل العنصر')));
 
@@ -140,6 +139,16 @@ export class InventoryReportsStore {
       }
       untracked(() => this.refresh());
     });
+  }
+
+  /** One page of the cards under their minimum, for a screen that pages them itself. */
+  supplySuggestions(filter: SuggestionFilter, page: number, pageSize: number) {
+    return this.gateway.supplySuggestions(filter, page, pageSize);
+  }
+
+  /** One page of the supply requests with the figures over all of them. */
+  supplyRequests(filter: SupplyRequestFilter, page: number, pageSize: number) {
+    return this.gateway.supplyRequests(filter, page, pageSize);
   }
 
   /** A search for cards that look like a text (the card wizard keeps one per text it checks). It is not read again on its own. */

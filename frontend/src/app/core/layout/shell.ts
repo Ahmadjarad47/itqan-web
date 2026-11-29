@@ -26,7 +26,7 @@ export class Shell {
 
   /** Screens that already read their pages and figures from the server: nothing on them comes from a partial list. */
   protected serverPaged(): boolean {
-    return /^\/warehouse\/items\/?($|\?)/.test(this.router.url);
+    return /^\/warehouse\/(items|supply)\/?($|\?)/.test(this.router.url);
   }
 
   protected gapLabel(resource: string): string {

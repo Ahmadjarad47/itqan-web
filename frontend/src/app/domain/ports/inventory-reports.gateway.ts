@@ -1,3 +1,4 @@
+import { SuggestionFilter, SupplyRequestFilter, SupplyRequestPage } from './supply-requests';
 import { CostMethod, EntityId, IsoDate, IsoDateTime, ReceiptSource, StockMovementType, Unit } from '../models';
 import { StockLevel } from '../rules';
 
@@ -149,6 +150,13 @@ export interface MaterialLedger {
   readonly lots: readonly LedgerLot[];
 }
 
+export interface SuggestionPage {
+  readonly items: readonly SupplySuggestion[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+
 /** `score` in [0, 1]: 1 when the name contains the text. */
 export interface SimilarMaterial {
   readonly id: EntityId;
@@ -164,7 +172,8 @@ export abstract class InventoryReportsGateway {
   abstract expiring(warehouseId: EntityId | null, days: number): Promise<ExpiringLot[]>;
   abstract moving(warehouseId: EntityId | null, days: number, limit: number): Promise<MovingItem[]>;
   abstract stagnant(warehouseId: EntityId | null, days: number): Promise<StagnantItem[]>;
-  abstract supplySuggestions(): Promise<SupplySuggestion[]>;
+  abstract supplySuggestions(filter: SuggestionFilter, page: number, pageSize: number): Promise<SuggestionPage>;
+  abstract supplyRequests(filter: SupplyRequestFilter, page: number, pageSize: number): Promise<SupplyRequestPage>;
   abstract ledger(materialId: EntityId): Promise<MaterialLedger>;
   abstract similar(text: string): Promise<SimilarMaterial[]>;
 }

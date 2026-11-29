@@ -22,14 +22,20 @@ describe('HttpInventoryReportsGateway', () => {
     return request;
   };
 
-  it('reads the dashboard and the supply suggestions without parameters', async () => {
+  it('reads one filtered page of the supply requests and leaves empty filters out', async () => {
+    const page = gateway.supplyRequests({ segment: 'late', q: ' PR-7 ', warehouseId: '', sort: 'eta' }, 2, 25);
+    expectGet('/api/v1/inventory/supply-requests', { segment: 'late', q: 'PR-7', sort: 'eta', page: '2', pageSize: '25' }).flush({ items: [], total: 54 });
+    expect((await page).total).toBe(54);
+  });
+
+  it('reads the dashboard, and one page of the supply suggestions', async () => {
     const dashboard = gateway.dashboard();
     expectGet('/api/v1/inventory/dashboard', {}).flush({ totals: { materials: 3 }, warehouses: [], alerts: [] });
     expect((await dashboard).totals.materials).toBe(3);
 
-    const suggestions = gateway.supplySuggestions();
-    expectGet('/api/v1/inventory/supply-suggestions', {}).flush([]);
-    expect(await suggestions).toEqual([]);
+    const suggestions = gateway.supplySuggestions({ hasOpenRequest: false, q: '' }, 1, 12);
+    expectGet('/api/v1/inventory/supply-suggestions', { hasOpenRequest: 'false', page: '1', pageSize: '12' }).flush({ items: [], total: 0 });
+    expect((await suggestions).total).toBe(0);
   });
 
   it('sends the warehouse and the period of each report, and leaves out a missing warehouse', async () => {

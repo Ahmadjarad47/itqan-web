@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { PurchaseRequest } from '@domain/models';
-import { currentStageIndex, PURCHASE_STAGES } from '@domain/rules';
+import { currentStageIndex, PurchaseFlowState, PURCHASE_STAGES } from '@domain/rules';
 
 /** Compact 10-step indicator of the buy-flow status machine. */
 @Component({
@@ -50,7 +49,7 @@ import { currentStageIndex, PURCHASE_STAGES } from '@domain/rules';
   `,
 })
 export class StageDots {
-  readonly request = input.required<PurchaseRequest>();
+  readonly request = input.required<PurchaseFlowState>();
   protected readonly stages = PURCHASE_STAGES;
   protected readonly current = computed(() => currentStageIndex(this.request()));
   protected readonly failed = computed(() => this.request().qualityResult === 'failed');

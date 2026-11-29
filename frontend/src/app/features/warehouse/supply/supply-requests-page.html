@@ -7,51 +7,57 @@
   <button *appCan="'inventory.manage'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> طلب توريد جديد</button>
 </app-page-header>
 
-@let t = totals();
+@let t = counts();
 <section class="kpis">
-  <app-stat-card label="طلبات مفتوحة" [value]="t.open" icon="inbox" />
-  <app-stat-card label="بانتظار الاستلام" [value]="t.awaiting" icon="check-circle" tone="success" hint="اجتازت فحص الجودة" />
-  <app-stat-card label="متأخرة عن ETA" [value]="t.late" icon="clock" [tone]="t.late ? 'danger' : 'success'" />
-  <app-stat-card label="قيمة الالتزامات" [value]="(t.committed | money: true)" icon="coins" tone="accent" />
+  <app-stat-card label="طلبات مفتوحة" [value]="t ? t.pending.toLocaleString('en') : '…'" icon="inbox" />
+  <app-stat-card label="بانتظار الاستلام" [value]="t ? t.awaiting.toLocaleString('en') : '…'" icon="check-circle" tone="success" hint="اجتازت فحص الجودة" />
+  <app-stat-card label="متأخرة عن ETA" [value]="t ? t.late.toLocaleString('en') : '…'" icon="clock" [tone]="t?.late ? 'danger' : 'success'" />
+  <app-stat-card label="قيمة الالتزامات" [value]="t ? (t.pendingValue | money: true) : '…'" icon="coins" tone="accent" />
 </section>
 
-@if (suggestionsPending()) {
-  <p class="loading-note" role="status">جارٍ تحميل اقتراحات التوريد…</p>
-}
-@if (suggestions().length) {
+@if (suggestions.total() || suggestions.filter().q) {
   <section class="card suggest" *appCan="'inventory.manage'">
     <div class="card__header">
-      <h3 class="card__title"><app-icon name="alert" [size]="16" /> عناصر تحت الحد الأدنى بدون طلب توريد</h3>
+      <h3 class="card__title"><app-icon name="alert" [size]="16" /> عناصر تحت الحد الأدنى بدون طلب توريد <span class="badge badge--warning num">{{ suggestions.total().toLocaleString('en') }}</span></h3>
+      <div class="search-box">
+        <app-icon name="search" [size]="16" />
+        <input class="input input--sm" placeholder="رمز العنصر أو اسمه" [value]="suggestions.filter().q" (input)="suggestions.patch({ q: $any($event.target).value }, { debounce: true })" />
+      </div>
     </div>
     <div class="card__body chips">
-      @for (s of suggestions(); track s.item.materialId) {
+      @for (s of suggestions.items(); track s.item.materialId) {
         <button type="button" class="chip" (click)="openCreate(s.item.materialId, s.suggestedQuantity)">
           <span class="code">{{ s.item.code }}</span> {{ s.item.name }} — اقتراح {{ s.suggestedQuantity | num }} {{ unitLabels[s.item.unit] }}
         </button>
+      } @empty {
+        <span class="subtle">لا توجد عناصر مطابقة</span>
       }
     </div>
+    <app-pager [page]="suggestions.page()" [pageSize]="suggestions.pageSize" [total]="suggestions.total()" (pageChange)="suggestions.goTo($event)" />
   </section>
+} @else if (!suggestions.answered() && suggestions.loading()) {
+  <p class="loading-note" role="status">جارٍ تحميل اقتراحات التوريد…</p>
 }
 
 <section class="card">
   <div class="filters">
     <div class="chips">
       @for (s of segments; track s.key) {
-        <button type="button" class="chip" [class.active]="segment() === s.key" (click)="segment.set(s.key)">{{ s.label }} <span class="count num">{{ counts()[s.key] }}</span></button>
+        <button type="button" class="chip" [class.active]="requests.filter().segment === s.key" (click)="setSegment(s.key)">{{ s.label }} <span class="count num">{{ t ? t[s.key].toLocaleString('en') : '…' }}</span></button>
       }
     </div>
     <div class="toolbar">
       <div class="search-box">
         <app-icon name="search" [size]="16" />
-        <input class="input input--sm" placeholder="رقم الطلب أو رمز العنصر" [value]="search()" (input)="search.set($any($event.target).value)" />
+        <input class="input input--sm" placeholder="رقم الطلب أو رمز العنصر أو اسمه" [value]="requests.filter().q" (input)="requests.patch({ q: $any($event.target).value }, { debounce: true })" />
       </div>
-      <select class="select input--sm" (change)="warehouseFilter.set($any($event.target).value)">
+      <select class="select input--sm" (change)="requests.patch({ warehouseId: $any($event.target).value })">
         <option value="">كل المستودعات</option>
         @for (row of warehouses.tree(); track row.warehouse.id) {
-          <option [value]="row.warehouse.id">{{ row.depth ? '  ↳ ' : '' }}{{ row.warehouse.name }}</option>
+          <option [value]="row.warehouse.id">{{ row.depth ? '  ↳ ' : '' }}{{ row.warehouse.name }}</option>
         }
       </select>
-      <select class="select input--sm" (change)="sort.set($any($event.target).value)">
+      <select class="select input--sm" (change)="setSort($any($event.target).value)">
         <option value="number">الأحدث</option>
         <option value="eta">موعد التسليم</option>
         <option value="priority">الأولوية</option>
@@ -60,7 +66,11 @@
     </div>
   </div>
 
-  <div class="table-wrap">
+  @if (requests.error(); as message) {
+    <p class="loading-note" role="alert">{{ message }} <button type="button" class="btn btn--sm" (click)="requests.reload()">إعادة المحاولة</button></p>
+  }
+
+  <div class="table-wrap" [attr.aria-busy]="requests.loading()">
     <table class="table">
       <thead>
         <tr>
@@ -78,34 +88,34 @@
       </thead>
       <tbody>
         @for (r of rows(); track r.request.id) {
-          <tr class="clickable" (click)="open(r.request)">
-            <td><span class="ltr"><strong>{{ r.request.number }}</strong></span><div class="subtle num">{{ r.request.createdAt | arDate }}</div></td>
+          <tr class="clickable" (click)="open(r.request.id)">
+            <td><span class="ltr"><strong>{{ r.request.number }}</strong></span><div class="subtle num">{{ r.createdOn | arDate }}</div></td>
             <td>
               <div class="title">
-                <strong>{{ r.material?.name ?? r.request.title }}</strong>
-                <span class="code">{{ r.material?.code }}</span>
+                <strong>{{ r.request.materialName ?? r.request.title }}</strong>
+                <span class="code">{{ r.request.materialCode }}</span>
               </div>
             </td>
-            <td class="muted">{{ warehouses.find(r.request.warehouseId)?.name ?? '—' }}</td>
+            <td class="muted">{{ r.request.warehouseName ?? '—' }}</td>
             <td class="num nowrap">{{ r.request.quantity | num }} {{ unitLabels[r.request.unit] }}</td>
             <td><span class="badge" [class.badge--danger]="r.request.priority === 'urgent'" [class.badge--warning]="r.request.priority === 'high'">{{ priorityLabels[r.request.priority] }}</span></td>
             <td>
-              {{ r.supplier?.name ?? '—' }}
+              {{ r.request.supplierName ?? '—' }}
               @if (r.request.unitPrice !== null) {
                 <div class="subtle num">{{ r.request.unitPrice | money }}</div>
               }
             </td>
             <td>
               <div class="status">
-                <app-stage-dots [request]="r.request" />
+                <app-stage-dots [request]="r.flow" />
                 <span [class.done]="r.received" [class.ready]="r.awaiting" [class.failed]="r.request.qualityResult === 'failed' && !r.received">{{ r.awaiting ? 'بانتظار الاستلام في المستودع' : r.status }}</span>
               </div>
             </td>
             <td>
               @if (r.request.eta) {
                 <span class="num">{{ r.request.eta | arDate: 'short' }}</span>
-                @if (r.delay > 0 && !r.received) {
-                  <span class="badge badge--danger num">+{{ r.delay }} يوم</span>
+                @if (r.request.etaDelayDays > 0 && !r.received) {
+                  <span class="badge badge--danger num">+{{ r.request.etaDelayDays }} يوم</span>
                 }
               } @else {
                 <span class="subtle">—</span>
@@ -114,16 +124,21 @@
             <td style="width: 120px"><app-progress-bar [value]="r.progress" /></td>
             <td>
               @if (r.awaiting) {
-                <button *appCan="'inventory.manage'" type="button" class="btn btn--sm btn--primary" (click)="receive(r.request, $event)"><app-icon name="download" [size]="14" /> استلام</button>
+                <button *appCan="'inventory.manage'" type="button" class="btn btn--sm btn--primary" (click)="receive(r.request.id, $event)"><app-icon name="download" [size]="14" /> استلام</button>
               }
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="10"><app-empty-state icon="truck" title="لا توجد طلبات توريد مطابقة" /></td></tr>
+          @if (requests.answered()) {
+            <tr><td colspan="10"><app-empty-state icon="truck" title="لا توجد طلبات توريد مطابقة" /></td></tr>
+          } @else {
+            <tr><td colspan="10"><p class="loading-note" role="status">جارٍ تحميل طلبات التوريد…</p></td></tr>
+          }
         }
       </tbody>
     </table>
   </div>
+  <app-pager [page]="requests.page()" [pageSize]="requests.pageSize" [total]="requests.total()" (pageChange)="requests.goTo($event)" />
 </section>
 
 <app-modal [(open)]="creating" title="طلب توريد للمستودعات" subtitle="اختر رمز بطاقة العنصر فتظهر معلوماته تلقائياً، ثم أدخل الكمية المطلوب شراؤها" width="620px">

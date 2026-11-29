@@ -1,72 +1,56 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, effect, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { CardLedgers } from '@application/state/card-ledgers';
+import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { InventoryStore } from '@application/state/inventory.store';
+import { PagedQuery } from '@application/state/paged-query';
 import { PurchaseStore } from '@application/state/purchase.store';
-import { SupplierStore } from '@application/state/supplier.store';
 import { WarehouseStore } from '@application/state/warehouse.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
-import { EntityId, Material, PRIORITY_LABELS, PurchasePriority, PurchaseRequest, UNIT_LABELS } from '@domain/models';
-import {
-  currentStageIndex,
-  etaDelayDays,
-  isStageDone,
-  purchaseProgress,
-  purchaseStatusLabel,
-  stockLevel,
-  suggestedSupply,
-  todayIso,
-} from '@domain/rules';
+import { EntityId, PRIORITY_LABELS, PurchasePriority, UNIT_LABELS } from '@domain/models';
+import { SupplySuggestion } from '@domain/ports/inventory-reports.gateway';
+import { SupplyRequestCounts, SupplyRequestFilter, SupplyRequestRow, SupplySegment, SupplySort } from '@domain/ports/supply-requests';
+import { createPurchaseStages, currentStageIndex, purchaseProgress, purchaseStatusLabel, stockLevel, suggestedSupply, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { ProgressBar } from '@shared/ui/progress/progress';
 import { StatCard } from '@shared/ui/stat-card/stat-card';
 import { StageDots } from '@features/procurement/shared/stage-dots';
 import { ItemPicker } from '../shared/item-picker';
 
-type Segment = 'all' | 'open' | 'awaiting' | 'received' | 'rejected' | 'late';
-type Sort = 'number' | 'eta' | 'priority' | 'stage';
+const ROWS_PER_PAGE = 25;
+const SUGGESTIONS_PER_PAGE = 12;
 
-const PRIORITY_ORDER: Record<PurchasePriority, number> = { urgent: 0, high: 1, normal: 2 };
+/** Wait after a change on the server before the tables are read again. */
+const REFRESH_DELAY_MS = 500;
 
-/** Screen 3 — warehouse supply requests, their stage and tracking. */
+/** Screen 3 — warehouse supply requests, their stage and tracking. Every list, count and total comes from the server. */
 @Component({
   selector: 'app-supply-requests-page',
-  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, ProgressBar, StageDots, ItemPicker, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, ProgressBar, StageDots, ItemPicker, Pager, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './supply-requests-page.html',
   styleUrls: ['../shared/warehouse-common.scss', './supply-requests-page.scss'],
 })
 export class SupplyRequestsPage implements OnInit {
-  private readonly ledgers = inject(CardLedgers);
-  /** Reads the chosen card's ledger, for the last purchase price shown in the form. */
-  private readonly neededLedger = effect(() => {
-    const id = this.itemId();
-    untracked(() => this.ledgers.need(id));
-  });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly purchases = inject(PurchaseStore);
   private readonly reports = inject(InventoryReportsStore);
+  private readonly ledgers = inject(CardLedgers);
   protected readonly inventory = inject(InventoryStore);
   protected readonly warehouses = inject(WarehouseStore);
-  protected readonly suppliers = inject(SupplierStore);
 
   protected readonly unitLabels = UNIT_LABELS;
   protected readonly priorityLabels = PRIORITY_LABELS;
   protected readonly priorities = Object.keys(PRIORITY_LABELS) as PurchasePriority[];
   protected readonly today = todayIso();
-
-  protected readonly segment = signal<Segment>('all');
-  protected readonly sort = signal<Sort>('number');
-  protected readonly search = signal('');
-  protected readonly warehouseFilter = signal('');
 
   protected readonly creating = signal(false);
   protected readonly itemId = signal<EntityId | null>(null);
@@ -74,18 +58,7 @@ export class SupplyRequestsPage implements OnInit {
   protected readonly priority = signal<PurchasePriority>('normal');
   protected readonly destination = signal<EntityId | null>(null);
 
-  private readonly supplyRequests = computed(() => this.purchases.sorted().filter((r) => r.materialId));
-
-  private readonly tests: Record<Segment, (r: PurchaseRequest) => boolean> = {
-    all: () => true,
-    open: (r) => !isStageDone(r, 'qualityControl') && r.qualityResult !== 'failed',
-    awaiting: (r) => r.qualityResult === 'passed' && isStageDone(r, 'qualityControl') && !isStageDone(r, 'warehouseReceipt'),
-    received: (r) => isStageDone(r, 'warehouseReceipt'),
-    rejected: (r) => r.qualityResult === 'failed',
-    late: (r) => etaDelayDays(r, this.today) > 0 && !isStageDone(r, 'warehouseReceipt'),
-  };
-
-  protected readonly segments: { key: Segment; label: string }[] = [
+  protected readonly segments: { key: SupplySegment & keyof SupplyRequestCounts; label: string }[] = [
     { key: 'all', label: 'الكل' },
     { key: 'open', label: 'قيد الشراء' },
     { key: 'awaiting', label: 'اجتازت الجودة — بانتظار الاستلام' },
@@ -94,72 +67,50 @@ export class SupplyRequestsPage implements OnInit {
     { key: 'received', label: 'مستلمة' },
   ];
 
-  protected readonly counts = computed(() => {
-    const result = {} as Record<Segment, number>;
-    for (const s of this.segments) result[s.key] = this.supplyRequests().filter(this.tests[s.key]).length;
-    return result;
-  });
+  /** Over every supply request; undefined until the server has answered. */
+  protected readonly counts = signal<SupplyRequestCounts | undefined>(undefined);
 
-  protected readonly rows = computed(() => {
-    const term = this.search().trim().toLowerCase();
-    const scope = this.warehouseFilter() ? this.warehouses.subtreeIds(this.warehouseFilter()) : null;
-    const rows = this.supplyRequests()
-      .filter(this.tests[this.segment()])
-      .filter((r) => !scope || (r.warehouseId !== null && scope.has(r.warehouseId)))
-      .map((request) => ({
-        request,
-        material: this.inventory.find(request.materialId),
-        supplier: this.suppliers.find(request.supplierId),
-        status: purchaseStatusLabel(request),
-        stage: currentStageIndex(request),
-        progress: purchaseProgress(request),
-        delay: etaDelayDays(request, this.today),
-        awaiting: this.tests.awaiting(request),
-        received: isStageDone(request, 'warehouseReceipt'),
-      }))
-      .filter((r) => !term || `${r.request.number} ${r.request.title} ${r.material?.code ?? ''}`.toLowerCase().includes(term));
-    const sort = this.sort();
-    return rows.sort((a, b) =>
-      sort === 'eta'
-        ? (a.request.eta ?? '9999').localeCompare(b.request.eta ?? '9999')
-        : sort === 'priority'
-          ? PRIORITY_ORDER[a.request.priority] - PRIORITY_ORDER[b.request.priority]
-          : sort === 'stage'
-            ? b.stage - a.stage
-            : b.request.number.localeCompare(a.request.number),
-    );
-  });
-
-  /** The server's suggestions: low or empty items, each with the quantity that refills it (and its open supply request, if any). */
-  private readonly serverSuggestions = computed(() => this.reports.supplySuggestions.data() ?? []);
+  protected readonly requests = new PagedQuery<Required<Omit<SupplyRequestFilter, 'materialId'>>, SupplyRequestRow>(
+    { segment: 'all', q: '', warehouseId: '', sort: 'number' },
+    ROWS_PER_PAGE,
+    async (filter, page, size) => {
+      const result = await this.reports.supplyRequests(filter, page, size);
+      this.counts.set(result.counts);
+      return result;
+    },
+  );
 
   /** Items under their minimum that have no open supply request yet. */
-  protected readonly suggestions = computed(() => this.serverSuggestions().filter((s) => !s.openRequestId));
-  protected readonly suggestionsPending = computed(() => this.reports.supplySuggestions.loading() && this.reports.supplySuggestions.data() === undefined);
+  protected readonly suggestions = new PagedQuery<{ q: string }, SupplySuggestion>({ q: '' }, SUGGESTIONS_PER_PAGE, ({ q }, page, size) =>
+    this.reports.supplySuggestions({ q, hasOpenRequest: false }, page, size),
+  );
 
-  constructor() {
-    const report = this.reports.supplySuggestions;
-    report.attach();
-    void report.load();
-    inject(DestroyRef).onDestroy(() => report.detach());
-  }
-
-  /** Quantity that refills the item up to its maximum: the server's figure when it listed the item, else the same rule on the loaded card. */
-  private suggestedFor(m: Material): number {
-    return this.serverSuggestions().find((s) => s.item.materialId === m.id)?.suggestedQuantity ?? suggestedSupply(m);
-  }
-
-  protected readonly totals = computed(() => {
-    const all = this.supplyRequests();
-    return {
-      open: all.filter((r) => !isStageDone(r, 'warehouseReceipt')).length,
-      awaiting: this.counts().awaiting,
-      late: this.counts().late,
-      committed: all.filter((r) => r.unitPrice !== null && !isStageDone(r, 'warehouseReceipt')).reduce((s, r) => s + (r.unitPrice ?? 0) * r.quantity, 0),
-    };
-  });
+  protected readonly rows = computed(() =>
+    this.requests.items().map((request) => {
+      const flow = {
+        stages: createPurchaseStages().map((stage, i) => ({ ...stage, done: request.stagesDone[i] ?? false })),
+        qualityResult: request.qualityResult,
+      };
+      const stage = currentStageIndex(flow);
+      const received = request.stagesDone[request.stagesDone.length - 1] ?? false;
+      return {
+        request,
+        flow,
+        stage,
+        received,
+        status: purchaseStatusLabel(flow),
+        progress: purchaseProgress(flow),
+        createdOn: request.createdAt.slice(0, 10),
+        // Passed quality control (the ninth stage) and not yet in the warehouse.
+        awaiting: !received && request.qualityResult === 'passed' && (request.stagesDone[request.stagesDone.length - 2] ?? false),
+      };
+    }),
+  );
 
   protected readonly selected = computed(() => this.inventory.find(this.itemId()));
+  /** The chosen card's supply requests that are not received yet. */
+  private readonly openForItem = signal<readonly SupplyRequestRow[]>([]);
+
   protected readonly selectedInfo = computed(() => {
     const m = this.selected();
     if (!m) return null;
@@ -168,20 +119,67 @@ export class SupplyRequestsPage implements OnInit {
     return {
       material: m,
       level: stockLevel(m.stock, m.minStock, m.maxStock),
-      suggested: this.suggestedFor(m),
+      suggested: suggestedSupply(m),
       lastPrice: lastPurchase?.unitPrice ?? null,
       lastDate: lastPurchase?.date ?? null,
       places: m.locations.filter((l) => l.quantity > 0).map((l) => `${this.warehouses.locationLabel(l.warehouseId, l.shelfId)}: ${l.quantity}`),
-      open: this.supplyRequests().filter((r) => r.materialId === m.id && !isStageDone(r, 'warehouseReceipt')),
+      open: this.openForItem().filter((r) => r.materialId === m.id),
     };
   });
 
-  ngOnInit(): void {
-    const item = this.route.snapshot.queryParamMap.get('item');
-    if (item && this.inventory.find(item)) this.openCreate(item);
+  constructor() {
+    // Reads the chosen card's ledger (last purchase price) and its open requests, for the form.
+    let asked = 0;
+    effect(() => {
+      const id = this.itemId();
+      this.inventory.revision();
+      const ticket = ++asked;
+      untracked(() => {
+        this.ledgers.need(id);
+        this.openForItem.set([]);
+        if (!id) return;
+        void this.reports.supplyRequests({ segment: 'pending', materialId: id }, 1, 20).then(
+          (page) => ticket === asked && this.openForItem.set(page.items),
+          () => undefined,
+        );
+      });
+    });
+
+    let first = true;
+    effect((onCleanup) => {
+      this.inventory.revision();
+      const timer = setTimeout(
+        () => untracked(() => void Promise.all([this.requests.reload(), this.suggestions.reload()])),
+        first ? 0 : REFRESH_DELAY_MS,
+      );
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      this.requests.destroy();
+      this.suggestions.destroy();
+    });
   }
 
-  protected openCreate(materialId: EntityId | null = null, quantity?: number): void {
+  protected setSegment(segment: SupplySegment): void {
+    this.requests.patch({ segment });
+  }
+
+  protected setSort(sort: SupplySort): void {
+    this.requests.patch({ sort });
+  }
+
+  ngOnInit(): void {
+    const item = this.route.snapshot.queryParamMap.get('item');
+    if (item) void this.openCreate(item);
+  }
+
+  protected async openCreate(materialId: EntityId | null = null, quantity?: number): Promise<void> {
+    if (materialId && !(await this.inventory.ensure(materialId))) {
+      this.toast.error('تعذّر فتح بطاقة العنصر', 'حاول مرة أخرى.');
+      return;
+    }
     this.itemId.set(materialId);
     this.priority.set('normal');
     this.applyItemDefaults(quantity);
@@ -195,7 +193,7 @@ export class SupplyRequestsPage implements OnInit {
 
   private applyItemDefaults(quantity?: number): void {
     const m = this.selected();
-    this.quantity.set(quantity ?? (m ? this.suggestedFor(m) : 0));
+    this.quantity.set(quantity ?? (m ? suggestedSupply(m) : 0));
     this.destination.set(m?.locations[0]?.warehouseId ?? null);
   }
 
@@ -219,12 +217,12 @@ export class SupplyRequestsPage implements OnInit {
     void this.router.navigate(['/procurement/requests', request.id]);
   }
 
-  protected open(request: PurchaseRequest): void {
-    void this.router.navigate(['/procurement/requests', request.id]);
+  protected open(id: EntityId): void {
+    void this.router.navigate(['/procurement/requests', id]);
   }
 
-  protected receive(request: PurchaseRequest, event: Event): void {
+  protected receive(id: EntityId, event: Event): void {
     event.stopPropagation();
-    void this.router.navigate(['/warehouse/movements'], { queryParams: { tab: 'in', supply: request.id } });
+    void this.router.navigate(['/warehouse/movements'], { queryParams: { tab: 'in', supply: id } });
   }
 }

@@ -48,7 +48,7 @@ export class LiveUpdates {
   private readonly roles = inject(RoleStore);
 
   private started = false;
-  private movementTimer: ReturnType<typeof setTimeout> | undefined;
+  private changeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     effect(() => {
@@ -73,6 +73,11 @@ export class LiveUpdates {
     if (!this.started) return;
     this.started = false;
     await this.gateway.disconnect();
+  }
+
+  private inventoryChangedSoon(): void {
+    clearTimeout(this.changeTimer);
+    this.changeTimer = setTimeout(() => this.inventory.changed(), 2000);
   }
 
   private apply(m: LiveMessage): void {
@@ -111,8 +116,7 @@ export class LiveUpdates {
       case 'stock-movement':
         // Movements arrive in bursts (a transfer or a requisition issue posts several): the open screens read their
         // page, totals and reports again once.
-        clearTimeout(this.movementTimer);
-        this.movementTimer = setTimeout(() => this.inventory.changed(), 2000);
+        this.inventoryChangedSoon();
         break;
       case 'warehouse':
         void this.warehouses.syncOne(m.id, m.action);
@@ -127,6 +131,7 @@ export class LiveUpdates {
         break;
       case 'purchase':
         void this.purchases.syncOne(m.id, m.action);
+        this.inventoryChangedSoon();
         break;
       case 'task':
         void this.tasks.syncOne(m.id, m.action);

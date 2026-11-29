@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, model, signal, untracked } from '@angular/core';
+import { PagedQuery } from '@application/state/paged-query';
 import { InventoryStore } from '@application/state/inventory.store';
-import { EntityId, UNIT_LABELS } from '@domain/models';
-import { normalizeText } from '@domain/rules';
+import { EntityId, Material, UNIT_LABELS } from '@domain/models';
 import { NumPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
+
+const PICKER_SIZE = 20;
 
 /** Picks a product card by typing its code (رمز بطاقة العنصر) or name. */
 @Component({
@@ -20,7 +22,7 @@ import { Icon } from '@shared/ui/icon/icon';
         [placeholder]="placeholder()"
         [value]="open() ? term() : label()"
         (focus)="onFocus()"
-        (input)="term.set($any($event.target).value); open.set(true)"
+        (input)="type($any($event.target).value)"
         (keydown.enter)="$event.preventDefault(); pickFirst()"
         (keydown.escape)="open.set(false)"
       />
@@ -37,7 +39,10 @@ import { Icon } from '@shared/ui/icon/icon';
             <span class="subtle num">{{ m.stock | num }} {{ units[m.unit] }}</span>
           </button>
         } @empty {
-          <div class="empty">لا توجد بطاقة مطابقة</div>
+          <div class="empty">{{ searching() ? 'جارٍ البحث…' : 'لا توجد بطاقة مطابقة' }}</div>
+        }
+        @if (more() > 0) {
+          <div class="empty">و{{ more().toLocaleString('en') }} بطاقة أخرى — اكتب لتضييق البحث</div>
         }
       </div>
     }
@@ -129,16 +134,33 @@ export class ItemPicker {
     return m ? `${m.code} — ${m.name}` : '';
   });
 
-  protected readonly matches = computed(() => {
-    const term = normalizeText(this.term());
-    const all = this.inventory.sorted();
-    if (!term) return all.slice(0, 40);
-    return all.filter((m) => m.code.toLowerCase().includes(term) || normalizeText(m.name).includes(term)).slice(0, 40);
-  });
+  /** The first matching cards, searched by the server over every card. */
+  private readonly search = new PagedQuery<{ q: string }, Material>({ q: '' }, PICKER_SIZE, ({ q }, page, size) =>
+    this.inventory.page({ q, categoryId: '', natureId: '', warehouseId: '', level: '', sort: 'code' }, page, size),
+  );
+  protected readonly matches = this.search.items;
+  protected readonly searching = this.search.loading;
+  protected readonly more = computed(() => Math.max(0, this.search.total() - this.matches().length));
+
+  constructor() {
+    // A value set from outside may be a card no screen has listed.
+    effect(() => {
+      const id = this.value();
+      untracked(() => void this.inventory.ensure(id));
+    });
+    inject(DestroyRef).onDestroy(() => this.search.destroy());
+  }
+
+  protected type(term: string): void {
+    this.term.set(term);
+    this.open.set(true);
+    this.search.patch({ q: term.trim() }, { debounce: true });
+  }
 
   protected onFocus(): void {
     this.term.set('');
     this.open.set(true);
+    this.search.patch({ q: '' });
   }
 
   protected onBlur(event: FocusEvent): void {
@@ -151,9 +173,14 @@ export class ItemPicker {
     this.open.set(false);
   }
 
-  protected pickFirst(): void {
-    const exact = this.inventory.findByCode(this.term());
-    const first = exact ?? this.matches()[0];
+  /** Enter: the card with exactly this code, else the first of what the server answers for the typed text. */
+  protected async pickFirst(): Promise<void> {
+    const term = this.term().trim();
+    if (this.search.filter().q !== term || this.search.loading() || !this.search.answered()) {
+      this.search.patchQuietly({ q: term });
+      await this.search.reload();
+    }
+    const first = this.matches().find((m) => m.code.toUpperCase() === term.toUpperCase()) ?? this.matches()[0];
     if (first) this.pick(first.id);
   }
 }
