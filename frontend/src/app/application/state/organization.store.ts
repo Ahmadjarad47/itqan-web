@@ -59,7 +59,7 @@ export class EmployeeStore extends RemoteEntityStore<Employee, EmployeeDraft> {
       this.replaceLocal(id, await this.repository.resetPassword(current, newPassword));
       return true;
     } catch (error) {
-      await this.recover(error);
+      await this.recover(error, [id]);
       return false;
     }
   }

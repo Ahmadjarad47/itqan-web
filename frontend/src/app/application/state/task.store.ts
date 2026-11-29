@@ -144,7 +144,7 @@ export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
       const task = this.find(id);
       if (task) this.replaceLocal(id, { ...task, messages: [...task.messages, message], unread: 0, chatReadAt: { ...task.chatReadAt, [authorId]: nowIso() } });
     } catch (error) {
-      await this.recover(error);
+      await this.recover(error, [id]);
     }
   }
 

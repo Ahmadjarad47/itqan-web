@@ -137,24 +137,24 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
 
   /** Incoming quantity (تسجيل الوارد); the server refreshes the unit cost with the item's method. */
   async receive(input: ReceiptInput): Promise<StockMovement | undefined> {
-    const movement = await this.post(() => this.movementRepository.receive({ ...input, quantity: Math.abs(input.quantity) }));
+    const movement = await this.post(input.materialId, () => this.movementRepository.receive({ ...input, quantity: Math.abs(input.quantity) }));
     if (movement && input.attachments?.length) await this.files.upload({ type: 'stock-movement', id: movement.id }, input.attachments);
     return movement;
   }
 
   /** Outgoing quantity (صرف، إتلاف، استهلاك); the cost is taken from the history. */
   async issue(input: IssueInput): Promise<StockMovement | undefined> {
-    return this.post(() => this.movementRepository.issue({ ...input, quantity: Math.abs(input.quantity) }));
+    return this.post(input.materialId, () => this.movementRepository.issue({ ...input, quantity: Math.abs(input.quantity) }));
   }
 
   /** Moves stock between two locations (مناقلة بين المستودعات). */
   async transfer(input: TransferInput): Promise<boolean> {
-    return !!(await this.post(() => this.movementRepository.transfer({ ...input, quantity: Math.abs(input.quantity) })));
+    return !!(await this.post(input.materialId, () => this.movementRepository.transfer({ ...input, quantity: Math.abs(input.quantity) })));
   }
 
   /** Records a stock count (تسوية جرد): the server posts the difference between the counted and the system quantity at the place. */
   async adjust(input: AdjustmentInput): Promise<boolean> {
-    return !!(await this.post(() => this.movementRepository.adjust({ ...input, countedQuantity: Math.abs(input.countedQuantity) })));
+    return !!(await this.post(input.materialId, () => this.movementRepository.adjust({ ...input, countedQuantity: Math.abs(input.countedQuantity) })));
   }
 
   /** Reads one card again (its stock, locations, cost and version) after something outside it changed the stock. */
@@ -169,13 +169,13 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
     await this.load();
   }
 
-  private async post(call: () => Promise<StockPosted>): Promise<StockMovement | undefined> {
+  private async post(materialId: EntityId, call: () => Promise<StockPosted>): Promise<StockMovement | undefined> {
     try {
       const posted = await call();
       await this.refresh(posted.materialId);
       return posted.movements[0];
     } catch (error) {
-      await this.recover(error);
+      await this.recover(error, [materialId]);
       return undefined;
     }
   }

@@ -234,7 +234,7 @@ export class RequisitionStore extends RemoteEntityStore<Requisition, Requisition
       this.reportsChanged();
       return true;
     } catch (error) {
-      await this.recover(error);
+      await this.recover(error, [id]);
       return false;
     }
   }

@@ -26,6 +26,7 @@ describe('WorkstationStore', () => {
           provide: WorkstationRepository,
           useValue: {
             getAll: async () => [...rows],
+            get: async (id: string) => rows.find((r) => r.id === id)!,
             create: async (draft: Omit<Workstation, 'id' | 'version'>) => {
               const saved = { ...draft, id: 'w2', version: 1 };
               rows.push(saved);

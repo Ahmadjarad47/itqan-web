@@ -151,7 +151,7 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
         this.replaceLocal(id, rest > 0 && local ? { ...local, version: saved.version } : saved);
         this.reportsChanged();
       } catch (error) {
-        await this.recover(error);
+        await this.recover(error, [id]);
       } finally {
         this.pending.set(id, (this.pending.get(id) ?? 1) - 1);
       }
@@ -212,18 +212,33 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
       this.reportsChanged();
       return true;
     } catch (error) {
-      await this.recover(error);
+      await this.recover(error, removed.map((entity) => entity.id));
       return false;
     }
   }
 
-  /** Puts the screen back in line with the server after a refused change and tells the user why. */
-  protected async recover(error: unknown): Promise<void> {
+  /**
+   * Puts the screen back in line with the server after a refused change and tells the user why. `ids` are the records the
+   * change touched: only they are read again, because reading the list would lose the records a paged screen remembered.
+   */
+  protected async recover(error: unknown, ids?: readonly EntityId[]): Promise<void> {
     const status = typeof error === 'object' && error && 'status' in error ? (error as { status: number }).status : 0;
     const message = error instanceof Error ? error.message : 'تعذّر حفظ التغيير.';
     this.toast.error(status === 412 ? 'تغيّر هذا السجل من مستخدم آخر' : 'تعذّر حفظ التغيير', status === 412 ? 'أُعيد تحميل أحدث نسخة.' : message);
-    await this.load().catch(() => undefined);
+    if (ids) await Promise.all(ids.map((id) => this.reread(id)));
+    else await this.load().catch(() => undefined);
     this.reportsChanged();
+  }
+
+  /** Replaces the screen's copy with the server's; a record the server no longer has is dropped. */
+  private async reread(id: EntityId): Promise<void> {
+    try {
+      this.adopt(this.merge(this.normalize(await this.fetchOne(id)), this.find(id)));
+    } catch (error) {
+      if (typeof error === 'object' && error && 'status' in error && (error as { status: number }).status === 404) {
+        this.state.update((items) => items.filter((item) => item.id !== id));
+      }
+    }
   }
 }
 
