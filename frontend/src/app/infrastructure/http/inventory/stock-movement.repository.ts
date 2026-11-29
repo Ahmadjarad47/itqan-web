@@ -1,10 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { DataCoverage } from '@core/data/data-coverage';
 import { ReceiptSource, StockMovement, StockMovementType } from '@domain/models';
 import { AdjustmentInput, IssueInput, ReceiptInput, StockMovementRepository, StockPosted, TransferInput } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { PagedDto } from '../http-repository';
+import { MAX_PAGES, readPages } from '../load-limits';
 
 interface MovementDto {
   id: string;
@@ -37,16 +39,12 @@ interface PostedDto {
 @Injectable({ providedIn: 'root' })
 export class HttpStockMovementRepository extends StockMovementRepository {
   private readonly http = inject(HttpClient);
+  private readonly coverage = inject(DataCoverage);
 
   async getAll(): Promise<StockMovement[]> {
-    const items: MovementDto[] = [];
-    let page = 1;
-    for (;;) {
-      const result = await firstValueFrom(this.http.get<PagedDto<MovementDto>>(`${API_BASE}/stock/movements?page=${page}&pageSize=200`));
-      items.push(...result.items);
-      if (!result.hasNextPage) break;
-      page++;
-    }
+    const items = await readPages(this.coverage, 'movements', MAX_PAGES, (page) =>
+      firstValueFrom(this.http.get<PagedDto<MovementDto>>(`${API_BASE}/stock/movements?page=${page}&pageSize=200`)),
+    );
     return items.map((dto) => this.map(dto));
   }
 

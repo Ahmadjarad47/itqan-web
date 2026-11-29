@@ -20,6 +20,7 @@ import { StatCard } from '@shared/ui/stat-card/stat-card';
 })
 export class DashboardPage {
   protected readonly dashboard = inject(DashboardQuery);
+  protected readonly unavailable = 'غير متاح على هذا الحجم من البيانات';
   protected readonly session = inject(SessionStore);
   protected readonly statusLabels = PROJECT_STATUS_LABELS;
 }

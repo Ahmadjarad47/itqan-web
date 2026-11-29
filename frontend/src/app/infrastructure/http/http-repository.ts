@@ -1,9 +1,11 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { DataCoverage } from '@core/data/data-coverage';
 import { Entity } from '@domain/models';
 import { RemoteRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from './api-error';
+import { MAX_PAGES, MAX_PAGES_FOR, readPages } from './load-limits';
 
 export interface PagedDto<T> {
   readonly items: readonly T[];
@@ -13,6 +15,11 @@ export interface PagedDto<T> {
   readonly hasNextPage: boolean;
 }
 
+/** The version inside an ETag. The web server appends the encoding to a compressed response's ETag ("12-gzip"). */
+export function versionFromETag(etag: string): number {
+  return Number(etag.replace(/"/g, '').replace(/-(gzip|zstd|br)$/, ''));
+}
+
 /** `If-Match` value for a version the server sent (its ETag is the version in quotes). */
 export function ifMatch(version: number | undefined): HttpHeaders {
   return new HttpHeaders({ 'If-Match': `"${version ?? 0}"` });
@@ -20,10 +27,11 @@ export function ifMatch(version: number | undefined): HttpHeaders {
 
 /**
  * Base of the REST adapters: one resource path, the server's DTOs mapped to the front end's models.
- * Lists may be plain arrays or paged; paged lists are read to the end.
+ * Lists may be plain arrays or paged; a long paged list is read up to a limit and recorded as partial.
  */
 export abstract class HttpRepository<T extends Entity, TDto, TDraft = Omit<T, 'id' | 'version'>> extends RemoteRepository<T, TDraft> {
   protected readonly http = inject(HttpClient);
+  protected readonly coverage = inject(DataCoverage);
 
   /** Collection path under the API base, e.g. `/departments`. */
   protected abstract readonly path: string;
@@ -46,17 +54,10 @@ export abstract class HttpRepository<T extends Entity, TDto, TDraft = Omit<T, 'i
 
   async getAll(): Promise<T[]> {
     const first = await this.page(1);
-    let items: TDto[];
-    if (Array.isArray(first)) {
-      items = first;
-    } else {
-      items = [...first.items];
-      let page = first;
-      while (page.hasNextPage) {
-        page = (await this.page(page.page + 1)) as PagedDto<TDto>;
-        items.push(...page.items);
-      }
-    }
+    const resource = this.path.slice(1);
+    const items = Array.isArray(first)
+      ? first
+      : await readPages(this.coverage, resource, MAX_PAGES_FOR[resource] ?? MAX_PAGES, async (n) => (n === 1 ? first : ((await this.page(n)) as PagedDto<TDto>)));
     return items.map((dto) => this.fromDto(dto));
   }
 

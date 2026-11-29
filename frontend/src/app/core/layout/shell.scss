@@ -432,3 +432,18 @@
     padding: 18px 14px;
   }
 }
+
+/* Says that the screens hold only part of the data (see DataCoverage). */
+.data-gaps {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 24px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--warning);
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.7;
+}

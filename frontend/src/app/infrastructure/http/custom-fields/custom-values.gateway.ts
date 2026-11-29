@@ -4,7 +4,7 @@ import { CustomFieldEntity, CustomFieldValue, EntityId } from '@domain/models';
 import { CustomValuesGateway, CustomValuesSaved } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
-import { ifMatch } from '../http-repository';
+import { ifMatch, versionFromETag } from '../http-repository';
 
 const toKebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -18,6 +18,6 @@ export class HttpCustomValuesGateway extends CustomValuesGateway {
       this.http.put<{ values: Record<string, CustomFieldValue>; missing: string[] }>(`${API_BASE}/custom-fields/values/${toKebab(entity)}/${id}`, { values }, { headers: ifMatch(version), observe: 'response' }),
     );
     const etag = response.headers.get('ETag') ?? '';
-    return { values: response.body?.values ?? {}, missing: response.body?.missing ?? [], version: Number(etag.replace(/"/g, '')) };
+    return { values: response.body?.values ?? {}, missing: response.body?.missing ?? [], version: versionFromETag(etag) };
   }
 }

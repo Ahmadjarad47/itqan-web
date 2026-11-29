@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DataCoverage } from '@core/data/data-coverage';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -21,6 +22,17 @@ import { NAVIGATION } from './navigation';
   styleUrl: './shell.scss',
 })
 export class Shell {
+  protected readonly coverage = inject(DataCoverage);
+
+  protected gapLabel(resource: string): string {
+    const labels: Record<string, string> = {
+      materials: 'المواد', movements: 'حركات المخزون', purchases: 'طلبات الشراء', tasks: 'المهام', 'tasks-archived': 'المهام المؤرشفة',
+      requisitions: 'طلبات الاحتياج', employees: 'الموظفون', projects: 'المشاريع', suppliers: 'الموردون', bom: 'أشجار المشاريع',
+      models: 'موديلات المشاريع', operations: 'مسارات المكونات',
+    };
+    return labels[resource] ?? resource;
+  }
+
   protected readonly session = inject(SessionStore);
   protected readonly notifications = inject(NotificationsQuery);
   protected readonly auth = inject(AuthorizationService);

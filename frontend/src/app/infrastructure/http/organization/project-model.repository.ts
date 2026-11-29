@@ -4,6 +4,7 @@ import { ProjectModelDraft, ProjectModelRepository } from '@domain/ports/reposit
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { HttpRepository, ifMatch, PagedDto } from '../http-repository';
+import { firstOf, MAX_PROJECTS } from '../load-limits';
 
 interface UnitDto {
   id: string;
@@ -50,7 +51,7 @@ export class HttpProjectModelRepository extends HttpRepository<ProjectModel, Mod
   /** Models are listed per project, so the list reads every project's models. */
   override async getAll(): Promise<ProjectModel[]> {
     const projects = await firstValueFrom(this.http.get<PagedDto<{ id: string }>>(`${API_BASE}/projects?page=1&pageSize=200`));
-    const lists = await Promise.all(projects.items.map((p) => firstValueFrom(this.http.get<ModelDto[]>(`${API_BASE}/projects/${p.id}/models`))));
+    const lists = await Promise.all(firstOf(this.coverage, 'models', projects.items, MAX_PROJECTS, projects.total).map((p) => firstValueFrom(this.http.get<ModelDto[]>(`${API_BASE}/projects/${p.id}/models`))));
     return lists.flat().map((dto) => this.fromDto(dto));
   }
 

@@ -4,6 +4,7 @@ import { OperationDraft, OperationRepository } from '@domain/ports/repositories'
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { HttpRepository, ifMatch } from '../http-repository';
+import { firstOf, MAX_ROUTED_NODES } from '../load-limits';
 
 interface OperationDto {
   id: string;
@@ -123,7 +124,7 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
   override async getAll(): Promise<RoutingOperation[]> {
     const pool = await firstValueFrom(this.http.get<PoolDto>(`${API_BASE}/production/pool`));
     const nodes = pool.items.filter((item) => item.operationCount > 0).map((item) => item.nodeId);
-    return (await Promise.all(nodes.map((id) => this.forNode(id)))).flat();
+    return (await Promise.all(firstOf(this.coverage, 'operations', nodes, MAX_ROUTED_NODES).map((id) => this.forNode(id)))).flat();
   }
 
   async forNode(nodeId: EntityId): Promise<RoutingOperation[]> {

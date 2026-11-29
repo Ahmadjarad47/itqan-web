@@ -4,6 +4,7 @@ import { TaskDraft, TaskRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { HttpRepository, ifMatch, PagedDto } from '../http-repository';
+import { MAX_PAGES, readPages } from '../load-limits';
 
 interface TaskDto {
   id: string;
@@ -184,15 +185,10 @@ export class HttpTaskRepository extends HttpRepository<WorkTask, TaskDto, TaskDr
   }
 
   private async readManaged(archived: boolean): Promise<TaskDto[]> {
-    const items: TaskDto[] = [];
-    let page = 1;
-    for (;;) {
+    return readPages(this.coverage, archived ? 'tasks-archived' : 'tasks', MAX_PAGES, async (page) => {
       const result = await firstValueFrom(this.http.get<{ page: PagedDto<TaskDto> }>(`${API_BASE}/tasks?view=full&archived=${archived}&page=${page}&pageSize=200`));
-      items.push(...result.page.items);
-      if (!result.page.hasNextPage) break;
-      page++;
-    }
-    return items;
+      return result.page;
+    });
   }
 
   private async command(task: WorkTask, action: string, body: unknown = null): Promise<WorkTask> {

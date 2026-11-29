@@ -109,6 +109,19 @@
       </div>
     </header>
 
+    @if (coverage.partial()) {
+      <div class="data-gaps" role="status">
+        <app-icon name="alert" [size]="16" />
+        <span>
+          البيانات كبيرة، فالشاشات تعرض جزءاً منها:
+          @for (gap of coverage.gaps(); track gap.resource) {
+            <strong>{{ gapLabel(gap.resource) }} <span class="num">{{ gap.loaded }}</span> من <span class="num">{{ gap.total }}</span></strong>@if (!$last) {، }
+          }.
+          البحث والمجاميع والتكاليف المحسوبة من هذه القوائم لا تشمل الباقي.
+        </span>
+      </div>
+    }
+
     <main class="content" [attr.aria-busy]="loading()">
       @if (loading()) {
         <app-page-skeleton />

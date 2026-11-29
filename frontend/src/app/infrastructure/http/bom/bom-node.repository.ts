@@ -4,6 +4,7 @@ import { BomNodeDraft, BomNodeRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { HttpRepository, ifMatch, PagedDto } from '../http-repository';
+import { firstOf, MAX_PROJECTS } from '../load-limits';
 
 /** Fields both the tree list and the full component carry. The list leaves out description, materials and custom fields. */
 interface NodeDto {
@@ -87,7 +88,7 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
   /** Every project's tree (one call per project; the tree comes back flat, depth first). */
   override async getAll(): Promise<BomNode[]> {
     const projects = await firstValueFrom(this.http.get<PagedDto<{ id: string }>>(`${API_BASE}/projects?page=1&pageSize=200`));
-    const trees = await Promise.all(projects.items.map((p) => firstValueFrom(this.http.get<TreeDto>(`${API_BASE}/projects/${p.id}/tree`))));
+    const trees = await Promise.all(firstOf(this.coverage, 'bom', projects.items, MAX_PROJECTS, projects.total).map((p) => firstValueFrom(this.http.get<TreeDto>(`${API_BASE}/projects/${p.id}/tree`))));
     return trees.flatMap((tree) => {
       this.projectOfTree = tree.projectId;
       return tree.nodes.map((node) => this.fromDto({ ...node, projectId: tree.projectId }));

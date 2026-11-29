@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { DataCoverage } from '@core/data/data-coverage';
 import { ToastService } from '@core/feedback/toast.service';
 import { Permission } from '@domain/models';
 import { AuthorizationService } from './auth/authorization.service';
@@ -33,6 +34,7 @@ type Source = readonly [store: Loadable, needs?: readonly Permission[]];
 export class ApplicationState {
   private readonly auth = inject(AuthorizationService);
   private readonly toast = inject(ToastService);
+  private readonly coverage = inject(DataCoverage);
 
   private readonly sources: readonly Source[] = [
     [inject(DepartmentStore)],
@@ -58,6 +60,7 @@ export class ApplicationState {
     const wanted = this.sources.filter(([, needs]) => !needs || this.auth.canAny(needs));
     // A store this employee may not read must not keep what a previous employee in this tab loaded.
     for (const source of this.sources) if (!wanted.includes(source)) source[0].reset();
+    this.coverage.clear();
     const results = await Promise.allSettled(wanted.map(([store]) => store.load()));
     const failed = results.filter((r) => r.status === 'rejected');
     if (failed.length) {
