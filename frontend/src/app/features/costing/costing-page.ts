@@ -8,6 +8,7 @@ import { ProjectStore } from '@application/state/project.store';
 import { ToastService } from '@core/feedback/toast.service';
 import { BomNode, EntityId, UNIT_LABELS } from '@domain/models';
 import { CostLine, nextExpanded } from '@domain/rules';
+import { parseNumber } from '@shared/forms/parse-number';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -151,11 +152,15 @@ export class CostingPage {
     }
   }
 
-  protected setMaterialPrice(id: EntityId, value: number): void {
-    if (value >= 0) this.inventory.update(id, { unitCost: value });
+  protected setMaterialPrice(id: EntityId, raw: string): void {
+    const unitCost = parseNumber(raw);
+    if (unitCost !== null) this.inventory.update(id, { unitCost });
   }
 
-  protected setBuyPrice(id: EntityId, value: number): void {
-    this.bom.update(id, { purchaseUnitPrice: value >= 0 ? value : null });
+  /** An emptied field clears the price; an invalid number keeps the stored one. */
+  protected setBuyPrice(id: EntityId, input: HTMLInputElement): void {
+    const price = parseNumber(input.value);
+    if (price !== null || input.value === '') this.bom.update(id, { purchaseUnitPrice: price });
+    input.value = String(this.bom.find(id)?.purchaseUnitPrice ?? '');
   }
 }

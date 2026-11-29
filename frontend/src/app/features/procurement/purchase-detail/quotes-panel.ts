@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { PurchaseStore } from '@application/state/purchase.store';
+import { ToastService } from '@core/feedback/toast.service';
 import { SupplierStore } from '@application/state/supplier.store';
+import { canSaveQuote } from '@domain/rules';
 import {
   CONTACT_CHANNEL_ICONS,
   CONTACT_CHANNEL_LABELS,
@@ -273,6 +275,7 @@ export class QuotesPanel {
   private readonly confirm = inject(ConfirmService);
   protected readonly purchases = inject(PurchaseStore);
   protected readonly suppliers = inject(SupplierStore);
+  private readonly toast = inject(ToastService);
 
   readonly request = input.required<PurchaseRequest>();
 
@@ -328,7 +331,7 @@ export class QuotesPanel {
   });
 
   protected add(): void {
-    this.purchases.addQuote(this.request().id, {
+    const quote = {
       supplierId: this.supplierId(),
       unitPrice: this.price() ?? 0,
       leadTimeDays: this.lead() ?? 0,
@@ -339,7 +342,13 @@ export class QuotesPanel {
       paymentTerms: this.terms().trim(),
       warranty: this.warranty().trim(),
       note: this.note().trim(),
-    });
+    };
+    const guard = canSaveQuote(quote);
+    if (!guard.allowed) {
+      this.toast.warning('لم يُضف العرض', guard.reason);
+      return;
+    }
+    this.purchases.addQuote(this.request().id, quote);
     this.supplierId.set('');
     this.price.set(null);
     this.lead.set(null);
