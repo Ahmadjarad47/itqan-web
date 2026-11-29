@@ -43,6 +43,7 @@ test.describe('Files', () => {
 
     // delete it from the screen
     await page.locator('.file', { hasText: `${name}.pdf` }).getByRole('button', { name: 'حذف الملف' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'حذف' }).click();
     await expect.poll(async () => (await filesOf('bom-node', nodeId)).length).toBe(0);
   });
 

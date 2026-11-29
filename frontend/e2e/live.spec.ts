@@ -51,6 +51,30 @@ test.describe('Live updates', () => {
     await expect(page.getByText('رسالة حية من المدير')).toBeVisible({ timeout: 10_000 });
   });
 
+  test('models, units and catalog lists changed by someone else appear without a reload', async ({ page }) => {
+    const { api } = await adminApi();
+    const code = `LV${stamp()}`;
+    const project = await (
+      await api.post(`${API}/projects`, { data: { code, name: 'موديلات حية', customer: 'x', programId: null, productionQuantity: 1, dueDate: '2027-09-01', discipline: 'mechanical', description: '' } })
+    ).json();
+    await signInAsAdmin(page);
+    await page.goto('/projects');
+    const card = page.locator('article, .project-card', { hasText: code }).first();
+    await expect(card).toContainText('0 / 0');
+
+    const model = await (await api.post(`${API}/projects/${project.id}/models`, { data: { name: 'موديل حي', description: '' } })).json();
+    await expect(card).toContainText('1 / 0', { timeout: 10_000 });
+    await api.post(`${API}/models/${model.id}/units`, { data: { count: 2 }, headers: { 'If-Match': `"${model.version}"` } });
+    await expect(card).toContainText('1 / 2', { timeout: 10_000 });
+
+    const name = `فئة حية ${stamp()}`;
+    await page.goto('/warehouse/items');
+    await api.post(`${API}/catalog-options`, { data: { list: 'category', name, code: `LV${Math.floor(Math.random() * 900 + 100)}` } });
+    await page.waitForTimeout(1500); // the signal reaches the open page
+    await page.getByRole('button', { name: 'القوائم المنسدلة' }).click();
+    await expect.poll(async () => (await page.locator('body').innerText()).includes(name), { timeout: 10_000 }).toBe(true);
+  });
+
   test('a sign-in without a live connection still works (the hub refuses an anonymous client)', async ({ request }) => {
     const response = await request.post(`${API_ORIGIN}/hubs/live/negotiate?negotiateVersion=1`);
     expect(response.status()).toBe(401);

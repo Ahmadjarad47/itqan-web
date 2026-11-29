@@ -142,6 +142,13 @@ export class WarehouseStore extends RemoteEntityStore<Warehouse, WarehouseDraft>
 export class CatalogOptionStore extends RemoteEntityStore<CatalogOption, CatalogOptionDraft> {
   protected readonly repository = inject(CatalogOptionRepository);
 
+  /** The server has no «one option» endpoint: a changed option is found in the list. */
+  protected override async fetchOne(id: EntityId): Promise<CatalogOption> {
+    const found = (await this.repository.getAll()).find((option) => option.id === id);
+    if (!found) throw Object.assign(new Error('not found'), { status: 404 });
+    return found;
+  }
+
   readonly categories = computed(() => this.list('category'));
   readonly natures = computed(() => this.list('nature'));
 

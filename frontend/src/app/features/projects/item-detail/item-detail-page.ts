@@ -184,7 +184,8 @@ export class ItemDetailPage {
     this.toast.success('تم تحديث صورة المكون');
   }
 
-  protected removeImage(): void {
+  protected async removeImage(): Promise<void> {
+    if (!(await this.confirm.ask({ title: 'حذف الصورة', message: 'سيتم حذف صورة المكون.', confirmLabel: 'حذف', danger: true }))) return;
     this.bom.removeImage(this.nodeId());
     this.toast.info('تم حذف صورة المكون');
   }
@@ -218,7 +219,8 @@ export class ItemDetailPage {
     );
   }
 
-  protected removeMaterial(materialId: EntityId): void {
+  protected async removeMaterial(materialId: EntityId): Promise<void> {
+    if (!(await this.confirm.ask({ title: 'إزالة المادة', message: 'ستتم إزالة المادة من المكون.', confirmLabel: 'حذف', danger: true }))) return;
     this.bom.setMaterials(this.nodeId(), (this.node()?.materials ?? []).filter((m) => m.materialId !== materialId));
   }
 

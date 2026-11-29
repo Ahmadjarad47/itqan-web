@@ -1,0 +1,166 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قصص المستخدمين — منصة إتقان لتخطيط التصنيع</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;600;700&display=block" rel="stylesheet">
+<style>
+@page { size: A4; margin: 18mm 16mm 20mm;
+  @bottom-center { content: counter(page) " / " counter(pages); font: 9pt var(--font); color: #8a8f8b; } }
+@page :first { margin: 0; @bottom-center { content: none; } }
+:root { --forest-950:#002623; --forest-900:#033530; --forest-800:#054239; --forest-600:#2c6a5f; --forest-100:#e1edea; --forest-50:#f0f6f4;
+  --wheat-700:#988561; --wheat-500:#b9a779; --wheat-100:#edebe0; --wheat-50:#f7f6f1;
+  --border:#e4e0d3; --text:#1c1f1e; --muted:#5f6662;
+  --font: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: var(--font); color: var(--text); font-size: 10pt; line-height: 1.6; }
+.cover { height: 297mm; width: 210mm; background: var(--forest-950); color: #fff; position: relative; overflow: hidden;
+  padding: 38mm 22mm; page-break-after: always; display: flex; flex-direction: column; }
+.cover::before { content:""; position:absolute; inset:0; opacity:.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80' fill='none' stroke='white' stroke-width='1.2'%3E%3Cpath d='M40 4 L52 28 L76 40 L52 52 L40 76 L28 52 L4 40 L28 28 Z'/%3E%3Crect x='22' y='22' width='36' height='36' transform='rotate(45 40 40)'/%3E%3Ccircle cx='40' cy='40' r='6'/%3E%3C/svg%3E");
+  background-size: 64px; }
+.cover > * { position: relative; }
+.cover .brand { font-size: 13pt; letter-spacing: .08em; color: var(--wheat-500); font-weight: 600; }
+.cover .bar { width: 64px; height: 4px; background: var(--wheat-500); margin: 16mm 0 8mm; border-radius: 2px; }
+.cover h1.t { font-size: 27pt; line-height: 1.3; margin: 0 0 6mm; font-weight: 700; border: 0; padding: 0; color:#fff; }
+.cover .sub { font-size: 13pt; color: #c9d8d4; max-width: 150mm; }
+.cover .meta { margin-top: auto; display: flex; gap: 14mm; font-size: 10pt; color: #c9d8d4; }
+.cover .meta b { display:block; color: var(--wheat-500); font-weight: 600; font-size: 8.5pt; letter-spacing:.05em; text-transform: uppercase; }
+.toc { page-break-after: always; }
+.toc h2 { margin-top: 0; }
+.toc ol { list-style: none; padding: 0; margin: 0; columns: 1; }
+.toc li { padding: 1.6mm 0; border-bottom: 1px dotted var(--border); font-weight: 600; color: var(--forest-800); }
+.toc li.sub { font-weight: 400; color: var(--muted); padding-inline-start: 7mm; font-size: 9pt; padding-block: .8mm; border: 0; }
+.toc a { color: inherit; text-decoration: none; }
+h1 { font-size: 17pt; color: var(--forest-800); margin: 0 0 4mm; padding-bottom: 2.5mm; border-bottom: 2px solid var(--wheat-500);
+  page-break-before: always; break-after: avoid; }
+main > h1:first-child { page-break-before: auto; }
+h2 { font-size: 12.5pt; color: var(--forest-900); margin: 7mm 0 2.5mm; break-after: avoid; }
+h3 { font-size: 11pt; color: var(--forest-600); margin: 5mm 0 2mm; break-after: avoid; }
+p { margin: 0 0 2.5mm; }
+strong { color: var(--forest-900); }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 5mm; font-size: 8.6pt; line-height: 1.45; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { background: var(--forest-800); color: #fff; font-weight: 600; text-align: start; padding: 2mm 2.4mm; }
+td { padding: 1.7mm 2.4mm; border-bottom: 1px solid var(--border); vertical-align: top; }
+tbody tr:nth-child(even) td { background: var(--wheat-50); }
+code { font-family: "IBM Plex Mono", Consolas, monospace; font-size: .86em; background: var(--forest-50); color: var(--forest-800);
+  padding: .2mm 1.2mm; border-radius: 3px; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+td code { white-space: normal; }
+pre { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 8.4pt; background: var(--forest-950); color: #d8ccab;
+  padding: 4mm; border-radius: 6px; direction: ltr; text-align: left; white-space: pre; overflow: hidden; break-inside: avoid; }
+ul, ol { margin: 0 0 3mm; padding-inline-start: 6mm; }
+li { margin: .8mm 0; }
+p.story { margin: 5mm 0 1.5mm; padding: 2.5mm 3.5mm; background: var(--forest-50); border-inline-start: 3px solid var(--wheat-500);
+  border-radius: 4px; break-after: avoid; break-inside: avoid; }
+p.story + p { break-before: avoid; }
+p.story em { color: var(--wheat-700); font-style: normal; font-size: 8.8pt; }
+[dir=rtl] em { font-style: normal; color: var(--forest-600); }
+</style></head><body>
+<section class="cover"><div class="brand">إتقان · ITQAN</div><div class="bar"></div>
+<h1 class="t">قصص المستخدمين — منصة إتقان لتخطيط التصنيع</h1><div class="sub">الملاحم والقصص ومعايير القبول، مربوطة بوثيقة المتطلبات</div>
+<div class="meta"><div><b>الإصدار</b>الإصدار 1.0</div><div><b>التاريخ</b>2026-11-27</div><div><b>المنتج</b>Itqan Backend · .NET 10</div></div></section>
+<nav class="toc"><h2>المحتويات</h2><ol><li class=""><a href="#h0">عن هذه الوثيقة</a></li><li class="sub"><a href="#h1">الشخصيات</a></li><li class=""><a href="#h2">الملحمة A — الوصول والهيكل التنظيمي</a></li><li class=""><a href="#h3">الملحمة B — البرامج والمشاريع</a></li><li class=""><a href="#h4">الملحمة C — شجرة المنتج (BOM)</a></li><li class=""><a href="#h5">الملحمة D — الإنتاج</a></li><li class=""><a href="#h6">الملحمة E — المستودعات والمخزون</a></li><li class=""><a href="#h7">الملحمة F — طلبات الاحتياج وتقارير المستودع</a></li><li class=""><a href="#h8">الملحمة G — المشتريات</a></li><li class=""><a href="#h9">الملحمة H — المهام والمحادثة</a></li><li class=""><a href="#h10">الملحمة I — الحقول المخصّصة</a></li><li class=""><a href="#h11">الملحمة J — الملفات والتحديث الفوري</a></li><li class=""><a href="#h12">الملحمة K — خصائص المنصة (الممكّنات)</a></li><li class=""><a href="#h13">ملخّص خريطة القصص</a></li></ol></nav>
+<main><h1 id="h0">عن هذه الوثيقة</h1>
+<p>تعيد هذه الوثيقة صياغة متطلبات <em>وثيقة مواصفات إتقان 1.0</em> من وجهة نظر من يستعملون النظام. تتبع كل قصة الصيغة: <strong>بصفتي</strong> <em>الدور</em>، <strong>أريد</strong> <em>القدرة</em>، <strong>حتى</strong> <em>الفائدة</em>، ومعها معايير قبول بصيغة <strong>بافتراض / عندما / فإن</strong>. كل معيار مغطّى باختبار قبول آلي في <code>Erp101.IntegrationTests</code>.</p>
+<p><strong>صيغة القصة.</strong> <code>US-&lt;الملحمة&gt;-&lt;n&gt;</code> · الأولوية (كل القصص هنا <em>إلزامية</em> للإصدار 1.0) · الربط بمعرّفات متطلبات الوثيقة.</p>
+<h2 id="h1">الشخصيات</h2>
+<table><thead><tr><th>الشخصية</th><th>الدور والصلاحيات المعتادة</th><th>الهدف</th></tr></thead><tbody><tr><td><strong>مدير النظام</strong></td><td>دور المدير (الصلاحيات العشرون كلها)</td><td>إبقاء الموظفين والأدوار والوصول صحيحة وآمنة</td></tr><tr><td><strong>مدير المشروع</strong></td><td><code>projects.manage</code>، <code>tasks.manage</code></td><td>إعداد مشاريع الزبائن وقيادة العمل</td></tr><tr><td><strong>مهندس التصميم</strong></td><td><code>bom.edit</code>، <code>projects.view</code></td><td>بناء شجرة المنتج وصيانتها</td></tr><tr><td><strong>صاحب قرار التوريد</strong></td><td><code>bom.decide</code></td><td>تقرير التصنيع أو الشراء وتحديد أسعار الشراء</td></tr><tr><td><strong>مخطّط الإنتاج</strong></td><td><code>routing.edit</code>، <code>production.view</code></td><td>تخطيط المسارات ومتابعة أرض المصنع</td></tr><tr><td><strong>موظف الإنتاج</strong></td><td><code>tasks.own</code>، <code>production.view</code></td><td>استلام العمل المُسنَد وتنفيذه والإبلاغ عنه</td></tr><tr><td><strong>أمين المستودع</strong></td><td><code>inventory.manage</code>، <code>inventory.view</code></td><td>إبقاء المخزون وتكلفته صحيحين</td></tr><tr><td><strong>مدير المستودعات</strong></td><td><code>warehouses.manage</code></td><td>تنظيم المستودعات والرفوف والقوائم</td></tr><tr><td><strong>مسؤول المشتريات</strong></td><td><code>procurement.manage</code>، <code>suppliers.manage</code></td><td>شراء القطعة الصحيحة من المورّد الصحيح في الوقت المناسب</td></tr><tr><td><strong>مطوّر الواجهة / المُكامِل</strong></td><td>—</td><td>ربط العميل بـ API متوقّعة وموثّقة</td></tr></tbody></table>
+<h1 id="h2">الملحمة A — الوصول والهيكل التنظيمي</h1>
+<p class="story"><strong>US-A-01 · الدخول بأمان</strong> — <em>الربط: FR-ORG-10، FR-ORG-12، NFR-SEC-04</em> بصفتي <strong>موظفاً</strong>، أريد الدخول ببريدي وكلمة سري، حتى أصل إلى الشاشات التي يسمح بها دوري.</p>
+<ul><li><strong>بافتراض</strong> بيانات صحيحة، <strong>عندما</strong> أدخل، <strong>فإن</strong> أستلم access token صالحاً 15 دقيقة وcookie تجديد صالحاً 7 أيام.</li><li><strong>بافتراض</strong> بريد أو كلمة سر خاطئة، <strong>عندما</strong> أدخل، <strong>فإن</strong> أحصل على 401 بنفس الرسالة في الحالتين («البريد أو كلمة السر غير صحيحة»).</li><li><strong>بافتراض</strong> 5 محاولات فاشلة، <strong>عندما</strong> أحاول السادسة بكلمة السر الصحيحة، <strong>فإن</strong> أحصل على 401 برسالة القفل، ويُفتح الحساب بعد 15 دقيقة.</li></ul>
+<p class="story"><strong>US-A-02 · البقاء متصلاً بأمان</strong> — <em>الربط: FR-ORG-11، NFR-SEC-05</em> بصفتي <strong>موظفاً</strong>، أريد تجديد جلستي بصمت، حتى لا يُطلب مني الدخول كل 15 دقيقة، مع بقاء التوكن المسروق بلا فائدة.</p>
+<ul><li><strong>بافتراض</strong> cookie تجديد صالح، <strong>عندما</strong> يطلب العميل التجديد، <strong>فإن</strong> أستلم توكن دخول جديداً وتوكن تجديد جديداً، ويتوقف القديم.</li><li><strong>بافتراض</strong> توكن تجديد مستعمل سابقاً، <strong>عندما</strong> يقدّمه أحد مرة أخرى، <strong>فإن</strong> تُلغى كل جلساتي.</li></ul>
+<p class="story"><strong>US-A-03 · تغيير كلمة السر الأولى</strong> — <em>الربط: FR-ORG-13</em> بصفتي <strong>موظفاً جديداً</strong>، أريد أن أُلزَم باستبدال كلمة السر التي أعطاني إياها المدير، حتى لا يعرفها غيري.</p>
+<ul><li><strong>بافتراض</strong> حساب أنشأه المدير أو أعاد تعيينه، <strong>عندما</strong> أدخل، <strong>فإن</strong> <code>mustChangePassword = true</code>.</li><li><strong>عندما</strong> أغيّرها مع كلمة سري الحالية، <strong>فإن</strong> تصبح القيمة false وتنتهي جلساتي الأخرى.</li></ul>
+<p class="story"><strong>US-A-04 · إدارة الأقسام</strong> — <em>الربط: FR-ORG-01، FR-ORG-02</em> بصفتي <strong>مدير النظام</strong>، أريد إنشاء الأقسام وإعادة تسميتها وحذفها، حتى يطابق الهيكل التنظيمي الواقع.</p>
+<ul><li>اسم مكرر (دون حساسية لحالة الأحرف) ← 409 <code>Department.NameTaken</code>.</li><li>حذف قسم فيه موظفون أو محطات عمل أو عمليات أو مهام ← 409 مع الأعداد.</li></ul>
+<p class="story"><strong>US-A-05 · إدارة الأدوار والصلاحيات</strong> — <em>الربط: FR-ORG-03…06، FR-ORG-15</em> بصفتي <strong>مدير النظام</strong>، أريد تعريف الأدوار باختيار الصلاحيات من العشرين، حتى يرى كل عمل ويفعل ما يحتاجه فقط.</p>
+<ul><li>الدور الجديد ينسخ صلاحيات دور مختار، أو يأخذ <code>dashboard.view</code> فقط.</li><li>تعديل صلاحيات دور المدير ← 422؛ حذف دور مدمج ← 422؛ حذف دور عليه موظفون ← 409.</li><li><strong>بافتراض</strong> أنني أزلت صلاحية من دور، <strong>عندما</strong> يرسل موظف بهذا الدور طلبه التالي، <strong>فإن</strong> يُرفض بـ 403 — دون إعادة دخول.</li></ul>
+<p class="story"><strong>US-A-06 · إدارة الموظفين</strong> — <em>الربط: FR-ORG-07…09</em> بصفتي <strong>مدير النظام</strong>، أريد إضافة الموظفين وتعديلهم وتعطيلهم وإعادة تفعيلهم وإعادة تعيين كلمات سرهم، حتى يتبع الوصولُ انضمامَ الناس ومغادرتهم.</p>
+<ul><li>بريد مكرر ← 409 <code>Employee.EmailTaken</code>. الموظفون لا يُحذفون أبداً.</li><li>الموظف المعطّل لا يدخل ويفشل تجديد جلسته.</li><li>تعطيل آخر مدير نشط أو تغيير دوره ← 422؛ تعطيل نفسي ← 422.</li></ul>
+<p class="story"><strong>US-A-07 · معرفة ما يُسمح لي به</strong> — <em>الربط: FR-ORG-14</em> بصفتي <strong>مطوّر الواجهة</strong>، أريد أن يعيد <code>GET /me</code> المستخدم ودوره وقائمة صلاحياته، حتى يبني العميل القائمة الصحيحة.</p>
+<h1 id="h3">الملحمة B — البرامج والمشاريع</h1>
+<p class="story"><strong>US-B-01 · تنظيم المشاريع في برامج</strong> — <em>الربط: FR-PRJ-02، FR-PRJ-04</em> بصفتي <strong>مدير المشروع</strong>، أريد جمع المشاريع المترابطة تحت برامج ونقل المشروع بين البرامج (أو بلا برنامج)، حتى تسهل متابعة المحافظ.</p>
+<ul><li>رمز برنامج مكرر ← 409. حذف برنامج فيه مشاريع ← 409 مع العدد؛ وبعد نقلها يُحذف.</li></ul>
+<p class="story"><strong>US-B-02 · إنشاء مشروع لزبون</strong> — <em>الربط: FR-PRJ-03، FR-BOM-01</em> بصفتي <strong>مدير المشروع</strong>، أريد إنشاء مشروع برمز وزبون وكمية وتاريخ تسليم، حتى تبدأ الهندسة بشجرة منتجه.</p>
+<ul><li>يبدأ المشروع بحالة <code>planning</code>، ويُنشأ جذر شجرته معه (برمز المشروع واسمه).</li><li>كمية إنتاج 0 أو سالبة ← 400 بالعربية. رمز مكرر ← 409.</li></ul>
+<p class="story"><strong>US-B-03 · حذف المشروع بأمان</strong> — <em>الربط: FR-PRJ-05</em> بصفتي <strong>مدير المشروع</strong>، أريد حذف المشروع فقط وهو قيد التخطيط، حتى لا يضيع عمل جارٍ بالخطأ.</p>
+<ul><li>حذف مشروع <code>active</code> ← 422 <code>Project.NotDeletable</code>.</li><li>حذف مشروع <code>planning</code> يزيل موديلاته ووحداته وشجرته ومساراته وطلباته غير المبدوءة ومهامه وملفاته.</li></ul>
+<p class="story"><strong>US-B-04 · متابعة الموديلات والوحدات التسلسلية</strong> — <em>الربط: FR-PRJ-06…08</em> بصفتي <strong>مدير المشروع</strong>، أريد إضافة موديلات المنتج ووحداتها التسلسلية دفعات، حتى يكون لكل آلة فعلية رقم تسلسلي وحالة قابلان للتتبّع.</p>
+<ul><li>الموديل بلا رمز يأخذ <code>&lt;رمز المشروع&gt;.&lt;n&gt;</code>.</li><li>إضافة 3 وحدات لموديل فيه <code>-1</code> و<code>-2</code> تعطي <code>-3</code> و<code>-4</code> و<code>-5</code>؛ وبعد حذف <code>-4</code> تكون التالية <code>-6</code>.</li><li>تغيير حالة وحدة بـ ETag قديم للموديل ← 412.</li></ul>
+<p class="story"><strong>US-B-05 · رؤية الشركة كلها بنظرة</strong> — <em>الربط: FR-PRJ-09</em> بصفتي <strong>مديراً</strong>، أريد عرضاً هرمياً واحداً: الشركة ← البرامج ← المشاريع ← الموديلات مع عدد الوحدات لكل حالة، بما فيها المشاريع بلا برنامج.</p>
+<h1 id="h4">الملحمة C — شجرة المنتج (BOM)</h1>
+<p class="story"><strong>US-C-01 · بناء شجرة المنتج</strong> — <em>الربط: FR-BOM-02…05</em> بصفتي <strong>مهندس التصميم</strong>، أريد إضافة مكوّنات تحت أي مكوّن بكمية ووحدة، بلا حدّ للعمق، حتى تصف الشجرة المنتج الحقيقي.</p>
+<ul><li>المستويات تُحسب: 0 المنتج النهائي، 1 رئيسي، 2 فرعي، 3+ أجزاء تفصيلية.</li><li>بكميات 2 × 3 × 4 على ثلاثة مستويات، يُظهر المكوّن الأعمق 24 لكل منتج نهائي.</li><li>كمية ≤ 0 ← 400؛ مسؤول غير موجود ← 422.</li></ul>
+<p class="story"><strong>US-C-02 · رموز متّسقة تلقائياً</strong> — <em>الربط: FR-BOM-04</em> بصفتي <strong>مهندس التصميم</strong>، أريد أن يقترح الخادم الرمز الفارغ التالي، حتى تبقى الرموز مقروءة وفريدة.</p>
+<ul><li>تحت الجذر <code>ATL-200</code> يكون أول ابن <code>ATL-1</code>، وابنه <code>ATL-1.1</code>.</li><li>بعد حذف <code>ATL-2</code> من بين ثلاثة أبناء، يكون الاقتراح <code>ATL-2</code> (أول رقم فارغ).</li><li>رمز مكرر في أي مشروع ← 409.</li></ul>
+<p class="story"><strong>US-C-03 · إزالة فرع</strong> — <em>الربط: FR-BOM-06</em> بصفتي <strong>مهندس التصميم</strong>، أريد أن يزيل حذف المكوّن فرعه كاملاً ويخبرني بعدد المحذوفات، حتى لا يبقى شيء يتيماً.</p>
+<ul><li>حذف الجذر ← 422. وكل مكوّن محذوف يظهر في سجل التدقيق.</li></ul>
+<p class="story"><strong>US-C-04 · تقرير التصنيع أو الشراء</strong> — <em>الربط: FR-BOM-07، FR-PUR-03</em> بصفتي <strong>صاحب قرار التوريد</strong>، أريد تقرير هل يُصنَّع كل مكوّن أم يُشترى وتحديد سعر شرائه، حتى يعرف الإنتاج والمشتريات عملهما.</p>
+<ul><li>المهندس الذي يملك <code>bom.edit</code> فقط لا يغيّر القرار (403)؛ ومن يملك <code>bom.decide</code> فقط لا يعدّل البيانات (403).</li><li>قرار <strong>شراء</strong> يفتح طلب الشراء <code>PR-YYYY-NNN</code> بحجم الدفعة في نفس الحفظ؛ والعودة إلى <strong>تصنيع</strong> تحذفه إن لم تُنجز أي مرحلة.</li></ul>
+<p class="story"><strong>US-C-05 · العمل على أجزاء مختلفة في نفس الوقت</strong> — <em>الربط: FR-BOM-09</em> بصفتي <strong>مهندس التصميم</strong>، أريد ألا تتعارض تعديلاتي على مكوّن مع زميل يعدّل مكوّناً آخر، مع التقاط التعارض الحقيقي على نفس المكوّن (412).</p>
+<h1 id="h5">الملحمة D — الإنتاج</h1>
+<p class="story"><strong>US-D-01 · تسجيل محطات العمل</strong> — <em>الربط: FR-PRD-01</em> بصفتي <strong>مخطّط الإنتاج</strong>، أريد حفظ الآلات بأسعار ساعتها وأقسامها، حتى تستعملها المسارات.</p>
+<ul><li>رمز مكرر ← 409؛ حذف محطة مستعملة في عمليات ← 409 مع العدد.</li></ul>
+<p class="story"><strong>US-D-02 · تخطيط المسار بسرعة</strong> — <em>الربط: FR-PRD-02، 03، 05</em> بصفتي <strong>مخطّط الإنتاج</strong>، أريد إضافة عمليات بقيم افتراضية معقولة، حتى يُكتب مسوّد المسار في ثوانٍ.</p>
+<ul><li>أول عملية بلا بيانات: تسلسل 10، تبدأ اليوم، ومدتها 3 أيام؛ والثانية: تسلسل 20، تبدأ في اليوم التالي لنهاية الأولى.</li><li>إضافة عملية لمكوّن <em>شراء</em> أو بلا قرار ← 422. تسلسل مكرر ← 409؛ بداية بعد النهاية ← 400.</li></ul>
+<p class="story"><strong>US-D-03 · اختيار مكان تنفيذ العملية</strong> — <em>الربط: FR-PRD-04</em> بصفتي <strong>مخطّط الإنتاج</strong>، أريد أن تُنفَّذ كل عملية على محطة عمل، أو في قسم آخر، أو عند مقاول، حتى تعكس الخطة الطاقة والتكلفة الحقيقيتين.</p>
+<p class="story"><strong>US-D-04 · الإبلاغ عن التقدّم والإنجاز</strong> — <em>الربط: FR-PRD-06، 07</em> بصفتي <strong>موظف الإنتاج أو المخطّط</strong>، أريد الإبلاغ عن التقدّم (نسبة أو كمية) والإنجاز بمعزل عن التخطيط، حتى لا نكتب فوق بعضنا أبداً.</p>
+<ul><li>الإنجاز بعد آخر موعد ← <code>onTime = false</code> والتقدّم 100%. وإلغاء الإنجاز يمسح تاريخ الإنهاء الفعلي.</li></ul>
+<p class="story"><strong>US-D-05 · رفض الجودة وإعادة التشغيل</strong> — <em>الربط: FR-PRD-08</em> بصفتي <strong>مفتّش الجودة</strong>، أريد رفض عملية واختيار نقطة بدء إعادة التشغيل، حتى تُصلح العيوب قبل المتابعة.</p>
+<ul><li>رفض العملية 30 مع الرجوع إلى 20 ← 20 و30 غير منجزتين، وتقدّمهما ≤ 50%، و10 لا تتأثر. نقطة رجوع بعد العملية ← 422.</li></ul>
+<p class="story"><strong>US-D-06 · استهلاك مستلزمات الورشة تلقائياً</strong> — <em>الربط: FR-PRD-10</em> بصفتي <strong>أمين المستودع</strong>، أريد خصم المستهلكات (سلك اللحام، الغاز، الأقراص) عند إنجاز العملية، حتى يعكس المخزون الواقع دون صرف يدوي.</p>
+<ul><li>مستهلكان وحجم دفعة 3 ← حركتا استهلاك بكمية × 3. وإنجاز العملية مجدداً لاحقاً ← لا خصم ثانٍ.</li><li>مخزون غير كافٍ ← يُرفض الإنجاز (422 مع اسم المادة) وتبقى العملية مفتوحة.</li></ul>
+<p class="story"><strong>US-D-07 · متابعة أرض المصنع</strong> — <em>الربط: FR-PRD-12، 13</em> بصفتي <strong>مدير الإنتاج</strong>، أريد حوض تصنيع (بلا مسار / قيد التنفيذ / متأخر / منجز، مع عدّادات وفلاتر) ومخطط جانت لفترة زمنية، حتى أرى ما تأخّر ولماذا.</p>
+<h1 id="h6">الملحمة E — المستودعات والمخزون</h1>
+<p class="story"><strong>US-E-01 · تنظيم المستودعات والرفوف</strong> — <em>الربط: FR-INV-01…04</em> بصفتي <strong>مدير المستودعات</strong>، أريد شجرة مستودعات برفوفها وقوائم فئات قابلة للتعديل، حتى يكون لكل صنف مكان.</p>
+<ul><li>نقل مستودع تحت أحد فروعه ← 422. حذف مستودع فارغ يرفع فروعه إلى أبيه.</li><li>إضافة 3 رفوف بالبادئة <code>MET</code> حيث يوجد <code>MET-01</code> و<code>MET-02</code> ← <code>MET-03</code>…<code>MET-05</code>.</li><li>حذف رف عليه رصيد، أو خيار قائمة مستعمل ← 409.</li></ul>
+<p class="story"><strong>US-E-02 · إنشاء بطاقات منتجات بلا تكرار</strong> — <em>الربط: FR-INV-05…07</em> بصفتي <strong>أمين المستودع</strong>، أريد رموزاً مقترحة وتنبيهاً للأسماء المتشابهة وأرصدة افتتاحية، حتى يبقى الكتالوج نظيفاً من اليوم الأول.</p>
+<ul><li>بلا رمز ← <code>RAW-MEC-0001</code>. البحث عن «صاج فولاذ 5 مم» يجد «صاج فولاذي» الموجود.</li><li>أرصدة افتتاحية في مكانين ← الرصيد الكلي مجموعهما، وتكلفة الوحدة صحيحة.</li></ul>
+<p class="story"><strong>US-E-03 · تسجيل حركات المخزون بتكلفة صحيحة</strong> — <em>الربط: FR-INV-08…12</em> بصفتي <strong>أمين المستودع</strong>، أريد تسجيل الإدخال والصرف والإتلاف والمناقلة والجرد، حتى تكون الكمية والقيمة صحيحتين دائماً.</p>
+<ul><li><strong>FIFO:</strong> إدخال 10 بسعر 2 و10 بسعر 3، صرف 15 ← تكلفة الصرف 35، والباقي 5 بسعر 3. <strong>المتوسط:</strong> نفس الحركات ← تكلفة الصرف 37.5.</li><li>صرف فوق الرصيد في المكان ← 422. صرف بلا مكان ← يُؤخذ من الأماكن الأكثر رصيداً، بحركة لكل مكان.</li><li>المناقلة تنشئ حركتين مرتبطتين؛ والرصيد الكلي والتكلفة لا يتغيّران. وجرد من 100 إلى 97 يسجّل −3.</li></ul>
+<p class="story"><strong>US-E-04 · الثقة بالرصيد تحت الضغط</strong> — <em>الربط: FR-INV-13، 14</em> بصفتي <strong>أمين المستودع</strong>، أريد ألا يجعل شخصان يصرفان نفس الصنف في نفس اللحظة الرصيدَ سالباً، وألا تُعدَّل الحركات أبداً، حتى تكون الدفاتر قابلة للتدقيق.</p>
+<p class="story"><strong>US-E-05 · رؤية تاريخ الصنف</strong> — <em>الربط: FR-INV-15</em> بصفتي <strong>أمين المستودع</strong>، أريد دفتر صنف بالرصيد والتكلفة الجاريين، والدفعات الباقية بتواريخ صلاحيتها.</p>
+<h1 id="h7">الملحمة F — طلبات الاحتياج وتقارير المستودع</h1>
+<p class="story"><strong>US-F-01 · طلب مواد من المستودع</strong> — <em>الربط: FR-REQ-01، 02</em> بصفتي <strong>رئيس قسم</strong>، أريد رفع طلب احتياج (أو تسجيل طلب ورقي)، حتى يجهّز المستودع ما نحتاجه.</p>
+<ul><li>طلبات النظام تأخذ <code>MR-YYYY-NNN</code>؛ والطلب الورقي بلا رقمه ← 400؛ ورقم مكرر ← 409.</li></ul>
+<p class="story"><strong>US-F-02 · تجهيز طلب الاحتياج وصرفه</strong> — <em>الربط: FR-REQ-03، 04</em> بصفتي <strong>أمين المستودع</strong>، أريد نقل الطلب جديد ← قيد التجهيز ← جاهز، وصرفه بخطوة واحدة، حتى يتطابق الطلب والمخزون دائماً.</p>
+<ul><li><code>new</code> ← <code>delivered</code> مباشرة ← 422؛ تعديل طلب ملغى ← 422.</li><li>صرف سطرين من مكانين ← حركتا صرف برقم الطلب؛ وإن تجاوز سطر واحد الرصيد، لا يُصرف شيء.</li></ul>
+<p class="story"><strong>US-F-03 · اكتشاف المشكلات مبكراً</strong> — <em>الربط: FR-REQ-05، FR-REP-01، 02</em> بصفتي <strong>مدير المستودع</strong>، أريد لوحة وتقارير للمخزون الراكد والأكثر حركة والحرج وقريب الانتهاء، إضافة إلى طلبات الاحتياج المتأخرة، حتى أتصرف قبل أن يتوقف الإنتاج.</p>
+<h1 id="h8">الملحمة G — المشتريات</h1>
+<p class="story"><strong>US-G-01 · الاحتفاظ بقائمة مورّدين</strong> — <em>الربط: FR-PUR-01</em> بصفتي <strong>مسؤول المشتريات</strong>، أريد مورّدين بفئة وتقييم وجهات تواصل؛ والمورّد المستعمل لا يُحذف (409).</p>
+<p class="story"><strong>US-G-02 · متابعة الشراء عبر المراحل العشر</strong> — <em>الربط: FR-PUR-02، 04، 05</em> بصفتي <strong>مسؤول المشتريات</strong>، أريد أن يمرّ كل طلب بالمراحل: المعلومات الفنية ← بحث السوق ← طلب العروض ← عرض الخيارات ← قرار MCDM ← أمر الشراء ← مدة التوريد ← التسليم ← فحص الجودة ← الاستلام، حتى لا تُتخطّى أي مرحلة.</p>
+<ul><li>إنجاز المرحلة 3 قبل 2 ← 422؛ إعادة فتح 2 والمرحلة 3 منجزة ← 422.</li><li>طلب عروض بلا جهات تواصل، أو خيارات بلا عروض، أو MCDM بلا عرض مختار ← 422 مع السبب.</li></ul>
+<p class="story"><strong>US-G-03 · جمع العروض ومقارنتها</strong> — <em>الربط: FR-PUR-06، 07</em> بصفتي <strong>مسؤول المشتريات</strong>، أريد تسجيل جهات التواصل والعروض وتقييمها بمعايير موزونة، حتى يكون الاختيار موضوعياً وقابلاً للتفسير.</p>
+<ul><li>العرض يعلّم جهة تواصل مورّده كمُجيبة. اختياره يضبط مورّد الطلب وسعره؛ وتعديل سعره يحدّث الطلب.</li><li>الدرجات والترتيب تطابق Σ(الوزن × الدرجة/10)/Σالأوزان × 100.</li></ul>
+<p class="story"><strong>US-G-04 · الاستلام في المخزون</strong> — <em>الربط: FR-PUR-08، 09، 11</em> بصفتي <strong>مسؤول المشتريات وأمين المستودع</strong>، أريد أن يُدخل إنجاز مرحلة الاستلام البضاعة إلى المخزون بالسعر المختار، حتى لا تختلف المشتريات والمخزون أبداً.</p>
+<ul><li>يرتفع رصيد بطاقة الجزء المشترى بالكمية وبالسعر المختار؛ والحركة مرتبطة بالمورّد والطلب؛ ويتحدّث سعر شراء المكوّن.</li><li>استلام ونتيجة الجودة <em>مرفوض</em> ← 422. إعادة فتح طلب مستلَم ← 422.</li></ul>
+<p class="story"><strong>US-G-05 · تعبئة المخزون المنخفض</strong> — <em>الربط: FR-PUR-12</em> بصفتي <strong>أمين المستودع</strong>، أريد اقتراحات للبطاقات تحت الحد الأدنى وفتح طلب توريد منها، حتى لا ينفد المخزون أبداً.</p>
+<p class="story"><strong>US-G-06 · ترتيب الطلبات</strong> — <em>الربط: FR-PUR-10</em> بصفتي <strong>مسؤول المشتريات</strong>، أريد حماية الطلبات المبدوءة من الحذف (409)، وتنظيف غير المبدوءة عند حذف مكوّنها.</p>
+<h1 id="h9">الملحمة H — المهام والمحادثة</h1>
+<p class="story"><strong>US-H-01 · إرسال العمل لشخص</strong> — <em>الربط: FR-TSK-01، 02</em> بصفتي <strong>مدير المشروع</strong>، أريد إرسال مهمة عملية أو مرحلة شراء أو مهمة حرّة لموظف في قسم بتواريخ وكمية مستهدفة، حتى تكون المسؤولية واضحة.</p>
+<ul><li>موظف من خارج القسم، أو عملية منجزة، أو مرحلة منجزة، أو عنوان ناقص ← أخطاء.</li></ul>
+<p class="story"><strong>US-H-02 · القبول والإرجاع والبدء والتقدّم والإكمال</strong> — <em>الربط: FR-TSK-03…05، 07</em> بصفتي <strong>موظف الإنتاج</strong>، أريد قبول المهمة أو إرجاعها بسبب، ثم بدءها والإبلاغ عن تقدّمها وإكمالها، حتى يرى مديري الحالة الحقيقية.</p>
+<ul><li>المسار مُرسلة ← مقبولة ← قيد التنفيذ ← مكتملة؛ والقفزات غير المسموحة ← 422. المُسنَد إليه وحده يتصرّف (403 لغيره، حتى المدير).</li><li>التقدّم في مهمة عملية يرفع تقدّم العملية ولا يُنقصه أبداً.</li></ul>
+<p class="story"><strong>US-H-03 · إعادة إرسال مهمة مُرجعة</strong> — <em>الربط: FR-TSK-04</em> بصفتي <strong>مدير المشروع</strong>، أريد إعادة إرسال مهمة مُرجعة، ربما لشخص آخر، حتى يستمر العمل.</p>
+<p class="story"><strong>US-H-04 · إنجاز العملية مع المهمة</strong> — <em>الربط: FR-TSK-06</em> بصفتي <strong>موظف الإنتاج</strong>، أريد أن يُنجز إكمالُ مهمة العملية العمليةَ ومستهلكاتها بخطوة واحدة؛ وإن نقص المخزون لا يتغيّر شيء.</p>
+<p class="story"><strong>US-H-05 · الحديث داخل المهمة</strong> — <em>الربط: FR-TSK-08</em> بصفتي <strong>المدير أو المُسنَد إليه</strong>، أريد محادثة داخل المهمة مع عدّاد لغير المقروء، حتى تبقى الأسئلة مع العمل؛ والمحادثة لا تمنع أي تعديل (لا تغيّر الـ ETag).</p>
+<p class="story"><strong>US-H-06 · إبقاء القائمة نظيفة</strong> — <em>الربط: FR-TSK-09</em> بصفتي <strong>مدير المشروع</strong>، أريد أرشفة المهام، وحذف المهام المُرسلة التي لم تُرَ بعد فقط.</p>
+<h1 id="h10">الملحمة I — الحقول المخصّصة</h1>
+<p class="story"><strong>US-I-01 · إضافة حقولنا الخاصة</strong> — <em>الربط: FR-CF-01، 02</em> بصفتي <strong>مدير النظام</strong>، أريد إضافة حقول بأنواع (نص، رقم، تاريخ، قائمة، مربع تحقق، رابط…) إلى المكوّنات والمورّدين والمشتريات والبطاقات والعمليات، حتى يناسب النظام طريقة عملنا دون تعديل الكود.</p>
+<ul><li>عنوان مكرر ← 409؛ قائمة بلا خيارات ← 400؛ والنوع والكيان لا يتغيّران لاحقاً.</li></ul>
+<p class="story"><strong>US-I-02 · تعبئة القيم المخصّصة بأمان</strong> — <em>الربط: FR-CF-03، 04</em> بصفتي <strong>مستخدماً يعدّل سجلاً</strong>، أريد أن تُفحص القيم المخصّصة وتُحفظ برقم نسخة السجل، حتى تبقى البيانات نظيفة ويُلتقط التعارض.</p>
+<ul><li>نوع خاطئ ← 400 مع اسم الحقل؛ حقول إلزامية ناقصة ← 400 مع قائمتها؛ ETag قديم ← 412.</li><li>الحفظ يتطلب صلاحية التعديل الخاصة بالسجل نفسه (وإلا 403).</li></ul>
+<h1 id="h11">الملحمة J — الملفات والتحديث الفوري</h1>
+<p class="story"><strong>US-J-01 · إرفاق الرسومات والمستندات</strong> — <em>الربط: FR-FIL-01…05</em> بصفتي <strong>مهندساً أو مسؤول مشتريات أو أمين مستودع</strong>، أريد إرفاق رسومات ثنائية الأبعاد ونماذج ثلاثية الأبعاد وتقارير جودة ومستندات بالمكوّنات والبطاقات ومراحل الشراء وحركات الإدخال والمهام، حتى يعيش الدليل مع السجل.</p>
+<ul><li>امتداد غير مسموح للنوع، أو أكثر من 50 ميغابايت، أو اسم غير آمن، أو أكثر من 100 ملف ← رفض مع خطأ واضح.</li><li>التنزيل يعيد نفس البايتات بالاسم الأصلي. وحذف المالك يحذف ملفاته.</li></ul>
+<p class="story"><strong>US-J-02 · رؤية التغييرات دون تحديث الصفحة</strong> — <em>الربط: FR-LIV-01، 02</em> بصفتي <strong>أي مستخدم</strong>، أريد أن تتحدّث الشاشات المفتوحة حين يحفظ غيري، حتى لا أعمل على بيانات قديمة أبداً.</p>
+<ul><li>العميل المتصل يستلم <code>changed</code> للسجلات التي يحق له رؤيتها فقط؛ ومحادثة المهمة تصل لشخصيها.</li></ul>
+<h1 id="h12">الملحمة K — خصائص المنصة (الممكّنات)</h1>
+<p class="story"><strong>US-K-01 · لا كتابة صامتة فوق عمل الآخرين</strong> — <em>الربط: NFR-INT-02</em> بصفتي <strong>أي محرّر</strong>، أريد أن يُرفض حفظي (412) إن غيّر أحد السجل منذ فتحته، حتى لا أمحو عمله؛ والحفظ بلا رقم نسخة ← 428.</p>
+<p class="story"><strong>US-K-02 · سجل تدقيق كامل</strong> — <em>الربط: NFR-AUD-01، 02</em> بصفتي <strong>مدقّقاً</strong>، أريد تسجيل كل تغيير بالقيم قبل وبعد والمستخدم الحقيقي والوقت، دون الأسرار.</p>
+<p class="story"><strong>US-K-03 · أخطاء عربية واضحة</strong> — <em>الربط: NFR-LOC-01، 02</em> بصفتي <strong>مستخدماً</strong>، أريد كل خطأ بالعربية مع رمز ثابت ورقم تتبّع، حتى أفهمه ويجده الدعم الفني.</p>
+<p class="story"><strong>US-K-04 · API موثّقة وقابلة للاختبار</strong> — <em>الربط: القسم 6، NFR-MNT</em> بصفتي <strong>مطوّر الواجهة</strong>، أريد كل رابط في <code>/docs</code> مع مثال في <code>docs/http</code>، حتى يكون الربط متوقّعاً.</p>
+<p class="story"><strong>US-K-05 · نشر بأمر واحد</strong> — <em>الربط: NFR-OPS-01…04</em> بصفتي <strong>فريق تقنية المعلومات لدى العميل</strong>، أريد تثبيت النظام كاملاً وتحديثه بـ Docker Compose وفحص <code>/health</code>، حتى يبقى التشغيل بسيطاً.</p>
+<h1 id="h13">ملخّص خريطة القصص</h1>
+<table><thead><tr><th>الملحمة</th><th>القصص</th><th>مجال الوثيقة</th></tr></thead><tbody><tr><td>A — الوصول والهيكل التنظيمي</td><td>7</td><td>FR-ORG، NFR-SEC</td></tr><tr><td>B — البرامج والمشاريع</td><td>5</td><td>FR-PRJ</td></tr><tr><td>C — شجرة المنتج</td><td>5</td><td>FR-BOM</td></tr><tr><td>D — الإنتاج</td><td>7</td><td>FR-PRD</td></tr><tr><td>E — المستودعات والمخزون</td><td>5</td><td>FR-INV</td></tr><tr><td>F — طلبات الاحتياج والتقارير</td><td>3</td><td>FR-REQ، FR-REP</td></tr><tr><td>G — المشتريات</td><td>6</td><td>FR-PUR</td></tr><tr><td>H — المهام والمحادثة</td><td>6</td><td>FR-TSK</td></tr><tr><td>I — الحقول المخصّصة</td><td>2</td><td>FR-CF</td></tr><tr><td>J — الملفات والتحديث الفوري</td><td>2</td><td>FR-FIL، FR-LIV</td></tr><tr><td>K — خصائص المنصة</td><td>5</td><td>NFR</td></tr><tr><td><strong>المجموع</strong></td><td><strong>53</strong></td><td></td></tr></tbody></table></main></body></html>

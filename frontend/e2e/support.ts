@@ -19,9 +19,9 @@ export const signInAsAdmin = (page: Page) => signIn(page, ADMIN.email, ADMIN.pas
 
 /** A signed-in API client (bearer token) for arranging data without the UI. */
 export async function adminApi(): Promise<{ api: APIRequestContext; token: string }> {
-  const anonymous = await request.newContext();
+  const anonymous = await request.newContext({ ignoreHTTPSErrors: true });
   const login = await anonymous.post(`${API}/auth/login`, { data: ADMIN });
   const { accessToken } = await login.json();
-  const api = await request.newContext({ extraHTTPHeaders: { Authorization: `Bearer ${accessToken}` } });
+  const api = await request.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: { Authorization: `Bearer ${accessToken}` } });
   return { api, token: accessToken };
 }

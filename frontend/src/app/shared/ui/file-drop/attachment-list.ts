@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { AttachmentStore } from '@application/state/attachment.store';
+import { ConfirmService } from '@core/feedback/confirm.service';
 import { Attachment, EntityId, fileExtension } from '@domain/models';
 import { ArDatePipe } from '../../pipes/format.pipes';
 import { Icon } from '../icon/icon';
@@ -17,7 +18,7 @@ import { Icon } from '../icon/icon';
           <span class="file__info">{{ size(file.size) }} · {{ file.uploadedAt | arDate: 'datetime' }}</span>
         </div>
         @if (removable()) {
-          <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف الملف" (click)="removed.emit(file.id)">
+          <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف الملف" (click)="remove(file)">
             <app-icon name="trash" [size]="15" />
           </button>
         }
@@ -92,8 +93,20 @@ import { Icon } from '../icon/icon';
 export class AttachmentList {
   private readonly files = inject(AttachmentStore);
 
+  private readonly confirm = inject(ConfirmService);
+
   protected open(file: Attachment): void {
     void this.files.download(file);
+  }
+
+  protected async remove(file: Attachment): Promise<void> {
+    const accepted = await this.confirm.ask({
+      title: 'حذف الملف',
+      message: `سيتم حذف الملف ${file.name}.`,
+      confirmLabel: 'حذف',
+      danger: true,
+    });
+    if (accepted) this.removed.emit(file.id);
   }
 
   readonly attachments = input.required<readonly Attachment[]>();

@@ -26,16 +26,21 @@ export class ProjectInsightsQuery {
     const result = new Map<EntityId, CostLine>();
     for (const project of this.projects.all()) {
       if (!tree.node(project.rootNodeId)) continue;
-      result.set(
-        project.id,
-        rollUpCost(project.rootNodeId, {
-          tree,
-          operationsByNode: this.routing.byNode(),
-          materials: this.inventory.byId(),
-          workstations: this.workstations.byId(),
-          productionQuantity: project.productionQuantity,
-        }),
-      );
+      // One broken product tree must not blank the costs of every other project.
+      try {
+        result.set(
+          project.id,
+          rollUpCost(project.rootNodeId, {
+            tree,
+            operationsByNode: this.routing.byNode(),
+            materials: this.inventory.byId(),
+            workstations: this.workstations.byId(),
+            productionQuantity: project.productionQuantity,
+          }),
+        );
+      } catch (error) {
+        console.error(`Cost roll-up failed for project ${project.id}`, error);
+      }
     }
     return result;
   });
@@ -59,13 +64,17 @@ export class ProjectInsightsQuery {
     const map = new Map<EntityId, number>();
     for (const project of this.projects.all()) {
       if (!tree.node(project.rootNodeId)) continue;
-      const progress = rollUpProgress(project.rootNodeId, {
-        tree,
-        operationsByNode: this.routing.byNode(),
-        purchaseProgressByNode: this.purchaseProgressByNode(),
-        productionQuantity: project.productionQuantity,
-      });
-      progress.forEach((value, key) => map.set(key, value));
+      try {
+        const progress = rollUpProgress(project.rootNodeId, {
+          tree,
+          operationsByNode: this.routing.byNode(),
+          purchaseProgressByNode: this.purchaseProgressByNode(),
+          productionQuantity: project.productionQuantity,
+        });
+        progress.forEach((value, key) => map.set(key, value));
+      } catch (error) {
+        console.error(`Progress roll-up failed for project ${project.id}`, error);
+      }
     }
     return map;
   });

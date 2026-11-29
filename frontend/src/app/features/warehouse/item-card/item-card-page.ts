@@ -283,7 +283,8 @@ export class ItemCardPage {
     this.placeOpen.set(false);
   }
 
-  protected removePlace(location: StockLocation): void {
+  protected async removePlace(location: StockLocation): Promise<void> {
+    if (!(await this.confirm.ask({ title: 'إزالة الموقع', message: 'سيتم حذف هذا الموقع من بطاقة المادة.', confirmLabel: 'حذف', danger: true }))) return;
     this.inventory.removeEmptyLocation(this.materialId(), location.warehouseId, location.shelfId);
   }
 

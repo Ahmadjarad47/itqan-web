@@ -42,6 +42,9 @@
   </div>
 
   @if (groups().length) {
+    @if (range().clipped) {
+      <p class="muted" role="note">بعض العمليات تمتد أبعد من 3 سنوات قبل اليوم أو 5 سنوات بعده؛ يُعرض منها الجزء الواقع ضمن هذه الفترة فقط. راجع تواريخها في مسار التصنيع.</p>
+    }
     <div class="gantt" [attr.aria-busy]="reports.schedule.loading()" [style.--day]="dayWidth() + 'px'" [style.--days]="days().length" [style.--today]="todayOffset()">
       <div class="g-row g-head">
         <div class="g-label g-label--head">المكون / العملية</div>

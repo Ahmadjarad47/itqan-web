@@ -33,6 +33,17 @@ interface GanttGroup {
 
 const monthFormat = new Intl.DateTimeFormat('ar-SY-u-nu-latn', { month: 'long', year: 'numeric' });
 
+/** How far back and ahead of today the chart draws (about 3 and 5 years). */
+export const MAX_PAST_DAYS = 3 * 366;
+export const MAX_FUTURE_DAYS = 5 * 366;
+
+/** A bar's offset and span cut to the drawn days (a bar wholly outside them gets span 0). */
+export function clipToRange(offset: number, span: number, length: number): { offset: number; span: number } {
+  const from = Math.max(0, offset);
+  const to = Math.min(length, offset + span);
+  return { offset: Math.min(from, length), span: Math.max(0, to - from) };
+}
+
 @Component({
   selector: 'app-gantt-page',
   imports: [RouterLink, PageHeader, Icon, EmptyState],
@@ -91,11 +102,19 @@ export class GanttPage {
     });
   });
 
+  /**
+   * The drawn days: every operation plus today, kept inside {@link MAX_PAST_DAYS} before and {@link MAX_FUTURE_DAYS}
+   * after today. One cell is drawn per day, so a far-off or mistyped date (year 1, year 9999) must not build millions of them.
+   */
   protected readonly range = computed(() => {
     const ops = this.filteredOps();
-    const start = addDays(minDate([...ops.map((op) => op.earliestStart), this.today]) ?? this.today, -2);
-    const end = addDays(maxDate([...ops.map((op) => op.latestFinish), this.today]) ?? this.today, 3);
-    return { start, length: diffDays(start, end) + 1 };
+    const earliest = addDays(this.today, -MAX_PAST_DAYS);
+    const latest = addDays(this.today, MAX_FUTURE_DAYS);
+    const from = addDays(minDate([...ops.map((op) => op.earliestStart), this.today]) ?? this.today, -2);
+    const to = addDays(maxDate([...ops.map((op) => op.latestFinish), this.today]) ?? this.today, 3);
+    const start = from < earliest ? earliest : from;
+    const end = to > latest ? latest : to;
+    return { start, length: diffDays(start, end) + 1, clipped: from < earliest || to > latest };
   });
 
   protected readonly days = computed(() => {
@@ -124,7 +143,7 @@ export class GanttPage {
   /** Bars grouped by component, in the server's order (project code, component code, sequence). */
   protected readonly groups = computed<GanttGroup[]>(() => {
     const tree = this.bom.tree();
-    const start = this.range().start;
+    const { start, length } = this.range();
     const byNode = new Map<EntityId, ScheduleItem[]>();
     for (const op of this.filteredOps()) {
       const list = byNode.get(op.nodeId) ?? [];
@@ -139,9 +158,8 @@ export class GanttPage {
         code: ops[0].nodeCode,
         name: ops[0].nodeName,
         level: tree.level(nodeId),
-        offset: diffDays(start, groupStart),
-        span: diffDays(groupStart, groupEnd) + 1,
-        bars: ops.map((op) => this.toBar(op, start)),
+        ...clipToRange(diffDays(start, groupStart), diffDays(groupStart, groupEnd) + 1, length),
+        bars: ops.map((op) => this.toBar(op, start, length)),
       };
     });
   });
@@ -152,7 +170,7 @@ export class GanttPage {
   }
 
   /** «Done» and «late» are the server's verdicts; only the split of the rest by place and today's date is drawn here. */
-  private toBar(op: ScheduleItem, start: IsoDate): GanttBar {
+  private toBar(op: ScheduleItem, start: IsoDate, length: number): GanttBar {
     const state: BarState = op.completed
       ? 'done'
       : op.late
@@ -164,8 +182,7 @@ export class GanttPage {
             : 'planned';
     return {
       item: op,
-      offset: diffDays(start, op.earliestStart),
-      span: diffDays(op.earliestStart, op.latestFinish) + 1,
+      ...clipToRange(diffDays(start, op.earliestStart), diffDays(op.earliestStart, op.latestFinish) + 1, length),
       state,
       progress: op.progressPercent,
       label: `${op.sequence} — ${op.name} · ${op.location === 'company' ? 'داخل الشركة' : op.executor} · ${op.progressPercent}%`,

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ConfirmService } from '@core/feedback/confirm.service';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { SupplierStore } from '@application/state/supplier.store';
 import {
@@ -69,7 +70,7 @@ interface QuoteRow {
                 <span class="badge badge--primary"><app-icon name="check" [size]="12" /> معتمد</span>
               }
             </div>
-            <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف العرض" (click)="purchases.removeQuote(request().id, row.quote.id)">
+            <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف العرض" (click)="removeQuote(row.quote.id)">
               <app-icon name="trash" [size]="15" />
             </button>
           </header>
@@ -269,10 +270,17 @@ interface QuoteRow {
   `,
 })
 export class QuotesPanel {
+  private readonly confirm = inject(ConfirmService);
   protected readonly purchases = inject(PurchaseStore);
   protected readonly suppliers = inject(SupplierStore);
 
   readonly request = input.required<PurchaseRequest>();
+
+  protected async removeQuote(id: string): Promise<void> {
+    if (await this.confirm.ask({ title: 'حذف العرض', message: 'سيتم حذف عرض السعر.', confirmLabel: 'حذف', danger: true })) {
+      this.purchases.removeQuote(this.request().id, id);
+    }
+  }
 
   private readonly today = todayIso();
   protected readonly channels = Object.keys(CONTACT_CHANNEL_LABELS) as ContactChannel[];

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist', 'erp101', 'browser');
 const name = 'erp101-e2e-web';
-const port = 8443;
+const port = Number(process.env.E2E_WEB_PORT ?? 9444);
 
 const run = (cmd, args, options = {}) => execFileSync(cmd, args, { stdio: 'inherit', cwd: root, shell: process.platform === 'win32' && cmd === 'npx', ...options });
 
@@ -46,7 +46,7 @@ run('docker', ['run', '-d', '--name', name, '-p', `${port}:${port}`, '--add-host
 let status = 0;
 try {
   // Playwright's global setup starts the isolated back end (E2E_BASE_URL would skip it, so it is read from E2E_WEB instead).
-  const result = spawnSync('npx', ['playwright', 'test', '--project=firefox', '--project=webkit'], {
+  const result = spawnSync('npx', ['playwright', 'test', '--project=firefox', '--project=webkit', ...process.argv.slice(2)], {
     stdio: 'inherit',
     cwd: root,
     shell: process.platform === 'win32',

@@ -18,6 +18,11 @@ export abstract class EntityState<T extends Entity> {
     this.state.set((await this.fetchAll()).map((entity) => this.normalize(entity)));
   }
 
+  /** Forgets every record (another employee is signing in, or this one may no longer read them). */
+  reset(): void {
+    this.state.set([]);
+  }
+
   /** Fills defaults for fields added after the entity was first stored. */
   protected normalize(entity: T): T {
     return entity;

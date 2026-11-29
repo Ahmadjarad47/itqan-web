@@ -1,0 +1,166 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>User Stories — Itqan Manufacturing Planning Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;600;700&display=block" rel="stylesheet">
+<style>
+@page { size: A4; margin: 18mm 16mm 20mm;
+  @bottom-center { content: counter(page) " / " counter(pages); font: 9pt var(--font); color: #8a8f8b; } }
+@page :first { margin: 0; @bottom-center { content: none; } }
+:root { --forest-950:#002623; --forest-900:#033530; --forest-800:#054239; --forest-600:#2c6a5f; --forest-100:#e1edea; --forest-50:#f0f6f4;
+  --wheat-700:#988561; --wheat-500:#b9a779; --wheat-100:#edebe0; --wheat-50:#f7f6f1;
+  --border:#e4e0d3; --text:#1c1f1e; --muted:#5f6662;
+  --font: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: var(--font); color: var(--text); font-size: 10pt; line-height: 1.6; }
+.cover { height: 297mm; width: 210mm; background: var(--forest-950); color: #fff; position: relative; overflow: hidden;
+  padding: 38mm 22mm; page-break-after: always; display: flex; flex-direction: column; }
+.cover::before { content:""; position:absolute; inset:0; opacity:.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80' fill='none' stroke='white' stroke-width='1.2'%3E%3Cpath d='M40 4 L52 28 L76 40 L52 52 L40 76 L28 52 L4 40 L28 28 Z'/%3E%3Crect x='22' y='22' width='36' height='36' transform='rotate(45 40 40)'/%3E%3Ccircle cx='40' cy='40' r='6'/%3E%3C/svg%3E");
+  background-size: 64px; }
+.cover > * { position: relative; }
+.cover .brand { font-size: 13pt; letter-spacing: .08em; color: var(--wheat-500); font-weight: 600; }
+.cover .bar { width: 64px; height: 4px; background: var(--wheat-500); margin: 16mm 0 8mm; border-radius: 2px; }
+.cover h1.t { font-size: 27pt; line-height: 1.3; margin: 0 0 6mm; font-weight: 700; border: 0; padding: 0; color:#fff; }
+.cover .sub { font-size: 13pt; color: #c9d8d4; max-width: 150mm; }
+.cover .meta { margin-top: auto; display: flex; gap: 14mm; font-size: 10pt; color: #c9d8d4; }
+.cover .meta b { display:block; color: var(--wheat-500); font-weight: 600; font-size: 8.5pt; letter-spacing:.05em; text-transform: uppercase; }
+.toc { page-break-after: always; }
+.toc h2 { margin-top: 0; }
+.toc ol { list-style: none; padding: 0; margin: 0; columns: 1; }
+.toc li { padding: 1.6mm 0; border-bottom: 1px dotted var(--border); font-weight: 600; color: var(--forest-800); }
+.toc li.sub { font-weight: 400; color: var(--muted); padding-inline-start: 7mm; font-size: 9pt; padding-block: .8mm; border: 0; }
+.toc a { color: inherit; text-decoration: none; }
+h1 { font-size: 17pt; color: var(--forest-800); margin: 0 0 4mm; padding-bottom: 2.5mm; border-bottom: 2px solid var(--wheat-500);
+  page-break-before: always; break-after: avoid; }
+main > h1:first-child { page-break-before: auto; }
+h2 { font-size: 12.5pt; color: var(--forest-900); margin: 7mm 0 2.5mm; break-after: avoid; }
+h3 { font-size: 11pt; color: var(--forest-600); margin: 5mm 0 2mm; break-after: avoid; }
+p { margin: 0 0 2.5mm; }
+strong { color: var(--forest-900); }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 5mm; font-size: 8.6pt; line-height: 1.45; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { background: var(--forest-800); color: #fff; font-weight: 600; text-align: start; padding: 2mm 2.4mm; }
+td { padding: 1.7mm 2.4mm; border-bottom: 1px solid var(--border); vertical-align: top; }
+tbody tr:nth-child(even) td { background: var(--wheat-50); }
+code { font-family: "IBM Plex Mono", Consolas, monospace; font-size: .86em; background: var(--forest-50); color: var(--forest-800);
+  padding: .2mm 1.2mm; border-radius: 3px; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+td code { white-space: normal; }
+pre { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 8.4pt; background: var(--forest-950); color: #d8ccab;
+  padding: 4mm; border-radius: 6px; direction: ltr; text-align: left; white-space: pre; overflow: hidden; break-inside: avoid; }
+ul, ol { margin: 0 0 3mm; padding-inline-start: 6mm; }
+li { margin: .8mm 0; }
+p.story { margin: 5mm 0 1.5mm; padding: 2.5mm 3.5mm; background: var(--forest-50); border-inline-start: 3px solid var(--wheat-500);
+  border-radius: 4px; break-after: avoid; break-inside: avoid; }
+p.story + p { break-before: avoid; }
+p.story em { color: var(--wheat-700); font-style: normal; font-size: 8.8pt; }
+[dir=rtl] em { font-style: normal; color: var(--forest-600); }
+</style></head><body>
+<section class="cover"><div class="brand">ITQAN · إتقان</div><div class="bar"></div>
+<h1 class="t">User Stories — Itqan Manufacturing Planning Platform</h1><div class="sub">Epics, stories and acceptance criteria, traced to the SRS</div>
+<div class="meta"><div><b>Version</b>1.0</div><div><b>Date</b>2026-11-27</div><div><b>Product</b>Itqan Backend · .NET 10</div></div></section>
+<nav class="toc"><h2>Contents</h2><ol><li class=""><a href="#h0">About this document</a></li><li class="sub"><a href="#h1">Personas</a></li><li class=""><a href="#h2">Epic A — Access and organisation</a></li><li class=""><a href="#h3">Epic B — Programs and projects</a></li><li class=""><a href="#h4">Epic C — Product tree (BOM)</a></li><li class=""><a href="#h5">Epic D — Production</a></li><li class=""><a href="#h6">Epic E — Warehouses and stock</a></li><li class=""><a href="#h7">Epic F — Requisitions and warehouse reports</a></li><li class=""><a href="#h8">Epic G — Procurement</a></li><li class=""><a href="#h9">Epic H — Tasks and chat</a></li><li class=""><a href="#h10">Epic I — Custom fields</a></li><li class=""><a href="#h11">Epic J — Files and live updates</a></li><li class=""><a href="#h12">Epic K — Platform qualities (enablers)</a></li><li class=""><a href="#h13">Story map summary</a></li></ol></nav>
+<main><h1 id="h0">About this document</h1>
+<p>This document restates the requirements of the <em>Itqan SRS v1.0</em> from the point of view of the people who use the system. Each story follows the form <strong>As a</strong> <em>role</em>, <strong>I want</strong> <em>capability</em>, <strong>so that</strong> <em>benefit</em>, and carries acceptance criteria in <strong>Given / When / Then</strong> form. Every criterion is covered by an automated acceptance test in <code>Erp101.IntegrationTests</code>.</p>
+<p><strong>Story format.</strong> <code>US-&lt;epic&gt;-&lt;n&gt;</code> · priority (all stories here are <em>Must</em> for release 1.0) · trace to SRS requirement ids.</p>
+<h2 id="h1">Personas</h2>
+<table><thead><tr><th>Persona</th><th>Typical role &amp; permissions</th><th>Goal</th></tr></thead><tbody><tr><td><strong>System administrator</strong></td><td>Administrator role (all 20 permissions)</td><td>Keep people, roles and access correct and safe</td></tr><tr><td><strong>Project manager</strong></td><td><code>projects.manage</code>, <code>tasks.manage</code></td><td>Set up customer projects and drive the work</td></tr><tr><td><strong>Design engineer</strong></td><td><code>bom.edit</code>, <code>projects.view</code></td><td>Build and maintain the product tree</td></tr><tr><td><strong>Sourcing decision-maker</strong></td><td><code>bom.decide</code></td><td>Decide make or buy and set purchase prices</td></tr><tr><td><strong>Production planner</strong></td><td><code>routing.edit</code>, <code>production.view</code></td><td>Plan routings and follow the shop floor</td></tr><tr><td><strong>Shop-floor employee</strong></td><td><code>tasks.own</code>, <code>production.view</code></td><td>Receive, execute and report assigned work</td></tr><tr><td><strong>Storekeeper</strong></td><td><code>inventory.manage</code>, <code>inventory.view</code></td><td>Keep stock and its cost right</td></tr><tr><td><strong>Warehouse administrator</strong></td><td><code>warehouses.manage</code></td><td>Organise warehouses, shelves and lists</td></tr><tr><td><strong>Buyer</strong></td><td><code>procurement.manage</code>, <code>suppliers.manage</code></td><td>Buy the right part from the right supplier on time</td></tr><tr><td><strong>Front-end developer / integrator</strong></td><td>—</td><td>Integrate a client with a predictable, documented API</td></tr></tbody></table>
+<h1 id="h2">Epic A — Access and organisation</h1>
+<p class="story"><strong>US-A-01 · Sign in securely</strong> — <em>Trace: FR-ORG-10, FR-ORG-12, NFR-SEC-04</em> As an <strong>employee</strong>, I want to sign in with my e-mail and password, so that I can reach the screens my role allows.</p>
+<ul><li><strong>Given</strong> valid credentials, <strong>when</strong> I sign in, <strong>then</strong> I receive an access token valid 15 minutes and a refresh cookie valid 7 days.</li><li><strong>Given</strong> a wrong e-mail or password, <strong>when</strong> I sign in, <strong>then</strong> I get 401 with the same message in both cases ("the e-mail or password is incorrect").</li><li><strong>Given</strong> 5 failed attempts, <strong>when</strong> I try a 6th time with the correct password, <strong>then</strong> I get 401 with the lock message, and the account unlocks after 15 minutes.</li></ul>
+<p class="story"><strong>US-A-02 · Stay signed in safely</strong> — <em>Trace: FR-ORG-11, NFR-SEC-05</em> As an <strong>employee</strong>, I want my session renewed silently, so that I am not asked to sign in every 15 minutes, while a stolen token stays useless.</p>
+<ul><li><strong>Given</strong> a valid refresh cookie, <strong>when</strong> the client calls refresh, <strong>then</strong> I get a new access token and a new refresh token, and the old one stops working.</li><li><strong>Given</strong> an already-used refresh token, <strong>when</strong> someone presents it again, <strong>then</strong> all my sessions are revoked.</li></ul>
+<p class="story"><strong>US-A-03 · Change my first password</strong> — <em>Trace: FR-ORG-13</em> As a <strong>new employee</strong>, I want to be required to replace the password the administrator gave me, so that only I know it.</p>
+<ul><li><strong>Given</strong> an account created or reset by the administrator, <strong>when</strong> I sign in, <strong>then</strong> <code>mustChangePassword = true</code>.</li><li><strong>When</strong> I change it with my current password, <strong>then</strong> the flag becomes false and my other sessions end.</li></ul>
+<p class="story"><strong>US-A-04 · Manage departments</strong> — <em>Trace: FR-ORG-01, FR-ORG-02</em> As a <strong>system administrator</strong>, I want to create, rename and delete departments, so that the organisation chart matches reality.</p>
+<ul><li>Duplicate name (case-insensitive) → 409 <code>Department.NameTaken</code>.</li><li>Deleting a department that has employees, workstations, operations or tasks → 409 with the counts.</li></ul>
+<p class="story"><strong>US-A-05 · Manage roles and permissions</strong> — <em>Trace: FR-ORG-03…06, FR-ORG-15</em> As a <strong>system administrator</strong>, I want to define roles by picking from the 20 permissions, so that each job sees and does only what it needs.</p>
+<ul><li>A new role copies the permissions of a chosen role, or gets <code>dashboard.view</code> only.</li><li>Editing the administrator role's permissions → 422; deleting a built-in role → 422; deleting a role with employees → 409.</li><li><strong>Given</strong> I remove a permission from a role, <strong>when</strong> an employee of that role makes the next request, <strong>then</strong> it is refused with 403 — without signing in again.</li></ul>
+<p class="story"><strong>US-A-06 · Manage employees</strong> — <em>Trace: FR-ORG-07…09</em> As a <strong>system administrator</strong>, I want to add, edit, deactivate, reactivate and reset employees, so that access follows people joining and leaving.</p>
+<ul><li>Duplicate e-mail → 409 <code>Employee.EmailTaken</code>. Employees are never deleted.</li><li>A deactivated employee cannot sign in and their refresh fails.</li><li>Deactivating or demoting the last active administrator → 422; deactivating myself → 422.</li></ul>
+<p class="story"><strong>US-A-07 · Know what I may do</strong> — <em>Trace: FR-ORG-14</em> As a <strong>front-end developer</strong>, I want <code>GET /me</code> to return the user, role and permission list, so that the client builds the right menu.</p>
+<h1 id="h3">Epic B — Programs and projects</h1>
+<p class="story"><strong>US-B-01 · Organise projects in programs</strong> — <em>Trace: FR-PRJ-02, FR-PRJ-04</em> As a <strong>project manager</strong>, I want to group related projects under programs and move a project between programs (or none), so that portfolios are easy to follow.</p>
+<ul><li>Duplicate program code → 409. Deleting a program with projects → 409 with the count; after moving them it is deleted.</li></ul>
+<p class="story"><strong>US-B-02 · Create a customer project</strong> — <em>Trace: FR-PRJ-03, FR-BOM-01</em> As a <strong>project manager</strong>, I want to create a project with code, customer, quantity and due date, so that engineering can start its product tree.</p>
+<ul><li>The project starts in <code>planning</code>, and its tree root is created with it (the root code and name are the project's).</li><li>Production quantity 0 or negative → 400 in Arabic. Duplicate code → 409.</li></ul>
+<p class="story"><strong>US-B-03 · Delete a project safely</strong> — <em>Trace: FR-PRJ-05</em> As a <strong>project manager</strong>, I want to delete a project only while it is still being planned, so that running work is never lost by mistake.</p>
+<ul><li>Deleting an <code>active</code> project → 422 <code>Project.NotDeletable</code>.</li><li>Deleting a <code>planning</code> project removes its models, units, tree, routings, unstarted requests, tasks and files.</li></ul>
+<p class="story"><strong>US-B-04 · Track models and serial units</strong> — <em>Trace: FR-PRJ-06…08</em> As a <strong>project manager</strong>, I want to add product models and their serial units in batches, so that every physical machine has a traceable serial and status.</p>
+<ul><li>A model without a code gets <code>&lt;project code&gt;.&lt;n&gt;</code>.</li><li>Adding 3 units to a model with <code>-1</code> and <code>-2</code> gives <code>-3</code>, <code>-4</code>, <code>-5</code>; after deleting <code>-4</code>, the next one is <code>-6</code>.</li><li>Changing a unit status with a stale model ETag → 412.</li></ul>
+<p class="story"><strong>US-B-05 · See the whole company at a glance</strong> — <em>Trace: FR-PRJ-09</em> As a <strong>manager</strong>, I want one hierarchy view company → programs → projects → models with unit counts per status, including projects without a program.</p>
+<h1 id="h4">Epic C — Product tree (BOM)</h1>
+<p class="story"><strong>US-C-01 · Build the product tree</strong> — <em>Trace: FR-BOM-02…05</em> As a <strong>design engineer</strong>, I want to add components under any component with a quantity and unit, without a depth limit, so that the tree describes the real product.</p>
+<ul><li>Levels are computed: 0 end product, 1 main, 2 sub, 3+ detail parts.</li><li>With quantities 2 × 3 × 4 down three levels, the deepest component shows 24 per end product.</li><li>Quantity ≤ 0 → 400; unknown owner → 422.</li></ul>
+<p class="story"><strong>US-C-02 · Get consistent codes for free</strong> — <em>Trace: FR-BOM-04</em> As a <strong>design engineer</strong>, I want the server to propose the next free code, so that codes stay readable and unique.</p>
+<ul><li>Under root <code>ATL-200</code> the first child is <code>ATL-1</code>, its child <code>ATL-1.1</code>.</li><li>After deleting <code>ATL-2</code> among three children, the proposal is <code>ATL-2</code> (first free number).</li><li>A duplicate code in any project → 409.</li></ul>
+<p class="story"><strong>US-C-03 · Remove a branch</strong> — <em>Trace: FR-BOM-06</em> As a <strong>design engineer</strong>, I want deleting a component to remove its whole branch and tell me how many were removed, so that nothing is left orphaned.</p>
+<ul><li>Deleting the root → 422. Each removed component appears in the audit log.</li></ul>
+<p class="story"><strong>US-C-04 · Decide make or buy</strong> — <em>Trace: FR-BOM-07, FR-PUR-03</em> As a <strong>sourcing decision-maker</strong>, I want to decide whether each component is made or bought and set its purchase price, so that production and purchasing know their work.</p>
+<ul><li>An engineer with <code>bom.edit</code> only cannot change the decision (403); with <code>bom.decide</code> only I cannot edit data (403).</li><li>Deciding <strong>buy</strong> opens purchase request <code>PR-YYYY-NNN</code> with the lot size in the same save; going back to <strong>make</strong> removes it if no stage is done.</li></ul>
+<p class="story"><strong>US-C-05 · Work on different parts at the same time</strong> — <em>Trace: FR-BOM-09</em> As a <strong>design engineer</strong>, I want my edits to one component never to conflict with a colleague editing another one, while a real conflict on the same component is caught (412).</p>
+<h1 id="h5">Epic D — Production</h1>
+<p class="story"><strong>US-D-01 · Register workstations</strong> — <em>Trace: FR-PRD-01</em> As a <strong>production planner</strong>, I want to keep the machines with their hourly rates and departments, so that routings can use them.</p>
+<ul><li>Duplicate code → 409; deleting a workstation used by operations → 409 with the count.</li></ul>
+<p class="story"><strong>US-D-02 · Plan a routing quickly</strong> — <em>Trace: FR-PRD-02, 03, 05</em> As a <strong>production planner</strong>, I want to add operations with sensible defaults, so that a routing is drafted in seconds.</p>
+<ul><li>First operation without data: sequence 10, starts today, lasts 3 days; second: sequence 20, starts the day after the first ends.</li><li>Adding an operation to a <em>buy</em> or undecided component → 422. Duplicate sequence → 409; start after finish → 400.</li></ul>
+<p class="story"><strong>US-D-03 · Choose where an operation runs</strong> — <em>Trace: FR-PRD-04</em> As a <strong>production planner</strong>, I want each operation to run on a workstation, in another department, or at a subcontractor, so that the plan reflects real capacity and cost.</p>
+<p class="story"><strong>US-D-04 · Report progress and completion</strong> — <em>Trace: FR-PRD-06, 07</em> As a <strong>shop-floor employee or planner</strong>, I want to report progress (percent or quantity) and completion separately from planning, so that we never overwrite each other.</p>
+<ul><li>Completing after the latest finish → <code>onTime = false</code>, progress 100 %. Un-completing clears the actual finish.</li></ul>
+<p class="story"><strong>US-D-05 · Reject on quality and send back for rework</strong> — <em>Trace: FR-PRD-08</em> As a <strong>quality inspector</strong>, I want to reject an operation and choose where rework restarts, so that defects are fixed before moving on.</p>
+<ul><li>Rejecting operation 30 back to 20 → 20 and 30 not done, progress ≤ 50 %, 10 unaffected. A target after the operation → 422.</li></ul>
+<p class="story"><strong>US-D-06 · Consume shop supplies automatically</strong> — <em>Trace: FR-PRD-10</em> As a <strong>storekeeper</strong>, I want consumables (welding wire, gas, discs) deducted when an operation is completed, so that stock reflects reality without manual issues.</p>
+<ul><li>Two consumables with lot size 3 → two consumption movements of quantity × 3. Completing again later → no second deduction.</li><li>Not enough stock → completion refused (422 naming the material) and the operation stays open.</li></ul>
+<p class="story"><strong>US-D-07 · Follow the shop floor</strong> — <em>Trace: FR-PRD-12, 13</em> As a <strong>production manager</strong>, I want a make pool (unplanned / running / late / done, with counts and filters) and a Gantt schedule for a date window, so that I see what is late and why.</p>
+<h1 id="h6">Epic E — Warehouses and stock</h1>
+<p class="story"><strong>US-E-01 · Organise warehouses and shelves</strong> — <em>Trace: FR-INV-01…04</em> As a <strong>warehouse administrator</strong>, I want a tree of warehouses with shelves and editable category lists, so that every item has a place.</p>
+<ul><li>Moving a warehouse under its own sub-warehouse → 422. Deleting an empty warehouse moves its children up.</li><li>Adding 3 shelves with prefix <code>MET</code> where <code>MET-01</code>, <code>MET-02</code> exist → <code>MET-03</code>…<code>MET-05</code>.</li><li>Deleting a shelf with stock, or a list option in use → 409.</li></ul>
+<p class="story"><strong>US-E-02 · Create product cards without duplicates</strong> — <em>Trace: FR-INV-05…07</em> As a <strong>storekeeper</strong>, I want suggested codes, a similar-name warning and opening balances, so that the catalogue stays clean from day one.</p>
+<ul><li>No code → <code>RAW-MEC-0001</code>. Searching "steel sheet 5 mm" finds the existing "steel sheet".</li><li>Opening balances in two locations → total stock is their sum, unit cost correct.</li></ul>
+<p class="story"><strong>US-E-03 · Record stock movements with correct cost</strong> — <em>Trace: FR-INV-08…12</em> As a <strong>storekeeper</strong>, I want to record receipts, issues, write-offs, transfers and counts, so that quantity and value are always right.</p>
+<ul><li><strong>FIFO:</strong> receipt 10 @ 2 and 10 @ 3, issue 15 → issue cost 35, remaining 5 @ 3. <strong>Average:</strong> same movements → issue cost 37.5.</li><li>Issue above the stock at a location → 422. Issue without location → taken from the fullest locations, one movement per location.</li><li>A transfer creates two linked movements; total stock and cost unchanged. A count from 100 to 97 records −3.</li></ul>
+<p class="story"><strong>US-E-04 · Trust the balance under load</strong> — <em>Trace: FR-INV-13, 14</em> As a <strong>storekeeper</strong>, I want two people issuing the same item at the same moment never to drive stock negative, and movements never to be edited, so that the books can be audited.</p>
+<p class="story"><strong>US-E-05 · See an item's history</strong> — <em>Trace: FR-INV-15</em> As a <strong>storekeeper</strong>, I want an item ledger with running balance and cost, and the remaining batches with expiry dates.</p>
+<h1 id="h7">Epic F — Requisitions and warehouse reports</h1>
+<p class="story"><strong>US-F-01 · Request materials from the warehouse</strong> — <em>Trace: FR-REQ-01, 02</em> As a <strong>department head</strong>, I want to raise a requisition (or register a paper one), so that the warehouse prepares what we need.</p>
+<ul><li>System requisitions get <code>MR-YYYY-NNN</code>; a paper one without its number → 400; duplicate number → 409.</li></ul>
+<p class="story"><strong>US-F-02 · Prepare and issue a requisition</strong> — <em>Trace: FR-REQ-03, 04</em> As a <strong>storekeeper</strong>, I want to move a requisition new → preparing → ready and issue it in one step, so that the request and the stock always agree.</p>
+<ul><li><code>new</code> → <code>delivered</code> directly → 422; editing a cancelled requisition → 422.</li><li>Issuing two lines from two locations → two issue movements with the requisition number; if one line exceeds stock, nothing is issued.</li></ul>
+<p class="story"><strong>US-F-03 · Spot problems early</strong> — <em>Trace: FR-REQ-05, FR-REP-01, 02</em> As a <strong>warehouse manager</strong>, I want a dashboard and reports for stagnant, most moving, critical and expiring stock, plus overdue requisitions, so that I act before production stops.</p>
+<h1 id="h8">Epic G — Procurement</h1>
+<p class="story"><strong>US-G-01 · Keep a supplier list</strong> — <em>Trace: FR-PUR-01</em> As a <strong>buyer</strong>, I want suppliers with category, rating and contacts; a supplier in use cannot be deleted (409).</p>
+<p class="story"><strong>US-G-02 · Follow a purchase through 10 stages</strong> — <em>Trace: FR-PUR-02, 04, 05</em> As a <strong>buyer</strong>, I want every request to walk technical info → market research → RFQ → options → MCDM → PO → lead time → delivered → quality → receipt, so that nothing is skipped.</p>
+<ul><li>Completing stage 3 before 2 → 422; reopening 2 while 3 is done → 422.</li><li>RFQ without contacts, options without quotes, MCDM without a chosen quote → 422 with the reason.</li></ul>
+<p class="story"><strong>US-G-03 · Collect and compare quotes</strong> — <em>Trace: FR-PUR-06, 07</em> As a <strong>buyer</strong>, I want to log RFQ contacts and quotes and score them with weighted criteria, so that the choice is objective and explainable.</p>
+<ul><li>A quote marks its supplier's contact as replied. Choosing it sets the request's supplier and price; editing its price updates the request.</li><li>Scores and ranks match Σ(weight × score/10)/Σweights × 100.</li></ul>
+<p class="story"><strong>US-G-04 · Receive into stock</strong> — <em>Trace: FR-PUR-08, 09, 11</em> As a <strong>buyer and storekeeper</strong>, I want completing the receipt stage to bring the goods into stock at the chosen price, so that purchasing and inventory never disagree.</p>
+<ul><li>Stock of the purchased card rises by the quantity at the chosen price; the movement is linked to the supplier and request; the component's purchase price updates.</li><li>Receipt with quality <em>failed</em> → 422. Reopening a received request → 422.</li></ul>
+<p class="story"><strong>US-G-05 · Refill low stock</strong> — <em>Trace: FR-PUR-12</em> As a <strong>storekeeper</strong>, I want suggestions for cards below minimum and to open a supply request from them, so that we never run out.</p>
+<p class="story"><strong>US-G-06 · Keep requests tidy</strong> — <em>Trace: FR-PUR-10</em> As a <strong>buyer</strong>, I want started requests protected from deletion (409) and unstarted ones cleaned up when their component is deleted.</p>
+<h1 id="h9">Epic H — Tasks and chat</h1>
+<p class="story"><strong>US-H-01 · Send work to a person</strong> — <em>Trace: FR-TSK-01, 02</em> As a <strong>project manager</strong>, I want to send an operation, purchase-stage or free task to an employee of a department with dates and a target, so that responsibility is explicit.</p>
+<ul><li>Assignee outside the department, a completed operation, a done stage or a missing title → errors.</li></ul>
+<p class="story"><strong>US-H-02 · Accept, return, start, progress, complete</strong> — <em>Trace: FR-TSK-03…05, 07</em> As a <strong>shop-floor employee</strong>, I want to accept or return a task with a reason, then start, report progress and complete it, so that my manager sees real status.</p>
+<ul><li>Path sent → accepted → active → completed; illegal jumps → 422. Only the assignee can act (403 for others, including managers).</li><li>Progress on an operation task raises the operation's progress and never lowers it.</li></ul>
+<p class="story"><strong>US-H-03 · Re-send a returned task</strong> — <em>Trace: FR-TSK-04</em> As a <strong>project manager</strong>, I want to re-send a returned task, possibly to someone else, so that the work continues.</p>
+<p class="story"><strong>US-H-04 · Complete the operation with the task</strong> — <em>Trace: FR-TSK-06</em> As a <strong>shop-floor employee</strong>, I want completing my operation task to complete the operation and its consumables in one step; if stock is short nothing changes.</p>
+<p class="story"><strong>US-H-05 · Talk inside the task</strong> — <em>Trace: FR-TSK-08</em> As a <strong>manager or assignee</strong>, I want a chat inside the task with unread counts, so that questions stay with the work; chatting never blocks an edit (no ETag change).</p>
+<p class="story"><strong>US-H-06 · Keep the list clean</strong> — <em>Trace: FR-TSK-09</em> As a <strong>project manager</strong>, I want to archive tasks and to delete only tasks that are sent and not yet seen.</p>
+<h1 id="h10">Epic I — Custom fields</h1>
+<p class="story"><strong>US-I-01 · Add our own fields</strong> — <em>Trace: FR-CF-01, 02</em> As a <strong>system administrator</strong>, I want to add typed fields (text, number, date, list, checkbox, URL…) to components, suppliers, purchases, cards and operations, so that the system fits our way of working without code changes.</p>
+<ul><li>Duplicate label → 409; a list without options → 400; type and entity cannot change later.</li></ul>
+<p class="story"><strong>US-I-02 · Fill custom values safely</strong> — <em>Trace: FR-CF-03, 04</em> As a <strong>user who edits a record</strong>, I want custom values validated and saved with the record's version, so that data stays clean and conflicts are caught.</p>
+<ul><li>Wrong type → 400 naming the field; missing required fields → 400 listing them; stale ETag → 412.</li><li>Saving needs the record's own edit permission (403 otherwise).</li></ul>
+<h1 id="h11">Epic J — Files and live updates</h1>
+<p class="story"><strong>US-J-01 · Attach drawings and documents</strong> — <em>Trace: FR-FIL-01…05</em> As an <strong>engineer, buyer or storekeeper</strong>, I want to attach 2D drawings, 3D models, quality reports and documents to components, cards, purchase stages, receipts and tasks, so that the evidence lives with the record.</p>
+<ul><li>Wrong extension for the kind, over 50 MB, unsafe name, or more than 100 files → refused with a clear error.</li><li>Download returns the same bytes with the original name. Deleting the owner deletes its files.</li></ul>
+<p class="story"><strong>US-J-02 · See changes without refreshing</strong> — <em>Trace: FR-LIV-01, 02</em> As <strong>any user</strong>, I want open screens to refresh when someone else saves, so that I never work on stale data.</p>
+<ul><li>A connected client receives <code>changed</code> for records it may see, and nothing for those it may not; a task's chat reaches its two people.</li></ul>
+<h1 id="h12">Epic K — Platform qualities (enablers)</h1>
+<p class="story"><strong>US-K-01 · No silent overwrites</strong> — <em>Trace: NFR-INT-02</em> As <strong>any editor</strong>, I want my save refused (412) if someone changed the record since I opened it, so that I never erase their work; a save without a version → 428.</p>
+<p class="story"><strong>US-K-02 · Full audit trail</strong> — <em>Trace: NFR-AUD-01, 02</em> As an <strong>auditor</strong>, I want every change recorded with before/after values, the real user and the time, without secrets.</p>
+<p class="story"><strong>US-K-03 · Clear Arabic errors</strong> — <em>Trace: NFR-LOC-01, 02</em> As a <strong>user</strong>, I want every error in Arabic with a stable code and a trace id, so that I understand it and support can find it.</p>
+<p class="story"><strong>US-K-04 · Documented, testable API</strong> — <em>Trace: §6, NFR-MNT</em> As a <strong>front-end developer</strong>, I want every endpoint in <code>/docs</code> with an example in <code>docs/http</code>, so that integration is predictable.</p>
+<p class="story"><strong>US-K-05 · One-command deployment</strong> — <em>Trace: NFR-OPS-01…04</em> As the <strong>client's IT</strong>, I want to install and update the whole system with Docker Compose and check <code>/health</code>, so that operations stay simple.</p>
+<h1 id="h13">Story map summary</h1>
+<table><thead><tr><th>Epic</th><th>Stories</th><th>SRS area</th></tr></thead><tbody><tr><td>A — Access &amp; organisation</td><td>7</td><td>FR-ORG, NFR-SEC</td></tr><tr><td>B — Programs &amp; projects</td><td>5</td><td>FR-PRJ</td></tr><tr><td>C — Product tree</td><td>5</td><td>FR-BOM</td></tr><tr><td>D — Production</td><td>7</td><td>FR-PRD</td></tr><tr><td>E — Warehouses &amp; stock</td><td>5</td><td>FR-INV</td></tr><tr><td>F — Requisitions &amp; reports</td><td>3</td><td>FR-REQ, FR-REP</td></tr><tr><td>G — Procurement</td><td>6</td><td>FR-PUR</td></tr><tr><td>H — Tasks &amp; chat</td><td>6</td><td>FR-TSK</td></tr><tr><td>I — Custom fields</td><td>2</td><td>FR-CF</td></tr><tr><td>J — Files &amp; live updates</td><td>2</td><td>FR-FIL, FR-LIV</td></tr><tr><td>K — Platform qualities</td><td>5</td><td>NFR</td></tr><tr><td><strong>Total</strong></td><td><strong>53</strong></td><td></td></tr></tbody></table></main></body></html>

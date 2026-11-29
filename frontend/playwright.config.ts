@@ -12,7 +12,7 @@ const external = process.env['E2E_BASE_URL'];
 const served = process.env['E2E_WEB'];
 const api = process.env['E2E_API'] ?? 'http://localhost:18080';
 const webPort = 4300;
-const crossBrowser = /(auth|routes|live|files)\.spec\.ts/;
+const crossBrowser = /(auth|routes|live|files|reports|first-run)\.spec\.ts/;
 
 export default defineConfig({
   testDir: './e2e',

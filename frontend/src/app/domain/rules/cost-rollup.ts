@@ -1,5 +1,5 @@
 import { EntityId, Material, RoutingOperation, Workstation } from '../models';
-import { BomTree } from './bom-tree';
+import { BomTree, MAX_BOM_DEPTH } from './bom-tree';
 
 export interface CostContext {
   readonly tree: BomTree;
@@ -60,13 +60,25 @@ export function operationUnitCost(
  * so a change in any raw material price or operation cost propagates to level 0.
  */
 export function rollUpCost(nodeId: EntityId, context: CostContext): CostLine {
+  return rollUpCostAt(nodeId, context, 0, new Set());
+}
+
+/** Levels below {@link MAX_BOM_DEPTH}, and a node met twice (a parent loop), are left out of the roll-up. */
+function rollUpCostAt(nodeId: EntityId, context: CostContext, depth: number, seen: Set<EntityId>): CostLine {
   const { tree, materials } = context;
   const node = tree.node(nodeId);
   if (!node) {
     throw new Error(`Unknown BOM node ${nodeId}`);
   }
+  seen.add(nodeId);
 
-  const children = tree.children(nodeId).map((child) => rollUpCost(child.id, context));
+  const children =
+    depth >= MAX_BOM_DEPTH
+      ? []
+      : tree
+          .children(nodeId)
+          .filter((child) => !seen.has(child.id))
+          .map((child) => rollUpCostAt(child.id, context, depth + 1, seen));
   const childrenCost = children.reduce((sum, line) => sum + line.extendedCost, 0);
 
   const assigned = node.materials.reduce(
@@ -105,5 +117,12 @@ export function rollUpCost(nodeId: EntityId, context: CostContext): CostLine {
 }
 
 export function flattenCostLines(line: CostLine): CostLine[] {
-  return [line, ...line.children.flatMap(flattenCostLines)];
+  const result: CostLine[] = [];
+  const stack: CostLine[] = [line];
+  while (stack.length) {
+    const next = stack.pop()!;
+    result.push(next);
+    for (let i = next.children.length - 1; i >= 0; i--) stack.push(next.children[i]);
+  }
+  return result;
 }

@@ -19,6 +19,7 @@ import { CatalogOptionStore, RequisitionStore, WarehouseStore } from './state/wa
 
 interface Loadable {
   load(): Promise<void>;
+  reset(): void;
 }
 
 /** A store and the permissions that let the server answer for it (any one of them). No permission means any signed-in employee. */
@@ -55,6 +56,8 @@ export class ApplicationState {
 
   async load(): Promise<void> {
     const wanted = this.sources.filter(([, needs]) => !needs || this.auth.canAny(needs));
+    // A store this employee may not read must not keep what a previous employee in this tab loaded.
+    for (const source of this.sources) if (!wanted.includes(source)) source[0].reset();
     const results = await Promise.allSettled(wanted.map(([store]) => store.load()));
     const failed = results.filter((r) => r.status === 'rejected');
     if (failed.length) {

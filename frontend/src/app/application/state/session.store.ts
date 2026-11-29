@@ -1,7 +1,22 @@
-import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { computed, effect, inject, Injectable, InjectionToken, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { Me } from '@domain/models';
 import { AuthGateway } from '@domain/ports/auth.gateway';
+import { clearAllDrafts, setDraftOwner } from '@shared/ui/form-draft/form-draft';
+
+/**
+ * Leaves the app for a fresh page once the session ends (sign-out or expiry). A full page load drops every
+ * in-memory store, cache and live channel of the previous employee, so the next one on this tab starts empty.
+ * Tests replace it.
+ */
+export const END_SESSION_NAVIGATION = new InjectionToken<() => void>('END_SESSION_NAVIGATION', {
+  providedIn: 'root',
+  factory: () => {
+    const document = inject(DOCUMENT);
+    return () => document.location.assign(new URL('login', document.baseURI).href);
+  },
+});
 
 export type Theme = 'light' | 'dark';
 export type SessionStatus = 'unknown' | 'anonymous' | 'authenticated';
@@ -29,6 +44,7 @@ function writePreference(key: string, value: string): void {
 export class SessionStore {
   private readonly gateway = inject(AuthGateway);
   private readonly router = inject(Router);
+  private readonly endSession = inject(END_SESSION_NAVIGATION);
 
   readonly status = signal<SessionStatus>('unknown');
   readonly user = signal<Me | null>(null);
@@ -47,11 +63,13 @@ export class SessionStore {
     });
 
     // The server refused to renew the session: go back to the sign-in page.
+    // This employee's drafts stay (kept under their id) so they find them after signing in again.
     effect(() => {
       if (this.gateway.expiredCount() === 0) return;
       untracked(() => {
         this.clear();
         void this.router.navigate(['/login']);
+        this.endSession();
       });
     });
   }
@@ -70,11 +88,14 @@ export class SessionStore {
     await this.loadUser();
   }
 
+  /** Signs out, removes the form drafts kept in this browser and reloads on the sign-in page (nothing of this employee stays in memory). */
   async logout(): Promise<void> {
     try {
       await this.gateway.logout();
     } finally {
       this.clear();
+      clearAllDrafts();
+      this.endSession();
     }
   }
 
@@ -93,11 +114,14 @@ export class SessionStore {
   }
 
   private async loadUser(): Promise<void> {
-    this.user.set(await this.gateway.me());
+    const me = await this.gateway.me();
+    setDraftOwner(me.id);
+    this.user.set(me);
     this.status.set('authenticated');
   }
 
   private clear(): void {
+    setDraftOwner('');
     this.user.set(null);
     this.status.set('anonymous');
   }

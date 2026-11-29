@@ -17,8 +17,23 @@ import { FormGroupDirective } from '@angular/forms';
 import { debounceTime } from 'rxjs';
 import { Icon } from '../icon/icon';
 
-/** Drafts of open forms live in this browser only (a convenience, never the record itself). */
-const DRAFT_PREFIX = 'erp101.v2.draft.';
+/**
+ * Drafts of open forms live in this browser only (a convenience, never the record itself).
+ * Each is stored under the signed-in employee's id, so one employee's drafts never open for another.
+ */
+const DRAFT_PREFIX = 'erp101.v3.draft.';
+/** Drafts written before they were kept per employee (and could hold a typed password); removed on sight. */
+const LEGACY_DRAFT_PREFIX = 'erp101.v2.draft.';
+
+let draftOwner = '';
+
+/** The employee whose drafts the forms read and write; set when a session starts, cleared when it ends. */
+export function setDraftOwner(employeeId: string): void {
+  draftOwner = employeeId;
+  removeDrafts(LEGACY_DRAFT_PREFIX);
+}
+
+const storageKey = (key: string) => `${DRAFT_PREFIX}${draftOwner || 'anonymous'}:${key}`;
 
 interface StoredDraft {
   readonly value: unknown;
@@ -27,17 +42,54 @@ interface StoredDraft {
 
 function readDraft(key: string): StoredDraft | null {
   try {
-    const raw = localStorage.getItem(DRAFT_PREFIX + key);
-    return raw ? (JSON.parse(raw) as StoredDraft) : null;
+    const raw = localStorage.getItem(storageKey(key));
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as StoredDraft;
+    return { ...draft, value: withoutSecrets(draft.value) };
   } catch {
     return null;
   }
 }
 
+/** Controls whose value never goes to browser storage (CWE-312): passwords, secrets, tokens. */
+const SECRET_CONTROL = /password|secret|token/i;
+
+/** The form value without its secret controls, at any depth. */
+export function withoutSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutSecrets);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([name]) => !SECRET_CONTROL.test(name))
+        .map(([name, item]) => [name, withoutSecrets(item)]),
+    );
+  }
+  return value;
+}
+
+function removeDrafts(prefix: string): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    keys.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Storage unavailable: nothing was stored either.
+  }
+}
+
+/** Removes every form draft from this browser (every employee's); called when an employee signs out. */
+export function clearAllDrafts(): void {
+  removeDrafts(DRAFT_PREFIX);
+  removeDrafts(LEGACY_DRAFT_PREFIX);
+}
+
 function writeDraft(key: string, value: unknown): number {
   const savedAt = Date.now();
   try {
-    localStorage.setItem(DRAFT_PREFIX + key, JSON.stringify({ value, savedAt } satisfies StoredDraft));
+    localStorage.setItem(storageKey(key), JSON.stringify({ value: withoutSecrets(value), savedAt } satisfies StoredDraft));
   } catch {
     // Storage full or unavailable: drafts are best-effort.
   }
@@ -46,13 +98,14 @@ function writeDraft(key: string, value: unknown): number {
 
 function deleteDraft(key: string): void {
   try {
-    localStorage.removeItem(DRAFT_PREFIX + key);
+    localStorage.removeItem(storageKey(key));
   } catch {
     // Nothing to remove.
   }
 }
 
-const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Compared without secret controls: typing only a password is not a draft worth keeping. */
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(withoutSecrets(a)) === JSON.stringify(withoutSecrets(b));
 
 const timeFormat = new Intl.DateTimeFormat('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
 

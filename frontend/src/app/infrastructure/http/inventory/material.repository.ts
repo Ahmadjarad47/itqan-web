@@ -98,7 +98,7 @@ export class HttpMaterialRepository extends HttpRepository<Material, MaterialDto
   }
 
   async removeLocation(m: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material> {
-    const query = `warehouseId=${warehouseId}${shelfId ? `&shelfId=${shelfId}` : ''}`;
+    const query = new URLSearchParams({ warehouseId, ...(shelfId ? { shelfId } : {}) }).toString();
     return this.fromDto(await firstValueFrom(this.http.delete<MaterialDto>(this.url(`/${m.id}/locations?${query}`), { headers: ifMatch(await this.versionOf(m)) })));
   }
 }

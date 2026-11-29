@@ -59,7 +59,7 @@ import { Icon } from '@shared/ui/icon/icon';
                       }
                     </select>
                     @if (canManage()) {
-                      <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف الوحدة" (click)="models$.removeUnit(m.id, u.id)">
+                      <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف الوحدة" (click)="removeUnit(m.id, u.id, u.serial)">
                         <app-icon name="x" [size]="13" />
                       </button>
                     }
@@ -222,6 +222,16 @@ export class ProjectModelsPanel {
     this.code.set('');
     this.name.set('');
     this.count.set(1);
+  }
+
+  protected async removeUnit(modelId: EntityId, unitId: EntityId, serial: string): Promise<void> {
+    const accepted = await this.confirm.ask({
+      title: 'حذف الوحدة',
+      message: `سيتم حذف الوحدة ${serial}.`,
+      confirmLabel: 'حذف',
+      danger: true,
+    });
+    if (accepted) this.models$.removeUnit(modelId, unitId);
   }
 
   protected async removeModel(id: EntityId, code: string): Promise<void> {

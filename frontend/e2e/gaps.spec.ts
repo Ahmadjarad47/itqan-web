@@ -38,6 +38,7 @@ test.describe('Pictures', () => {
 
     // remove
     await page.getByTestId('remove-picture').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'حذف' }).click();
     await expect.poll(imageId).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 import { EntityId, RoutingOperation } from '../models';
-import { BomTree } from './bom-tree';
+import { BomTree, MAX_BOM_DEPTH } from './bom-tree';
 
 export function operationProgress(operation: RoutingOperation, lotSize: number): number {
   if (operation.completed) return 100;
@@ -21,9 +21,11 @@ export interface ProgressContext {
 export function rollUpProgress(rootId: EntityId, context: ProgressContext): Map<EntityId, number> {
   const result = new Map<EntityId, number>();
 
-  const visit = (nodeId: EntityId): number => {
+  // Each node once (a parent loop cannot recurse forever), at most MAX_BOM_DEPTH levels down.
+  const visit = (nodeId: EntityId, depth: number): number => {
     const node = context.tree.node(nodeId);
-    if (!node) return 0;
+    if (!node || result.has(nodeId)) return 0;
+    result.set(nodeId, 0);
 
     if (node.decision === 'buy') {
       const value = context.purchaseProgressByNode.get(nodeId) ?? 0;
@@ -31,7 +33,13 @@ export function rollUpProgress(rootId: EntityId, context: ProgressContext): Map<
       return value;
     }
 
-    const parts = context.tree.children(nodeId).map((child) => visit(child.id));
+    const parts =
+      depth >= MAX_BOM_DEPTH
+        ? []
+        : context.tree
+            .children(nodeId)
+            .filter((child) => !result.has(child.id))
+            .map((child) => visit(child.id, depth + 1));
     const operations = context.operationsByNode.get(nodeId) ?? [];
     if (operations.length) {
       const lotSize = context.productionQuantity * context.tree.quantityPerEndProduct(nodeId);
@@ -48,7 +56,7 @@ export function rollUpProgress(rootId: EntityId, context: ProgressContext): Map<
     return value;
   };
 
-  visit(rootId);
+  visit(rootId, 0);
   return result;
 }
 

@@ -24,7 +24,7 @@ export class HttpAttachmentGateway extends AttachmentGateway {
   private readonly http = inject(HttpClient);
 
   async list(owner: AttachmentOwner): Promise<Attachment[]> {
-    const query = `ownerType=${owner.type}&ownerId=${owner.id}${owner.subKey ? `&subKey=${toKebab(owner.subKey)}` : ''}`;
+    const query = new URLSearchParams({ ownerType: owner.type, ownerId: owner.id, ...(owner.subKey ? { subKey: toKebab(owner.subKey) } : {}) }).toString();
     const items = await firstValueFrom(this.http.get<AttachmentDto[]>(`${API_BASE}/files?${query}`));
     return items.map((dto) => this.map(dto));
   }

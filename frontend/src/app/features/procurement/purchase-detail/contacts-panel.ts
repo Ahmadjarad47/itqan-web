@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ConfirmService } from '@core/feedback/confirm.service';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { SupplierStore } from '@application/state/supplier.store';
 import {
@@ -71,7 +72,7 @@ import { Icon } from '@shared/ui/icon/icon';
                 }
               </td>
               <td>
-                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="purchases.removeContact(request().id, c.id)">
+                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="removeContact(c.id)">
                   <app-icon name="trash" [size]="15" />
                 </button>
               </td>
@@ -166,10 +167,17 @@ import { Icon } from '@shared/ui/icon/icon';
   `,
 })
 export class ContactsPanel {
+  private readonly confirm = inject(ConfirmService);
   protected readonly purchases = inject(PurchaseStore);
   protected readonly suppliers = inject(SupplierStore);
 
   readonly request = input.required<PurchaseRequest>();
+
+  protected async removeContact(id: string): Promise<void> {
+    if (await this.confirm.ask({ title: 'حذف سجل التواصل', message: 'سيتم حذف سجل التواصل.', confirmLabel: 'حذف', danger: true })) {
+      this.purchases.removeContact(this.request().id, id);
+    }
+  }
 
   protected readonly today = todayIso();
   protected readonly channels = Object.keys(CONTACT_CHANNEL_LABELS) as ContactChannel[];

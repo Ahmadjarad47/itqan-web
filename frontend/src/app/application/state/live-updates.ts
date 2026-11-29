@@ -6,7 +6,7 @@ import { BomStore } from './bom.store';
 import { CustomFieldStore } from './custom-field.store';
 import { InventoryStore } from './inventory.store';
 import { DepartmentStore, EmployeeStore } from './organization.store';
-import { ProgramStore } from './program.store';
+import { ProgramStore, ProjectModelStore } from './program.store';
 import { ProjectStore } from './project.store';
 import { PurchaseStore } from './purchase.store';
 import { ReportsRevision } from './reports-revision';
@@ -15,7 +15,7 @@ import { RoutingStore, WorkstationStore } from './routing.store';
 import { SessionStore } from './session.store';
 import { SupplierStore } from './supplier.store';
 import { TaskStore } from './task.store';
-import { RequisitionStore, WarehouseStore } from './warehouse.store';
+import { CatalogOptionStore, RequisitionStore, WarehouseStore } from './warehouse.store';
 
 /**
  * Keeps the open screens in step with other people's changes: the server sends a small signal after each save
@@ -34,6 +34,8 @@ export class LiveUpdates {
 
   private readonly projects = inject(ProjectStore);
   private readonly programs = inject(ProgramStore);
+  private readonly models = inject(ProjectModelStore);
+  private readonly catalog = inject(CatalogOptionStore);
   private readonly bom = inject(BomStore);
   private readonly routing = inject(RoutingStore);
   private readonly workstations = inject(WorkstationStore);
@@ -92,7 +94,11 @@ export class LiveUpdates {
         this.reports.bump();
         break;
       case 'project-model':
+        void this.models.syncOne(m.id, m.action);
         this.reports.bump();
+        break;
+      case 'catalog-option':
+        void this.catalog.syncOne(m.id, m.action);
         break;
       case 'workstation':
         void this.workstations.syncOne(m.id, m.action);
