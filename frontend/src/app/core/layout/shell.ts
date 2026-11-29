@@ -24,6 +24,11 @@ import { NAVIGATION } from './navigation';
 export class Shell {
   protected readonly coverage = inject(DataCoverage);
 
+  /** Screens that already read their pages and figures from the server: nothing on them comes from a partial list. */
+  protected serverPaged(): boolean {
+    return /^\/warehouse\/items\/?($|\?)/.test(this.location.url);
+  }
+
   protected gapLabel(resource: string): string {
     const labels: Record<string, string> = {
       materials: 'المواد', movements: 'حركات المخزون', purchases: 'طلبات الشراء', tasks: 'المهام', 'tasks-archived': 'المهام المؤرشفة',

@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { MaterialFilter, MaterialSummary } from '@domain/ports/repositories';
 import { Attachment, EntityId, Material, StockMovement } from '@domain/models';
 import {
   AdjustmentInput,
@@ -75,6 +76,17 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
   async reloadMovements(): Promise<void> {
     this.movementState.set(await this.movementRepository.getAll());
     this.changed();
+  }
+
+  /** One page of cards from the server; its rows are remembered. */
+  async page(filter: MaterialFilter, page: number, pageSize: number) {
+    const result = await this.repository.list(filter, page, pageSize);
+    this.remember(result.items);
+    return result;
+  }
+
+  cardSummary(): Promise<MaterialSummary> {
+    return this.repository.summary();
   }
 
   findByCode(code: string): Material | undefined {

@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { CostMethod, CustomFieldValue, EntityId, IsoDate, Material, MaterialKind, StockLocation, Unit } from '@domain/models';
-import { MaterialDraft, MaterialRepository } from '@domain/ports/repositories';
+import { MaterialFilter, MaterialSummary, MaterialDraft, MaterialRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
-import { HttpRepository, ifMatch } from '../http-repository';
+import { PagedDto, HttpRepository, ifMatch } from '../http-repository';
 
 interface MaterialDto {
   id: string;
@@ -31,6 +31,21 @@ export class HttpMaterialRepository extends HttpRepository<Material, MaterialDto
   protected readonly path = '/materials';
   // The list carries every record in full (one call, `?view=full`).
   protected override readonly fullList = true;
+
+  async list(filter: MaterialFilter, page: number, pageSize: number) {
+    const params = new URLSearchParams({ view: 'full', page: String(page), pageSize: String(pageSize), sort: filter.sort });
+    for (const key of ['q', 'categoryId', 'natureId', 'warehouseId', 'level'] as const) {
+      const value = filter[key].trim();
+      if (value) params.set(key, value);
+    }
+    const result = await firstValueFrom(this.http.get<PagedDto<MaterialDto>>(this.url(`?${params}`)));
+    return { items: result.items.map((dto) => this.fromDto(dto)), page: result.page, pageSize: result.pageSize, total: result.total };
+  }
+
+  async summary(): Promise<MaterialSummary> {
+    const dto = await firstValueFrom(this.http.get<Omit<MaterialSummary, 'optionUsage'> & { optionUsage: { optionId: string; cards: number }[] }>(this.url('/summary')));
+    return { ...dto, optionUsage: new Map(dto.optionUsage.map((u) => [u.optionId, u.cards])) };
+  }
 
   protected fromDto(dto: MaterialDto): Material {
     return {

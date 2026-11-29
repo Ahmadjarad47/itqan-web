@@ -109,7 +109,7 @@
       </div>
     </header>
 
-    @if (coverage.partial()) {
+    @if (coverage.partial() && !serverPaged()) {
       <div class="data-gaps" role="status">
         <app-icon name="alert" [size]="16" />
         <span>

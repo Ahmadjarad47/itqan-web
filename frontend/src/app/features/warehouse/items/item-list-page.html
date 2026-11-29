@@ -4,18 +4,18 @@
   eyebrow="إدارة المستودعات"
   icon="package"
 >
-  <button type="button" class="btn" (click)="exportCsv()"><app-icon name="download" [size]="16" /> تصدير</button>
+  <button type="button" class="btn" [disabled]="exporting()" (click)="exportCsv()"><app-icon name="download" [size]="16" /> {{ exporting() ? 'جارٍ التصدير…' : 'تصدير' }}</button>
   <button *appCan="'warehouses.manage'" type="button" class="btn" (click)="listsOpen.set(true)"><app-icon name="list" [size]="16" /> القوائم المنسدلة</button>
   <button *appCan="'inventory.manage'" type="button" class="btn btn--primary" (click)="creating.set(true)"><app-icon name="plus" [size]="17" /> بطاقة منتج جديدة</button>
 </app-page-header>
 
-@let t = totals();
+@let t = summary();
 <section class="kpis">
-  <app-stat-card label="بطاقات المنتجات" [value]="t.cards" icon="package" />
-  <app-stat-card label="قيمة المخزون" [value]="(t.value | money: true)" icon="coins" tone="accent" />
-  <app-stat-card label="تحت الحد الأدنى" [value]="t.low" icon="alert" [tone]="t.low ? 'danger' : 'success'" />
-  <app-stat-card label="فوق الحد الأقصى" [value]="t.over" icon="layers" [tone]="t.over ? 'info' : 'success'" />
-  <app-stat-card label="برصيد صفري" [value]="t.zero" icon="inbox" tone="warning" />
+  <app-stat-card label="بطاقات المنتجات" [value]="t ? t.cards.toLocaleString('en') : '…'" icon="package" />
+  <app-stat-card label="قيمة المخزون" [value]="t ? (t.stockValue | money: true) : '…'" icon="coins" tone="accent" />
+  <app-stat-card label="تحت الحد الأدنى" [value]="t ? t.belowMinimum.toLocaleString('en') : '…'" icon="alert" [tone]="t?.belowMinimum ? 'danger' : 'success'" />
+  <app-stat-card label="فوق الحد الأقصى" [value]="t ? t.aboveMaximum.toLocaleString('en') : '…'" icon="layers" [tone]="t?.aboveMaximum ? 'info' : 'success'" />
+  <app-stat-card label="برصيد صفري" [value]="t ? t.zeroStock.toLocaleString('en') : '…'" icon="inbox" tone="warning" />
 </section>
 
 <section class="card">
@@ -23,27 +23,27 @@
     <div class="toolbar">
       <div class="search-box">
         <app-icon name="search" [size]="16" />
-        <input class="input input--sm" placeholder="بحث بالرمز أو الاسم أو الملاحظات" [value]="search()" (input)="search.set($any($event.target).value)" />
+        <input class="input input--sm" placeholder="بحث بالرمز أو الاسم أو الملاحظات" [value]="list.filter().q" (input)="list.patch({ q: $any($event.target).value }, { debounce: true })" />
       </div>
-      <select class="select input--sm" (change)="categoryFilter.set($any($event.target).value)">
+      <select class="select input--sm" (change)="list.patch({ categoryId: $any($event.target).value })">
         <option value="">كل الفئات</option>
         @for (o of options.categories(); track o.id) {
           <option [value]="o.id">{{ o.name }}</option>
         }
       </select>
-      <select class="select input--sm" (change)="natureFilter.set($any($event.target).value)">
+      <select class="select input--sm" (change)="list.patch({ natureId: $any($event.target).value })">
         <option value="">كل التصنيفات</option>
         @for (o of options.natures(); track o.id) {
           <option [value]="o.id">{{ o.name }}</option>
         }
       </select>
-      <select class="select input--sm" (change)="warehouseFilter.set($any($event.target).value)">
+      <select class="select input--sm" (change)="list.patch({ warehouseId: $any($event.target).value })">
         <option value="">كل المستودعات</option>
         @for (row of warehouses.tree(); track row.warehouse.id) {
           <option [value]="row.warehouse.id">{{ row.depth ? '  ↳ ' : '' }}{{ row.warehouse.name }}</option>
         }
       </select>
-      <select class="select input--sm" (change)="levelFilter.set($any($event.target).value)">
+      <select class="select input--sm" (change)="list.patch({ level: $any($event.target).value })">
         <option value="">كل الحالات</option>
         <option value="low">تحت الحد الأدنى</option>
         <option value="empty">نفد</option>
@@ -53,16 +53,19 @@
     </div>
     <label class="sort subtle">
       ترتيب
-      <select class="select input--sm" (change)="sort.set($any($event.target).value)">
+      <select class="select input--sm" (change)="list.patch({ sort: $any($event.target).value })">
         <option value="code">الرمز</option>
         <option value="name">الاسم</option>
-        <option value="stock">الرصيد</option>
-        <option value="value">القيمة</option>
+        <option value="-stock">الرصيد (الأكبر أولاً)</option>
+        <option value="-value">القيمة (الأكبر أولاً)</option>
       </select>
     </label>
   </div>
 
-  <div class="table-wrap">
+  @if (list.error(); as error) {
+    <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }} <button type="button" class="btn btn--sm" (click)="list.reload()">إعادة المحاولة</button></p>
+  }
+  <div class="table-wrap" [style.opacity]="list.loading() ? 0.6 : 1" [attr.aria-busy]="list.loading()">
     <table class="table">
       <thead>
         <tr>
@@ -112,11 +115,14 @@
             <td class="num"><strong>{{ r.value | money }}</strong></td>
           </tr>
         } @empty {
-          <tr><td [attr.colspan]="7 + columns().length"><app-empty-state icon="package" title="لا توجد بطاقات مطابقة" /></td></tr>
+          @if (list.answered()) {
+            <tr><td [attr.colspan]="7 + columns().length"><app-empty-state icon="package" title="لا توجد بطاقات مطابقة" /></td></tr>
+          }
         }
       </tbody>
     </table>
   </div>
+  <app-pager [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
 <app-item-wizard [(open)]="creating" (created)="open($event)" />

@@ -91,7 +91,33 @@ export type MaterialDraft = Omit<Material, 'id' | 'stock' | 'locations' | 'creat
   readonly storage?: readonly Pick<StockLocation, 'warehouseId' | 'shelfId'>[];
 };
 
+export type MaterialSort = 'code' | '-code' | 'name' | '-name' | 'stock' | '-stock' | 'value' | '-value';
+
+/** What the server filters and sorts the cards by. Empty text means no filter. */
+export interface MaterialFilter {
+  readonly q: string;
+  readonly categoryId: string;
+  readonly natureId: string;
+  readonly warehouseId: string;
+  readonly level: '' | 'empty' | 'low' | 'ok' | 'over';
+  readonly sort: MaterialSort;
+}
+
+/** Figures over every card, computed by the server. */
+export interface MaterialSummary {
+  readonly cards: number;
+  readonly stockValue: number;
+  readonly belowMinimum: number;
+  readonly aboveMaximum: number;
+  readonly zeroStock: number;
+  /** Cards per category or nature id. */
+  readonly optionUsage: ReadonlyMap<EntityId, number>;
+}
+
 export abstract class MaterialRepository extends RemoteRepository<Material, MaterialDraft> {
+  /** One page of cards, in full, as the server filters and sorts them. */
+  abstract list(filter: MaterialFilter, page: number, pageSize: number): Promise<{ items: Material[]; page: number; pageSize: number; total: number }>;
+  abstract summary(): Promise<MaterialSummary>;
   abstract addLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
   abstract removeLocation(material: Material, warehouseId: EntityId, shelfId: EntityId | null): Promise<Material>;
 }

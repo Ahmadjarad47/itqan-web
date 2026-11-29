@@ -91,6 +91,20 @@ export abstract class RemoteEntityStore<T extends Entity, TDraft = Omit<T, 'id' 
     if (this.feedsReports) this.reportsRevision.bump();
   }
 
+  /** Keeps records a paged screen fetched, so its detail screens and edits find them. Records being saved are left alone. */
+  remember(records: readonly T[]): void {
+    const fresh = new Map(records.filter((r) => !this.pending.get(r.id)).map((r) => [r.id, this.normalize(r)] as const));
+    this.state.update((items) => [
+      ...items.map((item) => {
+        const next = fresh.get(item.id);
+        if (!next) return item;
+        fresh.delete(item.id);
+        return this.merge(next, item);
+      }),
+      ...fresh.values(),
+    ]);
+  }
+
   /** Adds a record the server already created (for example as part of another command). */
   protected adopt(entity: T): T {
     const saved = this.normalize(entity);

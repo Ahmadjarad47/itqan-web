@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, DestroyRef, effect, untracked } from '@angular/core';
+import { PagedQuery } from '@application/state/paged-query';
+import { MaterialFilter, MaterialSummary } from '@domain/ports/repositories';
+import { Pager } from '../../../shared/ui/pager/pager';
 import { Router } from '@angular/router';
 import { CustomFieldStore } from '@application/state/custom-field.store';
 import { InventoryStore } from '@application/state/inventory.store';
@@ -30,7 +33,7 @@ import { ItemWizard } from './item-wizard';
 /** Screen 2 — product cards (بطاقات المنتجات). */
 @Component({
   selector: 'app-item-list-page',
-  imports: [CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, ItemWizard],
+  imports: [CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, ItemWizard, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-list-page.html',
   styleUrls: ['../shared/warehouse-common.scss', './item-list-page.scss'],
@@ -49,71 +52,56 @@ export class ItemListPage {
   protected readonly listLabels = CATALOG_LIST_LABELS;
   protected readonly columns = computed(() => this.fieldDefinitions.listColumns('material'));
 
-  protected readonly search = signal('');
-  protected readonly categoryFilter = signal('');
-  protected readonly natureFilter = signal('');
-  protected readonly warehouseFilter = signal('');
-  protected readonly levelFilter = signal<StockLevel | ''>('');
-  protected readonly sort = signal<'code' | 'name' | 'stock' | 'value'>('code');
+  /** One page of cards as the server filters and sorts them: every card is searched, not only the shown ones. */
+  protected readonly list = new PagedQuery<MaterialFilter, Material>(
+    { q: '', categoryId: '', natureId: '', warehouseId: '', level: '', sort: 'code' },
+    50,
+    (filter, page, size) => this.inventory.page(filter, page, size),
+  );
+  /** Figures over every card, from the server. */
+  protected readonly summary = signal<MaterialSummary | undefined>(undefined);
+  protected readonly exporting = signal(false);
   protected readonly creating = signal(false);
   protected readonly listsOpen = signal(false);
   protected readonly listTab = signal<CatalogList>('category');
   protected readonly optionName = signal('');
   protected readonly optionCode = signal('');
 
-  protected readonly rows = computed(() => {
-    const term = this.search().trim().toLowerCase();
-    const scope = this.warehouseFilter() ? this.warehouses.subtreeIds(this.warehouseFilter()) : null;
-    const rows = this.inventory
-      .all()
-      .filter((m) => !this.categoryFilter() || m.categoryId === this.categoryFilter())
-      .filter((m) => !this.natureFilter() || m.natureId === this.natureFilter())
-      .filter((m) => !scope || m.locations.some((l) => scope.has(l.warehouseId)))
-      .filter((m) => !term || `${m.name} ${m.code} ${m.notes}`.toLowerCase().includes(term))
-      .map((material) => {
-        const level = stockLevel(material.stock, material.minStock, material.maxStock);
-        return {
-          material,
-          level,
-          value: material.stock * material.unitCost,
-          sell: sellingPrice(material.unitCost, material.margin),
-          places: material.locations.filter((l) => l.quantity > 0).length,
-          ratio: material.maxStock ? Math.min(1, material.stock / material.maxStock) : material.minStock ? Math.min(1, material.stock / (material.minStock * 2)) : 1,
-        };
-      })
-      .filter((r) => !this.levelFilter() || r.level === this.levelFilter());
-    const sort = this.sort();
-    return rows.sort((a, b) =>
-      sort === 'name'
-        ? a.material.name.localeCompare(b.material.name, 'ar')
-        : sort === 'stock'
-          ? b.material.stock - a.material.stock
-          : sort === 'value'
-            ? b.value - a.value
-            : a.material.code.localeCompare(b.material.code),
-    );
-  });
+  protected readonly rows = computed(() => this.list.items().map((card) => this.row(this.inventory.find(card.id) ?? card)));
 
-  protected readonly totals = computed(() => {
-    const all = this.inventory.all();
+  private row(material: Material) {
     return {
-      cards: all.length,
-      value: all.reduce((s, m) => s + m.stock * m.unitCost, 0),
-      low: this.inventory.lowStock().length,
-      over: this.inventory.overStock().length,
-      zero: all.filter((m) => m.stock <= 0).length,
+      material,
+      level: stockLevel(material.stock, material.minStock, material.maxStock),
+      value: material.stock * material.unitCost,
+      sell: sellingPrice(material.unitCost, material.margin),
+      places: material.locations.filter((l) => l.quantity > 0).length,
+      ratio: material.maxStock ? Math.min(1, material.stock / material.maxStock) : material.minStock ? Math.min(1, material.stock / (material.minStock * 2)) : 1,
     };
-  });
+  }
+
+  constructor() {
+    let first = true;
+    // Whenever the inventory changes (here or by someone else) the shown page and the figures are read again, at most once a second.
+    effect((onCleanup) => {
+      this.inventory.revision();
+      const timer = setTimeout(() => untracked(() => this.refresh()), first ? 0 : 1000);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    inject(DestroyRef).onDestroy(() => this.list.destroy());
+  }
+
+  private refresh(): void {
+    void this.list.reload();
+    this.inventory
+      .cardSummary()
+      .then((summary) => this.summary.set(summary))
+      .catch(() => this.summary.set(undefined));
+  }
 
   protected readonly listOptions = computed(() => (this.listTab() === 'category' ? this.options.categories() : this.options.natures()));
-  protected readonly usage = computed(() => {
-    const map = new Map<string, number>();
-    for (const m of this.inventory.all()) {
-      if (m.categoryId) map.set(m.categoryId, (map.get(m.categoryId) ?? 0) + 1);
-      if (m.natureId) map.set(m.natureId, (map.get(m.natureId) ?? 0) + 1);
-    }
-    return map;
-  });
+  protected readonly usage = computed<ReadonlyMap<string, number>>(() => this.summary()?.optionUsage ?? new Map());
 
   protected format(field: CustomFieldDefinition, value: CustomFieldValue | undefined): string {
     return formatCustomValue(field, value);
@@ -149,24 +137,41 @@ export class ItemListPage {
     }
   }
 
-  protected exportCsv(): void {
-    downloadCsv(
-      'product-cards',
-      ['الرمز', 'الاسم', 'الفئة', 'التصنيف', 'الوحدة', 'الرصيد', 'الحد الأدنى', 'الحد الأقصى', 'تكلفة الوحدة', 'سعر البيع', 'طريقة التكلفة', 'القيمة'],
-      this.rows().map((r) => [
-        r.material.code,
-        r.material.name,
-        this.options.name(r.material.categoryId),
-        this.options.name(r.material.natureId),
-        UNIT_LABELS[r.material.unit],
-        r.material.stock,
-        r.material.minStock,
-        r.material.maxStock,
-        r.material.unitCost.toFixed(4),
-        r.sell.toFixed(2),
-        COST_METHOD_LABELS[r.material.costMethod],
-        r.value.toFixed(2),
-      ]),
-    );
+  /** Exports every card matching the filter, not only the shown page. */
+  protected async exportCsv(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const filter = this.list.filter();
+      const cards: Material[] = [];
+      for (let number = 1; ; number++) {
+        const result = await this.inventory.page(filter, number, 200);
+        cards.push(...result.items);
+        if (number * 200 >= result.total) break;
+        if (number % 25 === 1) this.toast.warning('جارٍ التصدير', `${cards.length.toLocaleString('en')} من ${result.total.toLocaleString('en')} بطاقة`);
+      }
+      downloadCsv(
+        'product-cards',
+        ['الرمز', 'الاسم', 'الفئة', 'التصنيف', 'الوحدة', 'الرصيد', 'الحد الأدنى', 'الحد الأقصى', 'تكلفة الوحدة', 'سعر البيع', 'طريقة التكلفة', 'القيمة'],
+        cards.map((card) => this.row(card)).map((r) => [
+          r.material.code,
+          r.material.name,
+          this.options.name(r.material.categoryId),
+          this.options.name(r.material.natureId),
+          UNIT_LABELS[r.material.unit],
+          r.material.stock,
+          r.material.minStock,
+          r.material.maxStock,
+          r.material.unitCost.toFixed(4),
+          r.sell.toFixed(2),
+          COST_METHOD_LABELS[r.material.costMethod],
+          r.value.toFixed(2),
+        ]),
+      );
+    } catch {
+      this.toast.error('تعذّر التصدير', 'حاول مرة أخرى.');
+    } finally {
+      this.exporting.set(false);
+    }
   }
 }
