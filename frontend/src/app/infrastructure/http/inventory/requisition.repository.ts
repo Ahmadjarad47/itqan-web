@@ -1,9 +1,11 @@
+import { HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { RequisitionFilter, RequisitionPage } from '@domain/ports/requisition-board';
 import { RequisitionCounts } from '@domain/ports/repositories';
 import { EntityId, IsoDate, Requisition, RequisitionLine, RequisitionStatus } from '@domain/models';
 import { RequisitionDraft, RequisitionIssueLine, RequisitionRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
-import { HttpRepository, ifMatch } from '../http-repository';
+import { HttpRepository, ifMatch, PagedDto } from '../http-repository';
 
 interface RequisitionDto {
   id: string;
@@ -18,7 +20,7 @@ interface RequisitionDto {
   status: RequisitionStatus;
   notes: string;
   deliveredAt: IsoDate | null;
-  lines: { id: string; materialId: string; quantity: number; note: string }[];
+  lines: { id: string; materialId: string; materialCode?: string; available?: number; quantity: number; note: string }[];
   version?: number;
 }
 
@@ -29,6 +31,23 @@ export class HttpRequisitionRepository extends HttpRepository<Requisition, Requi
 
   async counts(): Promise<RequisitionCounts> {
     return (await firstValueFrom(this.http.get<{ counts: RequisitionCounts }>(this.url('?pageSize=1')))).counts;
+  }
+
+  async search(filter: RequisitionFilter, page: number, pageSize: number): Promise<RequisitionPage> {
+    let params = new HttpParams().set('view', 'full').set('sort', filter.sort ?? 'request').set('page', page).set('pageSize', pageSize);
+    if (filter.status) params = params.set('status', filter.status);
+    if (filter.q?.trim()) params = params.set('q', filter.q.trim());
+    const response = await firstValueFrom(this.http.get<{ counts: RequisitionCounts; page: PagedDto<RequisitionDto> }>(this.url(), { params }));
+    return {
+      counts: response.counts,
+      page: response.page.page,
+      pageSize: response.page.pageSize,
+      total: response.page.total,
+      items: response.page.items.map((dto) => ({
+        requisition: this.fromDto(dto),
+        cards: (dto.lines ?? []).map((l) => ({ materialId: l.materialId, code: l.materialCode ?? '', stock: l.available ?? 0 })),
+      })),
+    };
   }
 
   protected fromDto(dto: RequisitionDto): Requisition {

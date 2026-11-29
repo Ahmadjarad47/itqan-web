@@ -1,3 +1,4 @@
+import { RequisitionFilter, RequisitionPage } from './requisition-board';
 import {
   Attachment,
   BomNode,
@@ -338,6 +339,8 @@ export interface RequisitionCounts {
 export abstract class RequisitionRepository extends RemoteRepository<Requisition, RequisitionDraft> {
   /** How many requisitions are in each state, over all of them. */
   abstract counts(): Promise<RequisitionCounts>;
+  /** One page of the requisition board. */
+  abstract search(filter: RequisitionFilter, page: number, pageSize: number): Promise<RequisitionPage>;
   abstract setStatus(requisition: Requisition, status: RequisitionStatus): Promise<Requisition>;
   abstract issue(requisition: Requisition, date: IsoDate, lines: readonly RequisitionIssueLine[]): Promise<Requisition>;
 }

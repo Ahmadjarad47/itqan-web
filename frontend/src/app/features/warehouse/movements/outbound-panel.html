@@ -21,29 +21,33 @@
         <button type="button" class="btn btn--sm btn--primary" (click)="newRequisition('system')"><app-icon name="plus" [size]="14" /> طلب احتياج جديد</button>
       </div>
     </div>
+    @let c = counts();
     <div class="filters">
       <div class="chips">
-        <button type="button" class="chip" [class.active]="statusFilter() === 'open'" (click)="statusFilter.set('open')">المفتوحة <span class="count num">{{ counts().open }}</span></button>
-        <button type="button" class="chip" [class.active]="statusFilter() === 'new'" (click)="statusFilter.set('new')">جديد <span class="count num">{{ counts().new }}</span></button>
-        <button type="button" class="chip" [class.active]="statusFilter() === 'preparing'" (click)="statusFilter.set('preparing')">جاري التجهيز <span class="count num">{{ counts().preparing }}</span></button>
-        <button type="button" class="chip" [class.active]="statusFilter() === 'ready'" (click)="statusFilter.set('ready')">جاهز <span class="count num">{{ counts().ready }}</span></button>
-        <button type="button" class="chip" [class.active]="statusFilter() === 'delivered'" (click)="statusFilter.set('delivered')">تم التسليم</button>
-        <button type="button" class="chip" [class.active]="statusFilter() === ''" (click)="statusFilter.set('')">الكل</button>
+        <button type="button" class="chip" [class.active]="board.filter().status === 'open'" (click)="board.patch({ status: 'open' })">المفتوحة <span class="count num">{{ c ? c.open.toLocaleString('en') : '…' }}</span></button>
+        <button type="button" class="chip" [class.active]="board.filter().status === 'new'" (click)="board.patch({ status: 'new' })">جديد <span class="count num">{{ c ? c.new.toLocaleString('en') : '…' }}</span></button>
+        <button type="button" class="chip" [class.active]="board.filter().status === 'preparing'" (click)="board.patch({ status: 'preparing' })">جاري التجهيز <span class="count num">{{ c ? c.preparing.toLocaleString('en') : '…' }}</span></button>
+        <button type="button" class="chip" [class.active]="board.filter().status === 'ready'" (click)="board.patch({ status: 'ready' })">جاهز <span class="count num">{{ c ? c.ready.toLocaleString('en') : '…' }}</span></button>
+        <button type="button" class="chip" [class.active]="board.filter().status === 'delivered'" (click)="board.patch({ status: 'delivered' })">تم التسليم</button>
+        <button type="button" class="chip" [class.active]="board.filter().status === ''" (click)="board.patch({ status: '' })">الكل</button>
       </div>
       <div class="toolbar">
         <div class="search-box">
           <app-icon name="search" [size]="16" />
-          <input class="input input--sm" placeholder="رقم الطلب أو الجهة" [value]="reqSearch()" (input)="reqSearch.set($any($event.target).value)" />
+          <input class="input input--sm" placeholder="رقم الطلب أو الجهة أو مقدم الطلب" [value]="board.filter().q" (input)="board.patch({ q: $any($event.target).value }, { debounce: true })" />
         </div>
-        <select class="select input--sm" (change)="reqSort.set($any($event.target).value)">
-          <option value="due">ترتيب: موعد التسليم</option>
-          <option value="request">ترتيب: تاريخ الطلب</option>
-          <option value="status">ترتيب: الحالة</option>
-          <option value="number">ترتيب: رقم الطلب</option>
+        <select class="select input--sm" (change)="board.patch({ sort: $any($event.target).value })">
+          <option value="due" [selected]="board.filter().sort === 'due'">ترتيب: موعد التسليم</option>
+          <option value="request" [selected]="board.filter().sort === 'request'">ترتيب: تاريخ الطلب</option>
+          <option value="status" [selected]="board.filter().sort === 'status'">ترتيب: الحالة</option>
+          <option value="number" [selected]="board.filter().sort === 'number'">ترتيب: رقم الطلب</option>
         </select>
       </div>
     </div>
-    <div class="table-wrap">
+    @if (board.error(); as message) {
+      <p class="loading-note" role="alert">{{ message }} <button type="button" class="btn btn--sm" (click)="board.reload()">إعادة المحاولة</button></p>
+    }
+    <div class="table-wrap" [attr.aria-busy]="board.loading()">
       <table class="table">
         <thead>
           <tr><th>رقم الطلب</th><th>الجهة / القسم</th><th>المشروع</th><th>تاريخ الطلب</th><th>يجب التسليم في</th><th>العناصر</th><th>الحالة</th><th></th></tr>
@@ -65,9 +69,8 @@
                 }
               </td>
               <td>
-                @for (l of r.requisition.lines; track l.id) {
-                  @let m = inventory.find(l.materialId);
-                  <div class="subtle nowrap">{{ m?.code }} × <span class="num">{{ l.quantity | num }}</span></div>
+                @for (l of r.lines; track l.id) {
+                  <div class="subtle nowrap">{{ l.code }} × <span class="num">{{ l.quantity | num }}</span></div>
                 }
                 @if (!r.available && r.requisition.status !== 'delivered') {
                   <span class="badge badge--warning">رصيد غير كافٍ</span>
@@ -94,11 +97,20 @@
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="8"><app-empty-state icon="inbox" title="لا توجد طلبات احتياج مطابقة" /></td></tr>
+            <tr>
+              <td colspan="8">
+                @if (board.answered()) {
+                  <app-empty-state icon="inbox" title="لا توجد طلبات احتياج مطابقة" />
+                } @else if (board.loading()) {
+                  <p class="loading-note" role="status">جارٍ تحميل طلبات الاحتياج…</p>
+                }
+              </td>
+            </tr>
           }
         </tbody>
       </table>
     </div>
+    <app-pager [page]="board.page()" [pageSize]="board.pageSize" [total]="board.total()" (pageChange)="board.goTo($event)" />
   </section>
 } @else {
   <section class="card form-card" *appCan="'inventory.manage'">

@@ -1,4 +1,5 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { RequisitionFilter, RequisitionPage } from '@domain/ports/requisition-board';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { RequisitionCounts } from '@domain/ports/repositories';
 import { CatalogList, CatalogOption, EntityId, IsoDate, Requisition, RequisitionLine, RequisitionStatus, Shelf, Warehouse } from '@domain/models';
 import {
@@ -189,7 +190,25 @@ export class RequisitionStore extends RemoteEntityStore<Requisition, Requisition
 
   protected readonly repository = inject(RequisitionRepository);
 
-  readonly open = computed(() => this.all().filter((r) => r.status !== 'delivered' && r.status !== 'cancelled'));
+  /** Goes up after every change this screen saved: the board reads its page and counts again. */
+  readonly revision = signal(0);
+
+  /** Nothing is read at start-up: the board asks for the page it shows. */
+  protected override fetchAll(): Promise<Requisition[]> {
+    return Promise.resolve([]);
+  }
+
+  /** One page of the board from the server; its requisitions are remembered, so they can be edited and issued. */
+  async search(filter: RequisitionFilter, page: number, pageSize: number): Promise<RequisitionPage> {
+    const result = await (this.repository as RequisitionRepository).search(filter, page, pageSize);
+    this.remember(result.items.map((row) => row.requisition));
+    return result;
+  }
+
+  protected override reportsChanged(): void {
+    this.revision.update((n) => n + 1);
+    super.reportsChanged();
+  }
 
   /** The server numbers system requisitions (MR-<year>-NNN); a paper requisition brings its own number. */
   create(data: NewRequisition, paperNumber?: string): Promise<Requisition> {
@@ -212,6 +231,7 @@ export class RequisitionStore extends RemoteEntityStore<Requisition, Requisition
     if (!current) return false;
     try {
       this.replaceLocal(id, this.normalize(await this.repository.issue(current, date, lines)));
+      this.reportsChanged();
       return true;
     } catch (error) {
       await this.recover(error);

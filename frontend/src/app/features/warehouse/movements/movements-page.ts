@@ -77,6 +77,7 @@ export class MovementsPage {
     let first = true;
     effect((onCleanup) => {
       this.inventory.revision();
+      this.requisitions.revision();
       const timer = setTimeout(
         () =>
           untracked(() => {

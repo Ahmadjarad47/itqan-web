@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { CardLedgers } from '@application/state/card-ledgers';
 import { InventoryStore } from '@application/state/inventory.store';
+import { PagedQuery } from '@application/state/paged-query';
 import { DepartmentStore } from '@application/state/organization.store';
 import { ProjectStore } from '@application/state/project.store';
 import { RequisitionStore, WarehouseStore } from '@application/state/warehouse.store';
 import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
 import { CanDirective } from '@core/auth/can.directive';
+import { RequisitionCounts } from '@domain/ports/repositories';
+import { RequisitionFilter, RequisitionRow } from '@domain/ports/requisition-board';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, IsoDate, Requisition, REQUISITION_STATUS_LABELS, RequisitionStatus, UNIT_LABELS } from '@domain/models';
 import { countDifference, diffDays, previewIssueCost, sellingPrice, todayIso } from '@domain/rules';
@@ -13,6 +16,7 @@ import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
+import { Pager } from '@shared/ui/pager/pager';
 import { ItemPicker } from '../shared/item-picker';
 import { LocationPicker } from '../shared/location-picker';
 import { MovementLog } from '../shared/movement-log';
@@ -27,9 +31,10 @@ const REASONS: { key: OutboundReason; label: string }[] = [
   { key: 'count', label: 'تسوية جرد' },
 ];
 
-type ReqSort = 'due' | 'request' | 'status' | 'number';
+const ROWS_PER_PAGE = 25;
 
-const STATUS_ORDER: Record<RequisitionStatus, number> = { new: 0, preparing: 1, ready: 2, delivered: 3, cancelled: 4 };
+/** Wait after a change on the server before the board is read again. */
+const REFRESH_DELAY_MS = 500;
 
 interface IssueLine {
   lineId: EntityId;
@@ -45,7 +50,7 @@ interface IssueLine {
 /** Section 2 of screen 4 — outgoing material (تسجيل الصادر). */
 @Component({
   selector: 'app-outbound-panel',
-  imports: [CanDirective, Icon, Modal, EmptyState, ItemPicker, LocationPicker, MovementLog, RequisitionFormDialog, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [CanDirective, Icon, Modal, EmptyState, ItemPicker, LocationPicker, MovementLog, RequisitionFormDialog, Pager, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './outbound-panel.html',
   styleUrls: ['../shared/warehouse-common.scss', './movements.scss'],
@@ -71,11 +76,22 @@ export class OutboundPanel {
   protected readonly reason = signal<OutboundReason>('requisition');
 
   // Requisition board
-  protected readonly statusFilter = signal<RequisitionStatus | 'open' | ''>('open');
-  protected readonly reqSort = signal<ReqSort>('due');
-  protected readonly reqSearch = signal('');
   protected readonly formOpen = signal(false);
   protected readonly formOrigin = signal<'system' | 'paper'>('system');
+
+  /** Counted by the server over every requisition; undefined until it has answered. */
+  protected readonly counts = signal<RequisitionCounts | undefined>(undefined);
+
+  /** The board is searched, filtered, ordered and paged by the server. */
+  protected readonly board = new PagedQuery<Required<RequisitionFilter>, RequisitionRow>(
+    { status: 'open', q: '', sort: 'due' },
+    ROWS_PER_PAGE,
+    async (filter, page, size) => {
+      const result = await this.requisitions.search(filter, page, size);
+      this.counts.set(result.counts);
+      return result;
+    },
+  );
 
   // Issue dialog
   protected readonly issueOpen = signal(false);
@@ -95,42 +111,22 @@ export class OutboundPanel {
   /** Stock count: the quantity found at the place (zero is a valid count, so empty is null). */
   protected readonly counted = signal<number | null>(null);
 
-  protected readonly rows = computed(() => {
-    const filter = this.statusFilter();
-    const term = this.reqSearch().trim().toLowerCase();
-    const sort = this.reqSort();
-    return this.requisitions
-      .all()
-      .filter((r) => !filter || (filter === 'open' ? r.status !== 'delivered' && r.status !== 'cancelled' : r.status === filter))
-      .map((r) => ({
-        requisition: r,
-        party: this.departments.find(r.departmentId)?.name ?? r.requester,
-        project: this.projects.find(r.projectId),
-        overdue: r.dueDate < this.today && r.status !== 'delivered' && r.status !== 'cancelled',
-        daysLeft: diffDays(this.today, r.dueDate),
-        available: r.lines.every((l) => (this.inventory.find(l.materialId)?.stock ?? 0) >= l.quantity),
-      }))
-      .filter((r) => !term || `${r.requisition.number} ${r.party} ${r.requisition.requester}`.toLowerCase().includes(term))
-      .sort((a, b) => {
-        const x = a.requisition;
-        const y = b.requisition;
-        if (sort === 'request') return y.requestDate.localeCompare(x.requestDate);
-        if (sort === 'status') return STATUS_ORDER[x.status] - STATUS_ORDER[y.status] || x.dueDate.localeCompare(y.dueDate);
-        if (sort === 'number') return y.number.localeCompare(x.number);
-        return x.dueDate.localeCompare(y.dueDate);
-      });
-  });
-
-  protected readonly counts = computed(() => {
-    const all = this.requisitions.all();
-    return {
-      open: this.requisitions.open().length,
-      new: all.filter((r) => r.status === 'new').length,
-      preparing: all.filter((r) => r.status === 'preparing').length,
-      ready: all.filter((r) => r.status === 'ready').length,
-      overdue: this.requisitions.open().filter((r) => r.dueDate < this.today).length,
-    };
-  });
+  protected readonly rows = computed(() =>
+    this.board.items().map((row) => {
+      // The stored copy shows a status change before the server's next page does.
+      const requisition = this.requisitions.find(row.requisition.id) ?? row.requisition;
+      const open = requisition.status !== 'delivered' && requisition.status !== 'cancelled';
+      return {
+        requisition,
+        lines: row.requisition.lines.map((line, i) => ({ id: line.id, code: row.cards[i]?.code ?? '', quantity: line.quantity })),
+        party: this.departments.find(requisition.departmentId)?.name ?? requisition.requester,
+        project: this.projects.find(requisition.projectId),
+        overdue: open && requisition.dueDate < this.today,
+        daysLeft: diffDays(this.today, requisition.dueDate),
+        available: row.requisition.lines.every((line, i) => (row.cards[i]?.stock ?? 0) >= line.quantity),
+      };
+    }),
+  );
 
   protected readonly issueTotals = computed(() => {
     // No total until every card's cost is known: part of it would be a wrong figure.
@@ -188,6 +184,16 @@ export class OutboundPanel {
   });
 
   constructor() {
+    let first = true;
+    effect((onCleanup) => {
+      this.inventory.revision();
+      this.requisitions.revision();
+      const timer = setTimeout(() => untracked(() => void this.board.reload()), first ? 0 : REFRESH_DELAY_MS);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    inject(DestroyRef).onDestroy(() => this.board.destroy());
+
     // The cost of an issue comes from the whole history of each card being issued or moved.
     effect(() => {
       const ids = [this.itemId(), ...this.issueLines().map((line) => line.materialId)];
@@ -205,7 +211,7 @@ export class OutboundPanel {
 
   protected setStatus(requisition: Requisition, status: RequisitionStatus): void {
     if (status === 'delivered') {
-      this.openIssue(requisition);
+      void this.openIssue(requisition);
       return;
     }
     this.requisitions.setStatus(requisition.id, status);
@@ -217,7 +223,13 @@ export class OutboundPanel {
     this.formOpen.set(true);
   }
 
-  protected openIssue(requisition: Requisition): void {
+  protected async openIssue(requisition: Requisition): Promise<void> {
+    // The issue form needs each line's card with its places; they may not have been read yet.
+    const cards = await Promise.all(requisition.lines.map((line) => this.inventory.ensure(line.materialId)));
+    if (cards.some((card) => !card)) {
+      this.toast.error('تعذّر فتح بطاقات عناصر الطلب', 'حاول مرة أخرى.');
+      return;
+    }
     this.issuing.set(requisition);
     this.issueDate.set(todayIso());
     this.issueLines.set(
