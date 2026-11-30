@@ -68,7 +68,7 @@ export class ChangePasswordPage {
     this.error.set('');
     try {
       await this.session.changePassword(this.current(), this.next());
-      await this.data.load();
+      this.data.reset();
       await this.router.navigateByUrl(firstAllowedLink(this.auth));
     } catch (error) {
       this.error.set(error instanceof ApiError ? error.message : 'تعذّر تغيير كلمة السر.');

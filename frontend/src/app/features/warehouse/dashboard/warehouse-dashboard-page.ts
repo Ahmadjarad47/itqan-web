@@ -60,17 +60,22 @@ export class WarehouseDashboardPage {
   protected readonly totals = computed(() => {
     const server = this.reports.totals();
     const flow = this.reports.flow();
+    const missing = this.missing();
     return {
       warehouses: this.warehouses.all().length,
       shelves: this.warehouses.all().reduce((s, w) => s + w.shelves.length, 0),
-      value: server?.stockValue ?? 0,
-      items: server?.inStock ?? 0,
-      inCount: flow.inCount,
-      outCount: flow.outCount,
-      openRequisitions: server?.openRequisitions ?? 0,
-      awaitingReceipt: server?.awaitingReceipt ?? 0,
+      value: server?.stockValue ?? null,
+      items: server?.inStock ?? missing,
+      inCount: server ? flow.inCount : missing,
+      outCount: server ? flow.outCount : missing,
+      openRequisitions: server?.openRequisitions ?? missing,
+      awaitingReceipt: server?.awaitingReceipt ?? missing,
     };
   });
+
+  /** What stands for a figure the server has not sent: on its way, or it could not be read. */
+  protected readonly missing = computed(() => (this.reports.report.error() ? '—' : '…'));
+  protected readonly known = computed(() => !!this.reports.report.data());
 
   protected readonly alerts = computed(() => {
     const filter = this.alertFilter();

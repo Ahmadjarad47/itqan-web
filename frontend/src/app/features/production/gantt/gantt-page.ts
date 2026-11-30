@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { BomStore } from '@application/state/bom.store';
 import { ProductionReportsStore } from '@application/state/production-reports.store';
@@ -95,8 +95,7 @@ export class GanttPage {
       if (scope && !scope.has(op.nodeId)) return false;
       if (this.hideCompleted() && op.completed) return false;
       if (level !== 'all') {
-        const nodeLevel = tree.level(op.nodeId);
-        if (level === '3' ? nodeLevel < 3 : nodeLevel !== +level) return false;
+        if (level === '3' ? op.nodeLevel < 3 : op.nodeLevel !== +level) return false;
       }
       return true;
     });
@@ -142,7 +141,6 @@ export class GanttPage {
 
   /** Bars grouped by component, in the server's order (project code, component code, sequence). */
   protected readonly groups = computed<GanttGroup[]>(() => {
-    const tree = this.bom.tree();
     const { start, length } = this.range();
     const byNode = new Map<EntityId, ScheduleItem[]>();
     for (const op of this.filteredOps()) {
@@ -157,7 +155,7 @@ export class GanttPage {
         nodeId,
         code: ops[0].nodeCode,
         name: ops[0].nodeName,
-        level: tree.level(nodeId),
+        level: ops[0].nodeLevel,
         ...clipToRange(diffDays(start, groupStart), diffDays(groupStart, groupEnd) + 1, length),
         bars: ops.map((op) => this.toBar(op, start, length)),
       };
@@ -165,6 +163,12 @@ export class GanttPage {
   });
 
   constructor() {
+    // "A component with everything under it" needs that component's product tree.
+    effect(() => {
+      const component = this.componentFilter();
+      const projectId = this.schedule().find((item) => item.nodeId === component)?.projectId;
+      if (projectId) untracked(() => void this.bom.loadProject(projectId).catch(() => undefined));
+    });
     effect(() => this.reports.watchSchedule({ projectId: this.projectFilter() || null }));
     inject(DestroyRef).onDestroy(() => this.reports.watchSchedule(null));
   }

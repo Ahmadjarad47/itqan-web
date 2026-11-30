@@ -1,0 +1,42 @@
+/* App-specific wiring for material.css (raad-poseidon). Maps the material onto this app's own class names. */
+
+/* the app tokens have no ink token; its primary is readable as text in both themes */
+:root{--primary-ink:var(--primary)}
+
+:root:root:root{
+  /* KPI tiles (app-stat-card): frosted, with a segmented tone bar along the bottom */
+  app-stat-card{border:0;border-radius:21px;padding:20px 22px 34px;background:var(--m-frost);backdrop-filter:blur(12px);box-shadow:var(--shadow-xs)}
+  app-stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+  app-stat-card::after{inset:auto 22px 16px 22px;width:auto;height:8px;border-radius:2px;opacity:.55;background:repeating-linear-gradient(90deg,var(--tone) 0 12px,transparent 12px 16px)}
+  app-stat-card .icon{border-radius:10px}
+  app-stat-card .value{font-size:30px;font-weight:600}
+  .kpi-button app-stat-card{height:100%}
+
+  /* letter spacing breaks the joined Arabic script */
+  .table th,.dropdown__head,.nav__title{letter-spacing:0}
+
+  /* a frosted card would trap a dialog opened from inside it */
+  .card:has(app-modal),.table-wrap:has(app-modal),.filterbar:has(app-modal){backdrop-filter:none}
+
+  /* the raised sidebar pill is light: its icon needs ink, not the gold used on the dark sidebar */
+  .nav__link.active app-icon{color:var(--primary-ink)}
+
+  /* fields keep the invalid state */
+  .input.ng-invalid.ng-touched,.select.ng-invalid.ng-touched,.textarea.ng-invalid.ng-touched{border-color:var(--danger)}
+
+  /* a table inside a card needs no second glass layer; wide tables still scroll sideways */
+  .table-wrap{overflow-x:auto}
+  .card .table-wrap{background:transparent;backdrop-filter:none;box-shadow:none;border-radius:0;padding:0 10px 6px}
+
+  /* menus, dialogs and toasts */
+  .dropdown--wide{width:360px}
+  app-modal .panel{border-radius:21px}
+  app-modal .panel.panel--drawer{border-radius:0;border-start-end-radius:21px;border-end-end-radius:21px}
+  .toast{border-inline-start:4px solid var(--tone)}
+
+  /* cards that signal a state with their border */
+  .card.decision.decision--missing{box-shadow:0 0 0 2px var(--warning),0 0 0 6px var(--warning-soft)}
+}
+
+/* dark theme: recolor the logo (the component's own :host-context rule never matches) */
+:root[data-theme='dark'] app-logo.logo--color{--logo-primary:#5a9b8f;--logo-secondary:#d8ccab}

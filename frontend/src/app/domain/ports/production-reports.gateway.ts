@@ -50,6 +50,7 @@ export const UNIT_COUNT_KEYS: Record<SerialUnitStatus, keyof HierarchyUnitCounts
 export interface ScheduleItem {
   readonly operationId: EntityId;
   readonly nodeId: EntityId;
+  readonly nodeLevel: number;
   readonly nodeCode: string;
   readonly nodeName: string;
   readonly projectId: EntityId;

@@ -54,11 +54,11 @@ export class ProjectSetupUseCase {
     return true;
   }
 
-  /** Clears what hangs on the removed components in the stores that are not connected to the server yet and reads the purchases again. */
+  /** Drops from the screen what hung on the removed components; the server removed or detached it. */
   private async cleanUp(removed: readonly EntityId[]): Promise<void> {
     this.routing.removeForNodes(removed);
     this.tasks.removeForNodes(removed);
-    await this.purchases.load().catch(() => undefined);
+    this.purchases.changedElsewhere();
   }
 
   /** False when the server refuses (for example a project already in production). */

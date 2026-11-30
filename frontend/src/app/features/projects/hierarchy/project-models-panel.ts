@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { ProgramStore, ProjectModelStore } from '@application/state/program.store';
 import { ProjectStore } from '@application/state/project.store';
@@ -196,6 +196,11 @@ export class ProjectModelsPanel {
   protected readonly count = signal(1);
 
   protected readonly canManage = computed(() => this.auth.can('projects.manage'));
+
+  private readonly loadModels = effect(() => {
+    const id = this.projectId();
+    untracked(() => void this.models$.loadProject(id).catch((error: Error) => this.toast.error('تعذّر تحميل الموديلات', error.message)));
+  });
   protected readonly project = computed(() => this.projects.find(this.projectId()));
   protected readonly program = computed(() => this.programs.find(this.project()?.programId));
   protected readonly company = computed(() => this.programs.company().code);

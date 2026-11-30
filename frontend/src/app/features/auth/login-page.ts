@@ -65,7 +65,7 @@ export class LoginPage {
         await this.router.navigateByUrl('/change-password');
         return;
       }
-      await this.data.load();
+      this.data.reset();
       await this.router.navigateByUrl(firstAllowedLink(this.auth));
     } catch (error) {
       this.error.set(error instanceof ApiError ? error.message : 'تعذّر تسجيل الدخول.');

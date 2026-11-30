@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthorizationService } from '@application/auth/authorization.service';
+import { PurchaseStore } from '@application/state/purchase.store';
 import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { BomStore } from '@application/state/bom.store';
 import { CanDirective } from '@core/auth/can.directive';
@@ -16,7 +18,6 @@ import { BomDiagram } from '../bom-diagram/bom-diagram';
 import { NodeActions } from '../shared/node-actions';
 import { ProjectModelsPanel } from '../hierarchy/project-models-panel';
 import { NodeTasksDialog } from '../shared/node-tasks-dialog';
-import { EmployeeStore } from '@application/state/organization.store';
 
 const CLICK_DELAY_MS = 230;
 
@@ -48,7 +49,8 @@ export class BomExplorerPage {
   private readonly projects = inject(ProjectStore);
   protected readonly bom = inject(BomStore);
   protected readonly insights = inject(ProjectInsightsQuery);
-  protected readonly employees = inject(EmployeeStore);
+  private readonly purchases = inject(PurchaseStore);
+  private readonly auth = inject(AuthorizationService);
 
   /** Route param and query param bound through component input binding. */
   readonly projectId = input.required<EntityId>();
@@ -80,11 +82,19 @@ export class BomExplorerPage {
     return term ? items.filter((n) => n.name.includes(term) || n.code.toLowerCase().includes(term.toLowerCase())) : items;
   });
 
-  protected readonly currentCost = computed(() => this.insights.costByNode().get(this.currentId()));
-  protected readonly currentProgress = computed(() => this.insights.progressByNode().get(this.currentId()) ?? 0);
+  protected readonly currentCost = computed(() => this.insights.nodes().get(this.currentId()));
+  protected readonly currentProgress = computed(() => this.currentCost()?.progress ?? null);
   protected readonly lotSize = computed(() => this.insights.lotSize(this.currentId()));
 
   constructor() {
+    this.insights.watch(() => this.projectId());
+    // The components' menus link to their purchase requests.
+    effect(() => {
+      const id = this.projectId();
+      untracked(() => {
+        if (this.auth.can('procurement.view')) void this.purchases.loadForProject(id).catch(() => undefined);
+      });
+    });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.clickTimer));
   }
 

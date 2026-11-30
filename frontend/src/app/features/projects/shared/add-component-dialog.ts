@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, output, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { EmployeePicker } from './employee-picker';
 import { BomStore } from '@application/state/bom.store';
-import { EmployeeStore } from '@application/state/organization.store';
 import { ToastService } from '@core/feedback/toast.service';
 import { BomNode, Discipline, DISCIPLINES, DISCIPLINE_KEYS, EntityId, levelTitle, Unit, UNIT_LABELS } from '@domain/models';
 import { Icon } from '@shared/ui/icon/icon';
@@ -10,7 +11,7 @@ import { FormDraft } from '@shared/ui/form-draft/form-draft';
 
 @Component({
   selector: 'app-add-component-dialog',
-  imports: [ReactiveFormsModule, FormDraft, Modal, Icon],
+  imports: [ReactiveFormsModule, FormDraft, Modal, Icon, EmployeePicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal [(open)]="open" title="إضافة مكون فرعي" [subtitle]="subtitle()" width="600px">
@@ -29,12 +30,13 @@ import { FormDraft } from '@shared/ui/form-draft/form-draft';
         </label>
         <label class="field">
           <span class="field__label">الشخص المعني بالعنصر</span>
-          <select class="select" formControlName="ownerId">
-            <option value="">— غير محدد —</option>
-            @for (e of employees.activeUsers(); track e.id) {
-              <option [value]="e.id">{{ e.name }} — {{ e.title }}</option>
-            }
-          </select>
+          @if (open()) {
+            <app-employee-picker
+              [value]="ownerId()"
+              [valueName]="ownerId() === parent()?.ownerId ? (parent()?.ownerName ?? null) : null"
+              (picked)="form.controls.ownerId.setValue($event?.id ?? '')"
+            />
+          }
         </label>
         <label class="field">
           <span class="field__label">رمز الجزء (فريد)</span>
@@ -71,7 +73,6 @@ export class AddComponentDialog {
   private readonly bom = inject(BomStore);
   private readonly toast = inject(ToastService);
   private readonly fb = inject(NonNullableFormBuilder);
-  protected readonly employees = inject(EmployeeStore);
 
   readonly open = model(false);
   readonly parentId = input.required<EntityId>();
@@ -96,6 +97,8 @@ export class AddComponentDialog {
     unit: ['pcs' as Unit],
     description: [''],
   });
+
+  protected readonly ownerId = toSignal(this.form.controls.ownerId.valueChanges, { initialValue: this.form.controls.ownerId.value });
 
   constructor() {
     // Reset once per opening: later edits of the parent must not wipe what the user typed.

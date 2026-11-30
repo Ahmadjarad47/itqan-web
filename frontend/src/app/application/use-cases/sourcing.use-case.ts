@@ -21,10 +21,11 @@ export class SourcingUseCase {
   async decide(nodeId: EntityId, decision: SourcingDecision | null): Promise<SourcingOutcome> {
     const node = this.bom.find(nodeId);
     if (!node) return { decision: null };
+    await this.purchases.loadForNode(nodeId).catch(() => undefined);
     const before = this.purchases.byNode().get(nodeId);
     this.bom.update(nodeId, { decision });
     await this.bom.settled();
-    await this.purchases.load().catch(() => undefined);
+    await this.purchases.loadForNode(nodeId).catch(() => undefined);
     const after = this.purchases.byNode().get(nodeId);
     if (decision === 'buy') return after && !before ? { decision, createdPurchase: after } : { decision, keptPurchase: after ?? before };
     return after ? { decision, keptPurchase: after } : { decision };

@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
-import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { BomStore } from '@application/state/bom.store';
 import { InventoryStore } from '@application/state/inventory.store';
+import { REPORT_REFRESH_DELAY_MS } from '@application/state/inventory-reports.store';
+import { OverviewStore } from '@application/state/overview.store';
+import { PurchaseStore } from '@application/state/purchase.store';
+import { ReportsRevision } from '@application/state/reports-revision';
 import { ProjectStore } from '@application/state/project.store';
-import { ToastService } from '@core/feedback/toast.service';
-import { BomNode, EntityId, UNIT_LABELS } from '@domain/models';
-import { CostLine, nextExpanded } from '@domain/rules';
+import { EntityId, UNIT_LABELS } from '@domain/models';
+import { NodeCosting } from '@domain/ports/overview.gateway';
+import { nextExpanded } from '@domain/rules';
 import { parseNumber } from '@shared/forms/parse-number';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
@@ -16,11 +19,8 @@ import { PageHeader } from '@shared/ui/page-header/page-header';
 import { StatCard } from '@shared/ui/stat-card/stat-card';
 
 interface CostRow {
-  readonly line: CostLine;
-  readonly node: BomNode;
-  readonly depth: number;
+  readonly node: NodeCosting;
   readonly hasChildren: boolean;
-  readonly share: number;
 }
 
 @Component({
@@ -32,11 +32,9 @@ interface CostRow {
 })
 export class CostingPage {
   private readonly router = inject(Router);
-  private readonly insights = inject(ProjectInsightsQuery);
+  private readonly overview = inject(OverviewStore);
   private readonly bom = inject(BomStore);
   protected readonly projects = inject(ProjectStore);
-  protected readonly inventory = inject(InventoryStore);
-  private readonly toast = inject(ToastService);
 
   /** Selected project from the `project` query parameter. */
   readonly project = input<EntityId>();
@@ -46,73 +44,96 @@ export class CostingPage {
   protected readonly unitLabels = UNIT_LABELS;
   protected readonly selectedId = computed(() => this.project() ?? this.projects.sorted()[0]?.id ?? '');
   protected readonly selected = computed(() => this.projects.find(this.selectedId()));
-  protected readonly root = computed(() => this.insights.costByProject().get(this.selectedId()));
+
+  /** This screen's own calculation: what-if prices are sent with it and saved nowhere. */
+  protected readonly report = this.overview.simulation();
+  /** What-if unit costs by material; another project starts without them. */
+  protected readonly prices = linkedSignal<string, ReadonlyMap<EntityId, number>>({
+    source: () => this.selectedId(),
+    computation: () => new Map<EntityId, number>(),
+  });
+  protected readonly simulating = computed(() => this.prices().size > 0);
+
+  protected readonly data = computed(() => {
+    const data = this.report.data();
+    return data?.projectId === this.selectedId() ? data : undefined;
+  });
+  protected readonly root = computed(() => this.data()?.nodes[0]);
+  private readonly childrenOf = computed(() => {
+    const map = new Map<EntityId, NodeCosting[]>();
+    for (const node of this.data()?.nodes ?? []) {
+      if (node.parentId) map.set(node.parentId, [...(map.get(node.parentId) ?? []), node]);
+    }
+    return map;
+  });
 
   /** What the user opened survives live changes of the data (only the nodes that no longer exist are dropped); another project starts over. */
-  protected readonly expanded = linkedSignal<{ rootId: EntityId | null; tree: ReturnType<BomStore['tree']>; root: CostLine | undefined }, ReadonlySet<EntityId>>({
-    source: () => ({ rootId: this.root()?.nodeId ?? null, tree: this.bom.tree(), root: this.root() }),
-    computation: ({ rootId, tree, root }, previous) =>
+  protected readonly expanded = linkedSignal<{ rootId: EntityId | null; ids: ReadonlySet<EntityId>; top: readonly EntityId[] }, ReadonlySet<EntityId>>({
+    source: () => {
+      const root = this.root();
+      return {
+        rootId: root?.nodeId ?? null,
+        ids: new Set(this.data()?.nodes.map((n) => n.nodeId)),
+        top: root ? [root.nodeId, ...(this.childrenOf().get(root.nodeId) ?? []).map((n) => n.nodeId)] : [],
+      };
+    },
+    computation: ({ rootId, ids, top }, previous) =>
       nextExpanded(
         rootId,
         previous && { root: previous.source.rootId, expanded: previous.value },
-        (id) => !!tree.node(id),
-        () => (root ? new Set([root.nodeId, ...root.children.map((child) => child.nodeId)]) : new Set<EntityId>()),
+        (id) => ids.has(id),
+        () => new Set<EntityId>(top),
       ),
   });
 
   protected readonly rows = computed<CostRow[]>(() => {
-    const root = this.root();
-    if (!root) return [];
     const rows: CostRow[] = [];
-    const visit = (line: CostLine, depth: number) => {
-      const node = this.bom.find(line.nodeId);
-      if (!node) return;
-      rows.push({
-        line,
-        node,
-        depth,
-        hasChildren: line.children.length > 0,
-        share: root.unitCost ? (line.extendedCost * this.bom.tree().quantityPerEndProduct(line.nodeId)) / line.quantity / root.unitCost : 0,
-      });
-      if (this.expanded().has(line.nodeId)) line.children.forEach((child) => visit(child, depth + 1));
+    const visit = (node: NodeCosting) => {
+      const children = this.childrenOf().get(node.nodeId) ?? [];
+      rows.push({ node, hasChildren: children.length > 0 });
+      if (this.expanded().has(node.nodeId)) children.forEach(visit);
     };
-    visit(root, 0);
-    return rows;
-  });
-
-  /** Totals per end product, split into material and processing cost across all levels. */
-  protected readonly structure = computed(() => {
     const root = this.root();
-    if (!root) return { material: 0, operations: 0 };
-    let material = 0;
-    let operations = 0;
-    const tree = this.bom.tree();
-    const visit = (line: CostLine) => {
-      const factor = tree.quantityPerEndProduct(line.nodeId);
-      material += line.ownMaterial * factor;
-      operations += line.operationCost * factor;
-      line.children.forEach(visit);
-    };
-    visit(root);
-    return { material, operations };
+    if (root) visit(root);
+    return rows;
   });
 
   protected readonly mainComponents = computed(() => {
     const root = this.root();
-    if (!root) return [];
-    const max = Math.max(1, ...root.children.map((c) => c.extendedCost));
-    return root.children.map((line) => ({ line, node: this.bom.find(line.nodeId)!, ratio: line.extendedCost / max }));
+    const items = root ? (this.childrenOf().get(root.nodeId) ?? []) : [];
+    const max = Math.max(1, ...items.map((c) => c.extendedCost ?? 0));
+    return items.map((node) => ({ node, ratio: (node.extendedCost ?? 0) / max }));
   });
 
-  /** Raw materials used anywhere in the selected project, for what-if price changes. */
-  protected readonly projectMaterials = computed(() => {
-    const ids = new Set<EntityId>();
-    for (const node of this.bom.all()) {
-      if (node.projectId !== this.selectedId()) continue;
-      node.materials.forEach((m) => ids.add(m.materialId));
-    }
-    return this.inventory.all().filter((m) => ids.has(m.id));
-  });
+  constructor() {
+    this.report.attach();
+    inject(DestroyRef).onDestroy(() => this.report.detach());
+
+    const revisions = [inject(ReportsRevision).value, inject(InventoryStore).revision, inject(PurchaseStore).revision];
+    let shown = '';
+    // Read at once for another project; after a pause for typed prices and for changes to the data.
+    effect((onCleanup) => {
+      const projectId = this.selectedId();
+      const prices = [...this.prices()].map(([materialId, unitCost]) => ({ materialId, unitCost }));
+      revisions.forEach((revision) => revision());
+      if (!projectId) return;
+      const wait = projectId === shown ? REPORT_REFRESH_DELAY_MS : 0;
+      const timer = setTimeout(() => {
+        shown = projectId;
+        void this.report.load({ projectId, prices });
+      }, wait);
+      onCleanup(() => clearTimeout(timer));
+    });
+    // The tree itself is needed to save a purchase price from the table.
+    effect(() => {
+      const id = this.selectedId();
+      if (id) untracked(() => void this.bom.loadProject(id).catch(() => undefined));
+    });
+  }
+
+  protected percent(part: number | null, whole: number | null): number | null {
+    return part === null || !whole ? null : (part / whole) * 100;
+  }
 
   protected selectProject(id: string): void {
     void this.router.navigate([], { queryParams: { project: id } });
@@ -128,8 +149,7 @@ export class CostingPage {
   }
 
   protected expandAll(): void {
-    const root = this.root();
-    if (root) this.expanded.set(new Set([root.nodeId, ...this.bom.tree().descendants(root.nodeId).map((n) => n.id)]));
+    this.expanded.set(new Set(this.data()?.nodes.map((n) => n.nodeId)));
   }
 
   protected collapseAll(): void {
@@ -137,30 +157,24 @@ export class CostingPage {
     if (root) this.expanded.set(new Set([root.nodeId]));
   }
 
-  protected readonly resetting = signal(false);
-
-  /** Drops the what-if prices: the cards are read again, so each unit cost is the one the server derives from its movements. */
-  protected async resetFromServer(): Promise<void> {
-    this.resetting.set(true);
-    try {
-      await Promise.all(this.projectMaterials().map((m) => this.inventory.refresh(m.id)));
-      this.toast.info('أُعيدت الأسعار من الخادم');
-    } catch (error) {
-      this.toast.error('تعذّرت إعادة الأسعار', error instanceof Error ? error.message : undefined);
-    } finally {
-      this.resetting.set(false);
-    }
+  /** Drops the what-if prices: the calculation uses the saved unit costs again. */
+  protected resetPrices(): void {
+    this.prices.set(new Map());
   }
 
   protected setMaterialPrice(id: EntityId, raw: string): void {
     const unitCost = parseNumber(raw);
-    if (unitCost !== null) this.inventory.update(id, { unitCost });
+    if (unitCost !== null) this.prices.update((current) => new Map(current).set(id, unitCost));
   }
 
   /** An emptied field clears the price; an invalid number keeps the stored one. */
-  protected setBuyPrice(id: EntityId, input: HTMLInputElement): void {
-    const price = parseNumber(input.value);
-    if (price !== null || input.value === '') this.bom.update(id, { purchaseUnitPrice: price });
-    input.value = String(this.bom.find(id)?.purchaseUnitPrice ?? '');
+  protected async setBuyPrice(row: NodeCosting, input: HTMLInputElement): Promise<void> {
+    const raw = input.value;
+    const price = parseNumber(raw);
+    if (price === null && raw !== '') {
+      input.value = String(row.purchaseUnitPrice ?? '');
+      return;
+    }
+    if (await this.bom.ensure(row.nodeId)) this.bom.update(row.nodeId, { purchaseUnitPrice: price });
   }
 }

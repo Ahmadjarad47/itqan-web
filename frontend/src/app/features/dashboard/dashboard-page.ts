@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DashboardQuery } from '@application/queries/dashboard.query';
+import { BomStore } from '@application/state/bom.store';
 import { SessionStore } from '@application/state/session.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { PROJECT_STATUS_LABELS } from '@domain/models';
@@ -20,7 +21,16 @@ import { StatCard } from '@shared/ui/stat-card/stat-card';
 })
 export class DashboardPage {
   protected readonly dashboard = inject(DashboardQuery);
-  protected readonly unavailable = 'غير متاح على هذا الحجم من البيانات';
+  protected readonly bom = inject(BomStore);
   protected readonly session = inject(SessionStore);
   protected readonly statusLabels = PROJECT_STATUS_LABELS;
+
+  constructor() {
+    this.dashboard.watch();
+    // The shown projects' top components are read when not held, for their pictures.
+    effect(() => {
+      const shown = this.dashboard.projectCards();
+      untracked(() => shown.filter((card) => card.project.rootImageId).forEach((card) => void this.bom.ensure(card.project.rootNodeId)));
+    });
+  }
 }

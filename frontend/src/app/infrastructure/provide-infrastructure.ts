@@ -3,6 +3,8 @@ import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angul
 import { AttachmentGateway } from '@domain/ports/attachment.gateway';
 import { AuthGateway } from '@domain/ports/auth.gateway';
 import { InventoryReportsGateway } from '@domain/ports/inventory-reports.gateway';
+import { OverviewGateway } from '@domain/ports/overview.gateway';
+import { HttpOverviewGateway } from './http/overview/overview.gateway';
 import { LiveGateway } from '@domain/ports/live.gateway';
 import { HttpInventoryReportsGateway } from './http/inventory/inventory-reports.gateway';
 import { SignalRLiveGateway } from './live/signalr-live.gateway';
@@ -62,6 +64,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: LiveGateway, useExisting: SignalRLiveGateway },
     { provide: ProductionReportsGateway, useExisting: HttpProductionReportsGateway },
     { provide: InventoryReportsGateway, useExisting: HttpInventoryReportsGateway },
+    { provide: OverviewGateway, useExisting: HttpOverviewGateway },
     { provide: AttachmentGateway, useExisting: HttpAttachmentGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },

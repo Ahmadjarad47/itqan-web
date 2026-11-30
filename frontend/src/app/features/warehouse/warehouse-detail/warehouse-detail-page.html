@@ -19,10 +19,10 @@
 
   @let s = summary();
   <section class="kpis">
-    <app-stat-card label="العناصر الموجودة" [value]="s?.items ?? 0" icon="package" [hint]="'يشمل المستودعات التابعة'" />
-    <app-stat-card label="قيمة المخزون" [value]="((s?.value ?? 0) | money: true)" icon="coins" tone="accent" />
-    <app-stat-card label="دخول (30 يوم)" [value]="s?.inCount ?? 0" icon="download" tone="success" [hint]="'كمية ' + ((s?.inQuantity ?? 0) | num)" />
-    <app-stat-card label="خروج (30 يوم)" [value]="s?.outCount ?? 0" icon="upload" tone="info" [hint]="'كمية ' + ((s?.outQuantity ?? 0) | num)" />
+    <app-stat-card label="العناصر الموجودة" [value]="s?.items ?? '—'" icon="package" [hint]="'يشمل المستودعات التابعة'" />
+    <app-stat-card label="قيمة المخزون" [value]="(s?.value | money: true)" icon="coins" tone="accent" />
+    <app-stat-card label="دخول (30 يوم)" [value]="s?.inCount ?? '—'" icon="download" tone="success" [hint]="'كمية ' + (s?.inQuantity | num)" />
+    <app-stat-card label="خروج (30 يوم)" [value]="s?.outCount ?? '—'" icon="upload" tone="info" [hint]="'كمية ' + (s?.outQuantity | num)" />
   </section>
 
   <section class="card info-card">
@@ -125,7 +125,13 @@
               <div class="shelf">
                 <span class="shelf__code">{{ sh.code }}</span>
                 <span class="shelf__name">{{ sh.name || 'بدون وصف' }}</span>
-                <span class="subtle">{{ st?.items ?? 0 }} عنصر · {{ (st?.quantity ?? 0) | num }} وحدة</span>
+                <span class="subtle">
+                  @if (usageKnown()) {
+                    {{ st?.items ?? 0 }} عنصر · {{ (st?.quantity ?? 0) | num }} وحدة
+                  } @else {
+                    — تعذّرت قراءة محتوى الرف أو لم تكتمل
+                  }
+                </span>
                 <div class="shelf__actions" *appCan="'warehouses.manage'">
                   <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل" (click)="openShelf(sh)"><app-icon name="edit" [size]="14" /></button>
                   <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="removeShelf(sh)"><app-icon name="trash" [size]="14" /></button>

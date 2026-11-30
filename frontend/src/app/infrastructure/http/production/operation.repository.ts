@@ -4,7 +4,7 @@ import { OperationDraft, OperationRepository } from '@domain/ports/repositories'
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { HttpRepository, ifMatch } from '../http-repository';
-import { firstOf, MAX_ROUTED_NODES } from '../load-limits';
+
 
 interface OperationDto {
   id: string;
@@ -42,9 +42,6 @@ interface OperationDto {
   customFields?: Record<string, CustomFieldValue> | null;
 }
 
-interface PoolDto {
-  items: { nodeId: string; operationCount: number }[];
-}
 
 const PLANNING = [
   'sequence', 'name', 'description', 'location', 'workstationId', 'departmentId', 'companyHourlyRate', 'subcontractor', 'externalUnitCost',
@@ -118,13 +115,6 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
       inputs: op.inputs.map((i) => ({ kind: i.kind, refId: i.refId, quantity: i.quantity })),
       consumables: op.consumables.map((c) => ({ materialId: c.materialId, quantity: c.quantity })),
     };
-  }
-
-  /** Operations are listed per component; the pool names the components that have a route. */
-  override async getAll(): Promise<RoutingOperation[]> {
-    const pool = await firstValueFrom(this.http.get<PoolDto>(`${API_BASE}/production/pool`));
-    const nodes = pool.items.filter((item) => item.operationCount > 0).map((item) => item.nodeId);
-    return (await Promise.all(firstOf(this.coverage, 'operations', nodes, MAX_ROUTED_NODES).map((id) => this.forNode(id)))).flat();
   }
 
   async forNode(nodeId: EntityId): Promise<RoutingOperation[]> {

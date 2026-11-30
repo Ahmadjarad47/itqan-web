@@ -42,8 +42,8 @@
     @if (owner(); as o) {
       <div class="card__owner" [title]="'الشخص المعني: ' + o"><app-icon name="user-check" [size]="12" /> {{ o }}</div>
     }
-    <div class="card__progress" [title]="progress() + '%'">
-      <span [style.width.%]="progress()"></span>
+    <div class="card__progress" [title]="progress() === null ? '—' : progress() + '%'">
+      <span [style.width.%]="progress() ?? 0"></span>
     </div>
     @if (children().length) {
       <button type="button" class="toggle" [attr.aria-expanded]="expanded()" [attr.aria-label]="expanded() ? 'طي الفروع' : 'إظهار الفروع'" (click)="toggle($event)">

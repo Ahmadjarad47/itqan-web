@@ -26,7 +26,7 @@
         }
         <div class="focus__facts">
           <div><span>القسم</span><strong><app-icon [name]="icon(node)" [size]="14" /> {{ discipline(node) }}</strong></div>
-          <div><span>الشخص المعني</span><strong><app-icon name="user-check" [size]="14" /> {{ employees.find(node.ownerId)?.name ?? '—' }}</strong></div>
+          <div><span>الشخص المعني</span><strong><app-icon name="user-check" [size]="14" /> {{ node.ownerName ?? '—' }}</strong></div>
           <div><span>الكمية في الأصل</span><strong class="num">× {{ node.quantity | num }} {{ unitLabels[node.unit] }}</strong></div>
           <div><span>المطلوب للطلبية</span><strong class="num">{{ lotSize() | num }} {{ unitLabels[node.unit] }}</strong></div>
           <div><span>تكلفة الوحدة التراكمية</span><strong class="num">{{ currentCost()?.unitCost | money }}</strong></div>
@@ -39,7 +39,11 @@
         </div>
       </div>
       <div class="focus__progress">
-        <app-progress-ring [value]="currentProgress()" [size]="104" [stroke]="3" />
+        @if (currentProgress() === null) {
+          <strong class="num" title="لم تُحمَّل نسبة الإنجاز بعد">—</strong>
+        } @else {
+          <app-progress-ring [value]="currentProgress()!" [size]="104" [stroke]="3" />
+        }
         <span>نسبة الإنجاز التراكمية</span>
       </div>
     </section>
@@ -106,10 +110,12 @@
                 <span class="leaf">أدنى مستوى</span>
               }
             </div>
-            <app-progress-bar [value]="insights.progressByNode().get(child.id) ?? 0" [height]="5" />
+            @if (insights.nodes().get(child.id); as figures) {
+              <app-progress-bar [value]="figures.progress" [height]="5" />
+            }
             <div class="bom-card__foot">
               <span class="subtle">تكلفة الوحدة</span>
-              <strong class="num">{{ insights.costByNode().get(child.id)?.unitCost | money }}</strong>
+              <strong class="num">{{ insights.nodes().get(child.id)?.unitCost | money }}</strong>
             </div>
             <app-node-actions class="bom-card__actions" variant="strip" [node]="child" (tasks)="showTasks($event)" (dblclick)="$event.stopPropagation()" />
           </div>

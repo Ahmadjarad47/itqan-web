@@ -8,6 +8,7 @@ interface DepartmentDto {
   name: string;
   icon: string;
   version: number;
+  employeeCount?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -15,7 +16,7 @@ export class HttpDepartmentRepository extends HttpRepository<Department, Departm
   protected readonly path = '/departments';
 
   protected fromDto(dto: DepartmentDto): Department {
-    return { id: dto.id, name: dto.name, icon: dto.icon, version: dto.version };
+    return { id: dto.id, name: dto.name, icon: dto.icon, version: dto.version, employeeCount: dto.employeeCount };
   }
 
   protected toCreate(draft: Omit<Department, 'id' | 'version'>): unknown {

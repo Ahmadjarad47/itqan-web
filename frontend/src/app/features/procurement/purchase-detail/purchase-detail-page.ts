@@ -104,6 +104,19 @@ export class PurchaseDetailPage {
     untracked(() => void this.suppliers.ensureMany(ids));
   });
 
+  /** The request's component and project, for their names. */
+  private readonly nameComponent = effect(() => {
+    const request = this.request();
+    const nodeId = request?.nodeId;
+    const projectId = request?.projectId;
+    untracked(() => {
+      if (this.auth.can('projects.view')) {
+        void this.bom.ensure(nodeId);
+        void this.projects.ensure(projectId);
+      }
+    });
+  });
+
   private readonly fileRevision = inject(AttachmentStore).revision;
   private readonly loadFull = effect(() => {
     const id = this.requestId();

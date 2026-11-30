@@ -9,10 +9,10 @@
 
 @let k = kpis();
 <section class="kpis">
-  <app-stat-card label="مهام مفتوحة" [value]="k.open" icon="inbox" />
-  <app-stat-card label="نشطة الآن" [value]="k.active" icon="play" tone="success" />
-  <app-stat-card label="متأخرة" [value]="k.overdue" icon="clock" [tone]="k.overdue ? 'danger' : 'success'" />
-  <app-stat-card label="مُعادة للمراجعة" [value]="k.returned" icon="undo" [tone]="k.returned ? 'warning' : 'info'" />
+  <app-stat-card label="مهام مفتوحة" [value]="k.open ?? '—'" icon="inbox" />
+  <app-stat-card label="نشطة الآن" [value]="k.active ?? '—'" icon="play" tone="success" />
+  <app-stat-card label="متأخرة" [value]="k.overdue ?? '—'" icon="clock" [tone]="k.overdue ? 'danger' : k.overdue === 0 ? 'success' : 'primary'" />
+  <app-stat-card label="مُعادة للمراجعة" [value]="k.returned ?? '—'" icon="undo" [tone]="k.returned ? 'warning' : 'info'" />
 </section>
 
 <div class="layout">

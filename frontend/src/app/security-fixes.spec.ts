@@ -4,8 +4,6 @@ import { signal } from '@angular/core';
 import { BomNode, Me } from '@domain/models';
 import { AuthGateway } from '@domain/ports/auth.gateway';
 import { BomTree, MAX_BOM_DEPTH } from '@domain/rules/bom-tree';
-import { flattenCostLines, rollUpCost } from '@domain/rules/cost-rollup';
-import { rollUpProgress } from '@domain/rules/progress';
 import { csvField, toCsv } from '@features/warehouse/shared/csv';
 import { clipToRange } from '@features/production/gantt/gantt-page';
 import { clearAllDrafts, setDraftOwner, withoutSecrets } from '@shared/ui/form-draft/form-draft';
@@ -139,29 +137,10 @@ describe('F4 — Gantt bars are cut to the drawn range', () => {
 });
 
 describe('F5 — BOM walks stop at the depth limit and on loops', () => {
-  const context = (tree: BomTree) => ({
-    tree,
-    operationsByNode: new Map(),
-    materials: new Map(),
-    workstations: new Map(),
-    productionQuantity: 1,
-  });
-
-  it('rolls up a chain far deeper than the limit without overflowing the stack', () => {
+  it('walks a chain far deeper than the limit without overflowing the stack', () => {
     const tree = new BomTree(chain(20_000));
-    const line = rollUpCost('n0', context(tree));
-    expect(flattenCostLines(line).length).toBe(MAX_BOM_DEPTH + 1);
     expect(tree.level('n20000')).toBe(MAX_BOM_DEPTH);
     expect(tree.descendants('n0').length).toBe(MAX_BOM_DEPTH);
-    // Progress stops at bought parts by design, so walk a chain of made parts.
-    const made = new BomTree(chain(20_000).map((n) => ({ ...n, decision: 'make' as const })));
-    const progress = rollUpProgress('n0', { tree: made, operationsByNode: new Map(), purchaseProgressByNode: new Map(), productionQuantity: 1 });
-    expect(progress.size).toBe(MAX_BOM_DEPTH + 1);
-  });
-
-  it('keeps the normal roll-up of a shallow tree', () => {
-    const nodes = [node('r', null), node('a', 'r', { decision: 'buy', purchaseUnitPrice: 5, quantity: 2 }), node('b', 'r', { decision: 'buy', purchaseUnitPrice: 3 })];
-    expect(rollUpCost('r', context(new BomTree(nodes))).unitCost).toBe(13);
   });
 
   it('ends on a parent loop instead of hanging', () => {
@@ -169,6 +148,5 @@ describe('F5 — BOM walks stop at the depth limit and on loops', () => {
     const tree = new BomTree(nodes);
     expect(tree.path('x').length).toBe(2);
     expect(tree.descendants('x').map((n) => n.id)).toEqual(['y']);
-    expect(flattenCostLines(rollUpCost('x', context(tree))).length).toBe(2);
   });
 });

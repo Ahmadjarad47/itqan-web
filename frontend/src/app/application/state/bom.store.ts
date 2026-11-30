@@ -80,10 +80,28 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
     return attachments ? { ...full, attachments } : full;
   }
 
-  /** Brings in a project's tree when it is not among those read at start-up. Components already held are left as they are. */
+  /** The projects whose trees screens have opened. */
+  private readonly openedProjects = new Set<EntityId>();
+
+  /** Brings in a project's tree. Components already held are left as they are. */
   async loadProject(projectId: EntityId): Promise<void> {
     const nodes = await (this.repository as BomNodeRepository).forProject(projectId);
+    this.openedProjects.add(projectId);
     this.remember(nodes.filter((node) => !this.find(node.id)));
+  }
+
+  /** Trees are never read all together: loading again re-reads the opened ones. */
+  protected override async fetchAll(): Promise<BomNode[]> {
+    const repository = this.repository as BomNodeRepository;
+    const trees = await Promise.all([...this.openedProjects].map((id) => repository.forProject(id)));
+    this.shown.clear(); // the fresh records carry no picture yet
+    return trees.flat();
+  }
+
+  override reset(): void {
+    this.openedProjects.clear();
+    this.shown.clear();
+    super.reset();
   }
 
   /** Suggests a hierarchical code such as ATL-2.3.1 for a new child. */

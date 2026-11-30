@@ -17,7 +17,7 @@ import {
   RoutingOperation,
   UNIT_LABELS,
 } from '@domain/models';
-import { diffDays, operationUnitCost } from '@domain/rules';
+import { diffDays } from '@domain/rules';
 import { DepartmentStore } from '@application/state/organization.store';
 import { NumberRules, parseNumber } from '@shared/forms/parse-number';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
@@ -65,9 +65,7 @@ export class OperationForm {
   protected readonly reworkTo = signal<number | null>(null);
 
   protected readonly lot = computed(() => this.insights.lotSize(this.operation().nodeId));
-  protected readonly cost = computed(() =>
-    operationUnitCost(this.operation(), this.workstations.find(this.operation().workstationId), this.inventory.byId(), this.lot()),
-  );
+  protected readonly cost = computed(() => this.insights.operations().get(this.operation().id));
   protected readonly siblings = computed(() => this.routing.forNode(this.operation().nodeId));
 
   /** Candidate inputs per kind: sub-components (any level below), other operation outputs. */

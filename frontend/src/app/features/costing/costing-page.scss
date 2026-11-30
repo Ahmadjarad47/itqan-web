@@ -133,6 +133,18 @@
   }
 }
 
+.cost-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--warning);
+  background: var(--warning-soft);
+  font-size: 13px;
+}
+
 .materials {
   display: flex;
   flex-direction: column;

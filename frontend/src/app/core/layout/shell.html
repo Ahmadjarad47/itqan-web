@@ -62,15 +62,15 @@
       <div class="menu-anchor">
         <button type="button" class="btn btn--ghost btn--icon bell" aria-label="الإشعارات" (click)="toggleMenu($event, 'notifications')">
           <app-icon name="bell" />
-          @if (notifications.items().length) {
-            <span class="bell__count num">{{ notifications.items().length }}</span>
+          @if (notifications.total()) {
+            <span class="bell__count num">{{ notifications.total() > 99 ? '99+' : notifications.total() }}</span>
           }
         </button>
         @if (menu() === 'notifications') {
           <div class="dropdown dropdown--wide" animate.enter="dropdown-enter" animate.leave="leave-fade" (click)="$event.stopPropagation()">
             <div class="dropdown__head">
               <strong>الإشعارات</strong>
-              <span class="badge badge--primary num">{{ notifications.items().length }}</span>
+              <span class="badge badge--primary num">{{ notifications.total() }}</span>
             </div>
             <div class="dropdown__list">
               @for (item of notifications.items(); track item.id) {
@@ -82,7 +82,7 @@
                   </span>
                 </a>
               } @empty {
-                <p class="dropdown__empty">لا توجد إشعارات جديدة</p>
+                <p class="dropdown__empty">{{ notifications.failed() ? 'تعذّر تحميل الإشعارات' : 'لا توجد إشعارات جديدة' }}</p>
               }
             </div>
           </div>
@@ -117,7 +117,7 @@
           @for (gap of coverage.gaps(); track gap.resource) {
             <strong>{{ gapLabel(gap.resource) }} <span class="num">{{ gap.loaded }}</span> من <span class="num">{{ gap.total }}</span></strong>@if (!$last) {، }
           }.
-          البحث والمجاميع والتكاليف المحسوبة من هذه القوائم لا تشمل الباقي.
+          البحث والاختيار من هذه القوائم لا يشملان الباقي.
         </span>
       </div>
     }

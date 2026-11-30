@@ -29,6 +29,8 @@ export interface BomNode extends Entity, HasCustomFields {
   readonly discipline: Discipline;
   /** Person responsible for the component (engineer / owner of the item). */
   readonly ownerId: EntityId | null;
+  /** The owner's name as the server sends it with the component. */
+  readonly ownerName?: string | null;
   /** Usage quantity inside the parent (multiplier). */
   readonly quantity: number;
   readonly unit: Unit;

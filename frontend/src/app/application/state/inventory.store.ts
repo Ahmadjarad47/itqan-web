@@ -93,14 +93,9 @@ export class InventoryStore extends RemoteEntityStore<Material, MaterialDraft> {
     return material;
   }
 
-  /** The unit cost comes from the movement history; editing it here is a what-if on screen only (costing simulation). */
-  update(id: EntityId, changes: Partial<Omit<Material, 'id' | 'stock' | 'locations' | 'version'>>): void {
-    const { unitCost, ...saved } = changes;
-    if (unitCost !== undefined) {
-      const current = this.find(id);
-      if (current) this.replaceLocal(id, { ...current, unitCost });
-    }
-    if (Object.keys(saved).length) this.edit(id, saved);
+  /** The unit cost is not editable: the server derives it from the movement history. */
+  update(id: EntityId, changes: Partial<Omit<Material, 'id' | 'stock' | 'locations' | 'version' | 'unitCost'>>): void {
+    if (Object.keys(changes).length) this.edit(id, changes);
   }
 
   /** Reads the card's specification files (when its screen opens). */

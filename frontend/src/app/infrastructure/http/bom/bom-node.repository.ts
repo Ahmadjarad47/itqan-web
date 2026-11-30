@@ -3,8 +3,8 @@ import { BomNode, CustomFieldValue, Discipline, EntityId, MaterialAssignment, So
 import { BomNodeDraft, BomNodeRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
-import { HttpRepository, ifMatch, PagedDto } from '../http-repository';
-import { firstOf, MAX_PROJECTS } from '../load-limits';
+import { HttpRepository, ifMatch } from '../http-repository';
+
 
 /** Fields both the tree list and the full component carry. The list leaves out description, materials and custom fields. */
 interface NodeDto {
@@ -16,6 +16,7 @@ interface NodeDto {
   description?: string;
   discipline: Discipline;
   ownerId: string | null;
+  ownerName?: string | null;
   quantity: number;
   unit: Unit;
   decision: SourcingDecision | null;
@@ -47,6 +48,7 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
       description: dto.description ?? '',
       discipline: dto.discipline,
       ownerId: dto.ownerId,
+      ownerName: dto.ownerName ?? null,
       quantity: dto.quantity,
       unit: dto.unit,
       image: null,
@@ -89,16 +91,6 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
     const tree = await firstValueFrom(this.http.get<TreeDto>(`${API_BASE}/projects/${projectId}/tree`));
     this.projectOfTree = tree.projectId;
     return tree.nodes.map((node) => this.fromDto({ ...node, projectId: tree.projectId }));
-  }
-
-  /** Every project's tree (one call per project; the tree comes back flat, depth first). */
-  override async getAll(): Promise<BomNode[]> {
-    const projects = await firstValueFrom(this.http.get<PagedDto<{ id: string }>>(`${API_BASE}/projects?page=1&pageSize=200`));
-    const trees = await Promise.all(firstOf(this.coverage, 'bom', projects.items, MAX_PROJECTS, projects.total).map((p) => firstValueFrom(this.http.get<TreeDto>(`${API_BASE}/projects/${p.id}/tree`))));
-    return trees.flatMap((tree) => {
-      this.projectOfTree = tree.projectId;
-      return tree.nodes.map((node) => this.fromDto({ ...node, projectId: tree.projectId }));
-    });
   }
 
   override async create(draft: BomNodeDraft): Promise<BomNode> {

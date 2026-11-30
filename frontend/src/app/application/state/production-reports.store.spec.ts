@@ -8,6 +8,7 @@ const emptyPool = (all = 0): PoolReport => ({ counts: { all, unplanned: 0, runni
 const bar = (id: string): ScheduleItem => ({
   operationId: id,
   nodeId: 'n1',
+  nodeLevel: 1,
   nodeCode: '1.1',
   nodeName: 'Frame',
   projectId: 'p1',

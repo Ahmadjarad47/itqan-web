@@ -1,4 +1,4 @@
-import { EntityId, IsoDate, ProjectStatus } from '../models';
+import { Discipline, EntityId, IsoDate, ProjectStatus } from '../models';
 
 /** Which projects the cards show: '' all of them, 'none' those under no program, else one program. */
 export interface ProjectCardFilter {
@@ -20,6 +20,10 @@ export interface ProjectCard {
   readonly mainComponents: number;
   readonly models: number;
   readonly units: number;
+  /** Components of the whole tree. */
+  readonly components: number;
+  readonly rootImageId: EntityId | null;
+  readonly rootDiscipline: Discipline | null;
   readonly progress: number;
   /** Null when the signed-in employee may not see costs. */
   readonly unitCost: number | null;

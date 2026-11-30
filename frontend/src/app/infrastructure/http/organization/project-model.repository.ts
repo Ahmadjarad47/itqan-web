@@ -3,8 +3,7 @@ import { EntityId, ProjectModel, SerialUnit, SerialUnitStatus } from '@domain/mo
 import { ProjectModelDraft, ProjectModelRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
-import { HttpRepository, ifMatch, PagedDto } from '../http-repository';
-import { firstOf, MAX_PROJECTS } from '../load-limits';
+import { HttpRepository, ifMatch } from '../http-repository';
 
 interface UnitDto {
   id: string;
@@ -48,11 +47,10 @@ export class HttpProjectModelRepository extends HttpRepository<ProjectModel, Mod
     return { code: entity.code, name: entity.name, description: entity.description };
   }
 
-  /** Models are listed per project, so the list reads every project's models. */
-  override async getAll(): Promise<ProjectModel[]> {
-    const projects = await firstValueFrom(this.http.get<PagedDto<{ id: string }>>(`${API_BASE}/projects?page=1&pageSize=200`));
-    const lists = await Promise.all(firstOf(this.coverage, 'models', projects.items, MAX_PROJECTS, projects.total).map((p) => firstValueFrom(this.http.get<ModelDto[]>(`${API_BASE}/projects/${p.id}/models`))));
-    return lists.flat().map((dto) => this.fromDto(dto));
+  /** Models are listed per project. */
+  async forProject(projectId: EntityId): Promise<ProjectModel[]> {
+    const list = await firstValueFrom(this.http.get<ModelDto[]>(`${API_BASE}/projects/${projectId}/models`));
+    return list.map((dto) => this.fromDto(dto));
   }
 
   override async create(draft: ProjectModelDraft): Promise<ProjectModel> {

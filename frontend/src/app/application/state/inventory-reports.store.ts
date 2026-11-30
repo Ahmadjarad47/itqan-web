@@ -36,6 +36,8 @@ export class Report<P, T> {
   constructor(
     private readonly fetch: (params: P) => Promise<T>,
     private readonly fail: (message: string) => void,
+    /** What the answer is about: while it stays the same, the previous answer is shown during a new read. */
+    private readonly subject: (params: P) => string = (params) => JSON.stringify(params ?? null),
   ) {}
 
   /** True while a screen uses this report. */
@@ -44,7 +46,7 @@ export class Report<P, T> {
   }
 
   async load(params: P): Promise<void> {
-    const key = JSON.stringify(params ?? null);
+    const key = this.subject(params);
     // Other parameters (another warehouse or period): do not show the previous answer meanwhile.
     if (key !== this.key) this.data.set(undefined);
     this.key = key;

@@ -9,10 +9,10 @@
 
 @let t = totals();
 <section class="kpis">
-  <app-stat-card label="مكونات للتصنيع" [value]="t.components" icon="factory" />
-  <app-stat-card label="عمليات مخططة" [value]="t.operations" icon="route" tone="accent" />
+  <app-stat-card label="مكونات للتصنيع" [value]="t.components ?? '—'" icon="factory" />
+  <app-stat-card label="عمليات مخططة" [value]="t.operations ?? '—'" icon="route" tone="accent" />
   <app-stat-card label="ساعات العمل المخططة" [value]="(t.hours | num)" icon="clock" tone="info" />
-  <app-stat-card label="عمليات خارجية (مقاول فرعي)" [value]="t.external" icon="external" tone="success" />
+  <app-stat-card label="عمليات خارجية (مقاول فرعي)" [value]="t.external ?? '—'" icon="external" tone="success" />
 </section>
 
 <section class="card">

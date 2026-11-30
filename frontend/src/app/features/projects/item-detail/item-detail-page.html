@@ -40,7 +40,11 @@
       </div>
     </div>
     <div class="hero__ring">
-      <app-progress-ring [value]="progress()" [size]="96" [stroke]="3" />
+      @if (progress() === null) {
+        <strong class="num" title="لم تُحمَّل نسبة الإنجاز بعد">—</strong>
+      } @else {
+        <app-progress-ring [value]="progress()!" [size]="96" [stroke]="3" />
+      }
       <span>الإنجاز التراكمي</span>
     </div>
   </header>
@@ -73,12 +77,15 @@
           </label>
           <label class="field">
             <span class="field__label">الشخص المعني بالعنصر</span>
-            <select class="select" (change)="update({ ownerId: $any($event.target).value || null })">
-              <option value="">— غير محدد —</option>
-              @for (e of employees.activeUsers(); track e.id) {
-                <option [value]="e.id" [selected]="e.id === item.ownerId">{{ e.name }} — {{ e.title }}</option>
-              }
-            </select>
+            @if (canEdit()) {
+              <app-employee-picker
+                [value]="item.ownerId ?? ''"
+                [valueName]="item.ownerName ?? null"
+                (picked)="update({ ownerId: $event?.id ?? null, ownerName: $event?.name ?? null })"
+              />
+            } @else {
+              <input class="input" disabled [value]="item.ownerName ?? '— غير محدد —'" />
+            }
           </label>
           <label class="field">
             <span class="field__label">كمية الاستخدام (Multiplier)</span>

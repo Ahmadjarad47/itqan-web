@@ -63,7 +63,7 @@ export class LiveUpdates {
     await this.gateway.connect(
       (message) => this.apply(message),
       () => {
-        void this.state.load();
+        void this.state.reload();
         this.reports.bump();
       },
     );

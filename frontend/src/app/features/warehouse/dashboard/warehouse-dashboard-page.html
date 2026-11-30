@@ -17,7 +17,7 @@
   <app-stat-card label="قيمة المخزون" [value]="(t.value | money: true)" icon="coins" tone="accent" [hint]="t.items + ' عنصر لديه رصيد'" />
   <app-stat-card label="حركات الدخول (30 يوم)" [value]="t.inCount" icon="download" tone="success" [hint]="t.awaitingReceipt + ' طلب توريد بانتظار الاستلام'" />
   <app-stat-card label="حركات الخروج (30 يوم)" [value]="t.outCount" icon="upload" tone="info" [hint]="t.openRequisitions + ' طلب احتياج مفتوح'" />
-  <app-stat-card label="تنبيهات" [value]="alertCounts().all" icon="bell" [tone]="alertCounts().danger ? 'danger' : alertCounts().warning ? 'warning' : 'success'" />
+  <app-stat-card label="تنبيهات" [value]="known() ? alertCounts().all : missing()" icon="bell" [tone]="alertCounts().danger ? 'danger' : alertCounts().warning ? 'warning' : known() ? 'success' : 'primary'" />
 </section>
 
 <div class="layout">
@@ -47,9 +47,9 @@
               ><app-icon name="plus" [size]="14" /> فرعي</button>
             </div>
             <div class="site__stats">
-              <div><span>العناصر</span><strong class="num">{{ c.summary.items }}</strong></div>
+              <div><span>العناصر</span><strong class="num">{{ known() ? c.summary.items : missing() }}</strong></div>
               <div><span>الرفوف</span><strong class="num">{{ c.warehouse.shelves.length }}</strong></div>
-              <div><span>القيمة</span><strong class="num">{{ c.summary.value | money: true }}</strong></div>
+              <div><span>القيمة</span><strong class="num">{{ (known() ? c.summary.value : null) | money: true }}</strong></div>
               @if (c.children) {
                 <div><span>فرعية</span><strong class="num">{{ c.children }}</strong></div>
               }
@@ -58,12 +58,12 @@
               <div class="flow">
                 <span class="flow__label"><app-icon name="download" [size]="12" /> دخول</span>
                 <span class="flow__bar flow__bar--in"><span [style.width.%]="c.inRatio"></span></span>
-                <span class="num">{{ c.summary.inCount }}</span>
+                <span class="num">{{ known() ? c.summary.inCount : missing() }}</span>
               </div>
               <div class="flow">
                 <span class="flow__label"><app-icon name="upload" [size]="12" /> خروج</span>
                 <span class="flow__bar flow__bar--out"><span [style.width.%]="c.outRatio"></span></span>
-                <span class="num">{{ c.summary.outCount }}</span>
+                <span class="num">{{ known() ? c.summary.outCount : missing() }}</span>
               </div>
             </div>
           </article>

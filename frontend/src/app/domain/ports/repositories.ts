@@ -227,6 +227,10 @@ export abstract class PurchaseRepository extends RemoteRepository<PurchaseReques
   abstract search(filter: PurchaseListFilter, page: number, pageSize: number): Promise<PurchaseListPage>;
   /** The request of one component, in full (none or one). */
   abstract forNode(nodeId: EntityId): Promise<PurchaseRequest[]>;
+  /** The newest requests of one project's components (at most one page of 200). */
+  abstract forProject(projectId: EntityId): Promise<PurchaseRequest[]>;
+  /** The newest requests delivered and not yet received into the warehouse (at most one page of 200). */
+  abstract awaitingReceipt(): Promise<PurchaseRequest[]>;
   /** Figures over every request. */
   abstract summary(): Promise<PurchaseSummary>;
   abstract setStage(purchase: PurchaseRequest, key: PurchaseStageKey, change: PurchaseStageChange): Promise<PurchaseRequest>;
@@ -334,6 +338,7 @@ export interface ProjectModelDraft {
 }
 
 export abstract class ProjectModelRepository extends RemoteRepository<ProjectModel, ProjectModelDraft> {
+  abstract forProject(projectId: EntityId): Promise<ProjectModel[]>;
   abstract addUnits(model: ProjectModel, count: number): Promise<ProjectModel>;
   abstract updateUnit(model: ProjectModel, unitId: EntityId, status: SerialUnitStatus, note: string): Promise<ProjectModel>;
   abstract removeUnit(model: ProjectModel, unitId: EntityId): Promise<ProjectModel>;

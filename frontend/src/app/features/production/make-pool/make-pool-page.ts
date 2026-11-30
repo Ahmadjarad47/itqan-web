@@ -64,10 +64,10 @@ export class MakePoolPage {
     const unfiltered = this.projectFilter() ? this.reports.poolTotals.data() : this.reports.pool.data();
     const totals = unfiltered?.totals;
     return {
-      components: totals?.components ?? 0,
-      operations: totals?.operations ?? 0,
-      hours: totals?.plannedHours ?? 0,
-      external: totals?.externalOperations ?? 0,
+      components: totals?.components ?? null,
+      operations: totals?.operations ?? null,
+      hours: totals?.plannedHours ?? null,
+      external: totals?.externalOperations ?? null,
     };
   });
 

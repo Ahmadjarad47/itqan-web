@@ -31,7 +31,9 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              "src/styles/material.css",
+              "src/styles/material-app.css"
             ]
           },
           "configurations": {

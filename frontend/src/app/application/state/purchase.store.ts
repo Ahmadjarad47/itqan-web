@@ -43,9 +43,22 @@ export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDr
     return (this.repository as PurchaseRepository).search(filter, page, pageSize);
   }
 
-  /** Reads the component's request when it is not among those read at start-up. */
+  /** Reads the component's request. */
   async loadForNode(nodeId: EntityId): Promise<void> {
     this.remember(await (this.repository as PurchaseRepository).forNode(nodeId));
+  }
+
+  /** Something outside this store changed requests on the server: the open lists and figures are read again. */
+  changedElsewhere(): void {
+    this.revision.update((n) => n + 1);
+  }
+
+  async loadForProject(projectId: EntityId): Promise<void> {
+    this.remember(await (this.repository as PurchaseRepository).forProject(projectId));
+  }
+
+  async loadAwaitingReceipt(): Promise<void> {
+    this.remember(await (this.repository as PurchaseRepository).awaitingReceipt());
   }
 
   summary(): Promise<PurchaseSummary> {

@@ -1,8 +1,6 @@
 import { BomNode, CustomFieldDefinition, formatCustomValue, Material, missingRequiredFields, PurchaseRequest, RoutingOperation, Workstation } from '../models';
 import { BomTree } from './bom-tree';
-import { operationUnitCost, rollUpCost } from './cost-rollup';
 import { evaluateMcdm } from './mcdm';
-import { rollUpProgress } from './progress';
 import { canToggleStage, createPurchaseStages, currentStageIndex, etaDelayDays, isContactOverdue, researchDays } from './purchase-flow';
 
 const node = (id: string, parentId: string | null, extra: Partial<BomNode> = {}): BomNode => ({
@@ -93,60 +91,6 @@ describe('BomTree', () => {
     expect(tree.level('c')).toBe(3);
     expect(tree.quantityPerEndProduct('c')).toBe(24);
     expect(tree.path('c').map((n) => n.id)).toEqual(['root', 'a', 'b', 'c']);
-  });
-});
-
-describe('rollUpCost', () => {
-  const nodes = [
-    node('root', null),
-    node('frame', 'root', { quantity: 2, materials: [{ materialId: 'm', quantity: 5 }] }),
-    node('bolt', 'root', { quantity: 10, decision: 'buy', purchaseUnitPrice: 1.5 }),
-  ];
-  const context = (materialCost = 2) => ({
-    tree: new BomTree(nodes),
-    operationsByNode: new Map([['frame', [op('frame')]]]),
-    materials: new Map([['m', { ...steel, unitCost: materialCost }]]),
-    workstations: new Map([['ws', workstation]]),
-    productionQuantity: 1,
-  });
-
-  it('aggregates material and operation costs bottom-up', () => {
-    // frame: 5 kg × 2 = 10 material; op: setup 60/60×60 / lot(2) = 30 + run 30/60×60 = 30 → 60.
-    const root = rollUpCost('root', context());
-    const frame = root.children.find((c) => c.nodeId === 'frame')!;
-    expect(frame.unitCost).toBe(70);
-    expect(frame.extendedCost).toBe(140);
-    expect(root.unitCost).toBe(140 + 15);
-  });
-
-  it('costs labour according to where the operation is executed', () => {
-    const materials = new Map([['m', steel]]);
-    // Factory floor: setup 60′ at 60/h over a lot of 2 = 30, plus run 30′ = 30.
-    expect(operationUnitCost(op('x'), workstation, materials, 2).labor).toBe(60);
-    // Inside the company: planned hours × hourly rate, spread over the lot.
-    expect(operationUnitCost(op('x', { location: 'company', plannedHours: 4, companyHourlyRate: 20 }), workstation, materials, 2).labor).toBe(40);
-    // Subcontractor: no internal labour, only the external unit cost.
-    const external = operationUnitCost(op('x', { location: 'external', externalUnitCost: 12 }), workstation, materials, 2);
-    expect(external.labor).toBe(0);
-    expect(external.subcontract).toBe(12);
-  });
-
-  it('propagates a raw material price change up to level 0', () => {
-    expect(rollUpCost('root', context(3)).unitCost - rollUpCost('root', context(2)).unitCost).toBe(10);
-  });
-});
-
-describe('rollUpProgress', () => {
-  it('reflects operation progress on the component and then on its parents', () => {
-    const tree = new BomTree([node('root', null), node('a', 'root'), node('b', 'root', { decision: 'buy' })]);
-    const progress = rollUpProgress('root', {
-      tree,
-      operationsByNode: new Map([['a', [op('a', { progressPercent: 80 })]]]),
-      purchaseProgressByNode: new Map([['b', 40]]),
-      productionQuantity: 1,
-    });
-    expect(progress.get('a')).toBe(80);
-    expect(progress.get('root')).toBe(60);
   });
 });
 

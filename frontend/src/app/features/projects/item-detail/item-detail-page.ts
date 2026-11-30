@@ -9,7 +9,7 @@ import { InventoryStore } from '@application/state/inventory.store';
 import { ProjectStore } from '@application/state/project.store';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { RoutingStore } from '@application/state/routing.store';
-import { EmployeeStore } from '@application/state/organization.store';
+import { EmployeePicker } from '../shared/employee-picker';
 import { WarehouseStore } from '@application/state/warehouse.store';
 import { ProjectSetupUseCase } from '@application/use-cases/project-setup.use-case';
 import { SourcingUseCase } from '@application/use-cases/sourcing.use-case';
@@ -55,6 +55,7 @@ const FILE_SECTIONS: readonly { kind: AttachmentKind; icon: string; hint: string
 @Component({
   selector: 'app-item-detail-page',
   imports: [
+    EmployeePicker,
     RouterLink,
     Icon,
     ProductVisual,
@@ -93,7 +94,6 @@ export class ItemDetailPage {
     const names = [...new Set(material.locations.map((l) => this.warehouses.find(l.warehouseId)?.name).filter(Boolean))];
     return names.join('، ') || '—';
   }
-  protected readonly employees = inject(EmployeeStore);
   protected readonly insights = inject(ProjectInsightsQuery);
 
   readonly projectId = input.required<EntityId>();
@@ -122,8 +122,8 @@ export class ItemDetailPage {
   protected readonly level = computed(() => Math.max(0, this.path().length - 1));
   protected readonly levelTitle = computed(() => levelTitle(this.level()));
   protected readonly children = computed(() => this.bom.tree().children(this.nodeId()));
-  protected readonly cost = computed(() => this.insights.costByNode().get(this.nodeId()));
-  protected readonly progress = computed(() => this.insights.progressByNode().get(this.nodeId()) ?? 0);
+  protected readonly cost = computed(() => this.insights.nodes().get(this.nodeId()));
+  protected readonly progress = computed(() => this.cost()?.progress ?? null);
   protected readonly lotSize = computed(() => this.insights.lotSize(this.nodeId()));
   protected readonly operations = computed(() => this.routing.forNode(this.nodeId()));
   protected readonly purchase = computed(() => this.purchases.byNode().get(this.nodeId()));
@@ -135,7 +135,7 @@ export class ItemDetailPage {
   protected readonly assignedMaterials = computed(() =>
     (this.node()?.materials ?? []).map((item) => {
       const material = this.inventory.find(item.materialId);
-      return { item, material, total: item.quantity * (material?.unitCost ?? 0) };
+      return { item, material, total: material ? item.quantity * material.unitCost : null };
     }),
   );
 
@@ -150,6 +150,21 @@ export class ItemDetailPage {
     this.fileRevision();
     untracked(() => void this.bom.refresh(id));
   });
+
+  /** The component's route, purchase request and material cards may be outside what was read at start-up. */
+  private readonly loadRelated = effect(() => {
+    const id = this.nodeId();
+    const materials = this.node()?.materials.map((m) => m.materialId) ?? [];
+    untracked(() => {
+      if (this.auth.can('production.view')) void this.routing.reloadNode(id).catch(() => undefined);
+      if (this.auth.can('procurement.view')) void this.purchases.loadForNode(id).catch(() => undefined);
+      for (const material of materials) void this.inventory.ensure(material);
+    });
+  });
+
+  constructor() {
+    this.insights.watch(() => this.projectId());
+  }
 
   protected filesOf(kind: AttachmentKind): readonly Attachment[] {
     return this.node()?.attachments.filter((a) => a.kind === kind) ?? [];

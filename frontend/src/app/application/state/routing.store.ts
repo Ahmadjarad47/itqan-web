@@ -64,10 +64,24 @@ export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationD
     return this.command(id, changes, (latest) => this.repository.updateFields(latest, changes));
   }
 
-  /** A quality rejection reopens other operations of the route on the server: read the route again. */
+  /** The components whose routes screens have read. */
+  private readonly openedNodes = new Set<EntityId>();
+
+  /** Routes are never read all together: loading again re-reads the opened ones. */
+  protected override async fetchAll(): Promise<RoutingOperation[]> {
+    return (await Promise.all([...this.openedNodes].map((id) => this.repository.forNode(id)))).flat();
+  }
+
+  override reset(): void {
+    this.openedNodes.clear();
+    super.reset();
+  }
+
+  /** Reads one component's route (also after a quality rejection, which reopens other operations on the server). */
   async reloadNode(nodeId: EntityId): Promise<void> {
     await this.settled();
     const fresh = await this.repository.forNode(nodeId);
+    this.openedNodes.add(nodeId);
     this.state.update((items) => [...items.filter((op) => op.nodeId !== nodeId), ...fresh.map((op) => this.normalize(op))]);
     this.reportsChanged();
   }

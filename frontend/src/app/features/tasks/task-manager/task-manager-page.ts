@@ -100,10 +100,10 @@ export class TaskManagerPage {
   protected readonly kpis = computed(() => {
     const counts = this.counts();
     return {
-      open: counts ? counts.all - counts.completed : 0,
-      active: counts?.active ?? 0,
-      overdue: counts?.overdue ?? 0,
-      returned: counts?.rejected ?? 0,
+      open: counts ? counts.all - counts.completed : null,
+      active: counts?.active ?? null,
+      overdue: counts?.overdue ?? null,
+      returned: counts?.rejected ?? null,
     };
   });
 

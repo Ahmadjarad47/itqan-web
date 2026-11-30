@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, outpu
 import { RouterLink } from '@angular/router';
 import { ProductionReportsStore } from '@application/state/production-reports.store';
 import { ProgramStore, ProjectModelStore } from '@application/state/program.store';
+import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, SERIAL_STATUS_LABELS, SerialUnit } from '@domain/models';
 import { HierarchyProject } from '@domain/ports/production-reports.gateway';
 import { Icon } from '@shared/ui/icon/icon';
@@ -69,6 +70,9 @@ interface ProgramBranch {
                                           <small>{{ m.name }}</small>
                                         </div>
                                         @let units = unitsOf(m.id);
+                                        @if (!units.length) {
+                                          <button type="button" class="btn btn--ghost btn--sm" (click)="showUnits(p.id)">الأرقام التسلسلية</button>
+                                        }
                                         @if (units.length) {
                                           <ul class="units">
                                             @for (u of units; track u.id) {
@@ -319,6 +323,7 @@ export class HierarchyChart {
   protected readonly programs = inject(ProgramStore);
   protected readonly reports = inject(ProductionReportsStore);
   private readonly models = inject(ProjectModelStore);
+  private readonly toast = inject(ToastService);
 
   readonly editCompany = output<void>();
   readonly programSelected = output<EntityId>();
@@ -340,6 +345,11 @@ export class HierarchyChart {
   constructor() {
     this.reports.watchHierarchy(true);
     inject(DestroyRef).onDestroy(() => this.reports.watchHierarchy(false));
+  }
+
+  /** Reads the models of one project, with their serials. */
+  protected showUnits(projectId: EntityId): void {
+    void this.models.loadProject(projectId).catch(() => this.toast.error('تعذّر تحميل الأرقام التسلسلية'));
   }
 
   /** The serial numbers of a model: the report only counts units per status, so the serials are read from the loaded model. */

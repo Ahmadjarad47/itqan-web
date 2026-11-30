@@ -1,13 +1,6 @@
-import { computed, inject, Injectable } from '@angular/core';
-import { AuthorizationService } from '../auth/authorization.service';
-import { etaDelayDays, isStageDone, todayIso, unreadMessages } from '@domain/rules';
-import { TaskViewQuery } from './task-view.query';
-import { BomStore } from '../state/bom.store';
-import { InventoryStore } from '../state/inventory.store';
-import { PurchaseStore } from '../state/purchase.store';
-import { RoutingStore } from '../state/routing.store';
-import { SessionStore } from '../state/session.store';
-import { TaskStore } from '../state/task.store';
+import { computed, DestroyRef, inject, Injectable } from '@angular/core';
+import { NotificationKind } from '@domain/ports/overview.gateway';
+import { OverviewStore } from '../state/overview.store';
 
 export interface AppNotification {
   readonly id: string;
@@ -18,119 +11,50 @@ export interface AppNotification {
   readonly link: string;
 }
 
-/** Role-aware alerts derived from live state (no backend push required). */
+/** Overdue dates pass without any change being saved, so the bell is also read again on its own. */
+export const NOTIFICATIONS_POLL_MS = 60_000;
+
+const LOOKS: Record<NotificationKind, Pick<AppNotification, 'icon' | 'tone'> & { link: (targetId: string) => string }> = {
+  'task-new': { icon: 'clipboard', tone: 'info', link: () => '/tasks/mine' },
+  'chat-mine': { icon: 'message', tone: 'info', link: () => '/tasks/mine' },
+  'chat-managed': { icon: 'message', tone: 'info', link: () => '/tasks/manage' },
+  'task-rejected': { icon: 'undo', tone: 'warning', link: () => '/tasks/manage' },
+  'purchase-quality': { icon: 'shield', tone: 'danger', link: (id) => `/procurement/requests/${id}` },
+  'purchase-late': { icon: 'truck', tone: 'danger', link: (id) => `/procurement/requests/${id}` },
+  'operation-late': { icon: 'clock', tone: 'warning', link: (id) => `/production/routing/${id}` },
+  'stock-low': { icon: 'warehouse', tone: 'warning', link: (id) => `/warehouse/items/${id}` },
+};
+
+/** The bell: what needs the signed-in employee, found by the server among everything they may see. */
 @Injectable({ providedIn: 'root' })
 export class NotificationsQuery {
-  private readonly session = inject(SessionStore);
-  private readonly auth = inject(AuthorizationService);
-  private readonly tasks = inject(TaskStore);
-  private readonly purchases = inject(PurchaseStore);
-  private readonly routing = inject(RoutingStore);
-  private readonly inventory = inject(InventoryStore);
-  private readonly bom = inject(BomStore);
-  private readonly taskViews = inject(TaskViewQuery);
+  private readonly report = inject(OverviewStore).notifications;
 
-  readonly items = computed<AppNotification[]>(() => {
-    const today = todayIso();
+  /** The first alerts of each kind. */
+  readonly items = computed<AppNotification[]>(() =>
+    (this.report.data()?.items ?? []).map((n) => ({
+      id: `${n.kind}-${n.id}`,
+      icon: LOOKS[n.kind].icon,
+      tone: LOOKS[n.kind].tone,
+      title: n.title,
+      text: n.text,
+      link: LOOKS[n.kind].link(n.targetId),
+    })),
+  );
 
-    const own: AppNotification[] = !this.auth.can('tasks.own')
-      ? []
-      : this.tasks
-        .forAssignee(this.session.userId())
-        .filter((task) => task.status === 'sent' && !task.seenByAssignee)
-        .map((task) => ({
-          id: `task-${task.id}`,
-          icon: 'clipboard',
-          tone: 'info',
-          title: `مهمة جديدة ${task.number}`,
-          text: `${this.taskViews.view(task).title} — ${this.taskViews.view(task).context}`,
-          link: '/tasks/mine',
-        }));
+  /** Every alert, including the ones the list leaves out. */
+  readonly total = computed(() => this.report.data()?.total ?? 0);
+  readonly failed = computed(() => !!this.report.error());
 
-    // Unread chat messages, for the assignee and for the manager who follows the task.
-    const userId = this.session.userId();
-    const chats: AppNotification[] = this.tasks
-      .active()
-      .filter((task) => task.assigneeId === userId || task.createdById === userId)
-      .map((task) => ({ task, unread: unreadMessages(task, userId) }))
-      .filter(({ unread }) => unread > 0)
-      .map(({ task, unread }) => ({
-        id: `chat-${task.id}`,
-        icon: 'message',
-        tone: 'info',
-        title: `${unread} رسائل جديدة — ${task.number}`,
-        text: task.messages.at(-1)?.text ?? '',
-        link: task.assigneeId === userId ? '/tasks/mine' : '/tasks/manage',
-      }));
-
-    const rejected: AppNotification[] = !this.auth.can('tasks.manage')
-      ? []
-      : this.tasks
-      .active()
-      .filter((task) => task.status === 'rejected')
-      .map((task) => ({
-        id: `rej-${task.id}`,
-        icon: 'undo',
-        tone: 'warning',
-        title: `مهمة مُعادة ${task.number}`,
-        text: task.rejectNote || 'أعاد الموظف المهمة للمراجعة',
-        link: '/tasks/manage',
-      }));
-
-    const canBuy = this.auth.can('procurement.view');
-    const delayedPurchases: AppNotification[] = !canBuy
-      ? []
-      : this.purchases
-      .all()
-      .filter((request) => etaDelayDays(request, today) > 0 && !isStageDone(request, 'delivered'))
-      .map((request) => ({
-        id: `eta-${request.id}`,
-        icon: 'truck',
-        tone: 'danger',
-        title: `تأخر توريد ${request.number}`,
-        text: `${request.title} — متأخر ${etaDelayDays(request, today)} يوم`,
-        link: `/procurement/requests/${request.id}`,
-      }));
-
-    const qcFailed: AppNotification[] = !canBuy
-      ? []
-      : this.purchases
-      .all()
-      .filter((request) => request.qualityResult === 'failed' && !isStageDone(request, 'warehouseReceipt'))
-      .map((request) => ({
-        id: `qc-${request.id}`,
-        icon: 'shield',
-        tone: 'danger',
-        title: `رفض جودة ${request.number}`,
-        text: request.correctiveAction || request.title,
-        link: `/procurement/requests/${request.id}`,
-      }));
-
-    const lateOps: AppNotification[] = !this.auth.can('production.view')
-      ? []
-      : this.routing
-      .all()
-      .filter((op) => !op.completed && op.latestFinish < today)
-      .map((op) => ({
-        id: `op-${op.id}`,
-        icon: 'clock',
-        tone: 'warning',
-        title: `عملية متأخرة: ${op.name}`,
-        text: this.bom.find(op.nodeId)?.name ?? '',
-        link: `/production/routing/${op.nodeId}`,
-      }));
-
-    const lowStock: AppNotification[] = !this.auth.can('inventory.view')
-      ? []
-      : this.inventory.lowStock().map((material) => ({
-      id: `stock-${material.id}`,
-      icon: 'warehouse',
-      tone: 'warning',
-      title: 'مخزون تحت الحد الأدنى',
-      text: material.name,
-      link: `/warehouse/items/${material.id}`,
-    }));
-
-    return [...own, ...chats, ...rejected, ...qcFailed, ...delayedPurchases, ...lateOps, ...lowStock];
-  });
+  /** The shell is open: reads the bell until it is destroyed. Call it in the constructor. */
+  watch(): void {
+    this.report.attach();
+    void this.report.load();
+    const timer = setInterval(() => void this.report.reload(), NOTIFICATIONS_POLL_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      this.report.detach();
+      this.report.clear();
+    });
+  }
 }

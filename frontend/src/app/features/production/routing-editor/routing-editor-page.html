@@ -24,7 +24,11 @@
       <div><dt>تكلفة العمليات / وحدة</dt><dd class="num">{{ s.cost | money }}</dd></div>
       <div><dt>عمليات خارجية</dt><dd class="num">{{ s.external }}</dd></div>
     </dl>
-    <app-progress-ring [value]="s.progress" [size]="84" [stroke]="3" />
+    @if (s.progress === null) {
+      <strong class="num">—</strong>
+    } @else {
+      <app-progress-ring [value]="s.progress" [size]="84" [stroke]="3" />
+    }
   </header>
 
   <section class="card">
@@ -91,7 +95,13 @@
               <td class="num">{{ row.op.plannedHours | num }} / {{ row.op.actualHours | num }}</td>
               <td class="num muted">{{ row.op.setupMinutes }}′ / {{ row.op.runMinutesPerUnit }}′</td>
               <td class="num"><strong>{{ row.cost | money }}</strong></td>
-              <td style="min-width: 130px"><app-progress-bar [value]="row.progress" /></td>
+              <td style="min-width: 130px">
+                @if (row.progress === null) {
+                  <span class="subtle">—</span>
+                } @else {
+                  <app-progress-bar [value]="row.progress" />
+                }
+              </td>
               <td>
                 <input type="checkbox" class="check" [disabled]="!canEdit()" [checked]="row.op.completed" (change)="toggleCompleted(row.op, $any($event.target).checked); $any($event.target).checked = row.op.completed" aria-label="تم التنفيذ" />
               </td>

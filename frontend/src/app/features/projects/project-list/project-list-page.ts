@@ -108,7 +108,7 @@ export class ProjectListPage {
       untracked(() => {
         for (const card of shown) {
           void this.projects.ensure(card.id);
-          void this.bom.ensure(card.rootNodeId);
+          if (card.rootImageId) void this.bom.ensure(card.rootNodeId);
         }
       });
     });

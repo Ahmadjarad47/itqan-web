@@ -105,8 +105,20 @@ export class HttpPurchaseRepository extends HttpRepository<PurchaseRequest, Purc
     return firstValueFrom(this.http.get<PurchaseListPage>(this.url(`?${params}`)));
   }
 
-  async forNode(nodeId: EntityId): Promise<PurchaseRequest[]> {
-    const result = await firstValueFrom(this.http.get<{ items: PurchaseDto[] }>(this.url(`?view=full&nodeId=${nodeId}`)));
+  forNode(nodeId: EntityId): Promise<PurchaseRequest[]> {
+    return this.fullPage(`nodeId=${nodeId}`);
+  }
+
+  forProject(projectId: EntityId): Promise<PurchaseRequest[]> {
+    return this.fullPage(`projectId=${projectId}&kind=component&pageSize=200`);
+  }
+
+  awaitingReceipt(): Promise<PurchaseRequest[]> {
+    return this.fullPage('state=awaiting-receipt&pageSize=200');
+  }
+
+  private async fullPage(query: string): Promise<PurchaseRequest[]> {
+    const result = await firstValueFrom(this.http.get<{ items: PurchaseDto[] }>(this.url(`?view=full&${query}`)));
     return result.items.map((dto) => this.fromDto(dto));
   }
 

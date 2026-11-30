@@ -21,7 +21,6 @@ import { PageHeader } from '@shared/ui/page-header/page-header';
 })
 export class DepartmentsPage {
   private readonly departments = inject(DepartmentStore);
-  private readonly employees = inject(EmployeeStore);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -32,12 +31,15 @@ export class DepartmentsPage {
   protected readonly saving = signal(false);
 
   protected readonly rows = computed(() => {
-    const counts = new Map<EntityId, number>();
-    for (const employee of this.employees.all()) counts.set(employee.departmentId, (counts.get(employee.departmentId) ?? 0) + 1);
     return [...this.departments.all()]
       .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
-      .map((department) => ({ department, employees: counts.get(department.id) ?? 0 }));
+      .map((department) => ({ department, employees: department.employeeCount ?? 0 }));
   });
+
+  constructor() {
+    // The counts move when employees do, so they are read again when the screen opens.
+    void this.departments.load().catch(() => undefined);
+  }
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { AuthorizationService } from '@application/auth/authorization.service';
 import { CardLedgers } from '@application/state/card-ledgers';
 import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { PagedQuery } from '@application/state/paged-query';
@@ -53,6 +54,7 @@ export class InboundPanel {
   private readonly toast = inject(ToastService);
   private readonly flows = inject(WarehouseUseCase);
   private readonly purchases = inject(PurchaseStore);
+  private readonly auth = inject(AuthorizationService);
   protected readonly inventory = inject(InventoryStore);
   protected readonly warehouses = inject(WarehouseStore);
   protected readonly suppliers = inject(SupplierStore);
@@ -182,6 +184,12 @@ export class InboundPanel {
     effect(() => {
       const item = this.itemId();
       untracked(() => this.ledgers.need(item));
+    });
+    effect(() => {
+      this.inventory.revision();
+      untracked(() => {
+        if (this.auth.can('procurement.view')) void this.purchases.loadAwaitingReceipt().catch(() => undefined);
+      });
     });
     let asked = 0;
     effect(() => {

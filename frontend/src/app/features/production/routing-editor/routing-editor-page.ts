@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { BomStore } from '@application/state/bom.store';
-import { InventoryStore } from '@application/state/inventory.store';
 import { ProjectStore } from '@application/state/project.store';
 import { RoutingStore, WorkstationStore } from '@application/state/routing.store';
 import { DepartmentStore } from '@application/state/organization.store';
@@ -12,7 +11,7 @@ import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, RoutingOperation, UNIT_LABELS } from '@domain/models';
-import { operationProgress, operationUnitCost, todayIso } from '@domain/rules';
+import { todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -31,7 +30,6 @@ import { OperationForm } from './operation-form';
 export class RoutingEditorPage {
   private readonly routing = inject(RoutingStore);
   private readonly production = inject(ProductionUseCase);
-  private readonly inventory = inject(InventoryStore);
   private readonly projects = inject(ProjectStore);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -59,8 +57,8 @@ export class RoutingEditorPage {
     this.routing.forNode(this.nodeId()).map((op) => ({
       op,
       workstation: this.workstations.find(op.workstationId),
-      cost: operationUnitCost(op, this.workstations.find(op.workstationId), this.inventory.byId(), this.lot()).total,
-      progress: operationProgress(op, this.lot()),
+      cost: this.insights.operations().get(op.id)?.unitCost ?? null,
+      progress: this.insights.operations().get(op.id)?.progress ?? null,
       late: !op.completed && op.latestFinish < this.today,
     })),
   );
@@ -70,10 +68,31 @@ export class RoutingEditorPage {
     return {
       planned: rows.reduce((s, r) => s + r.op.plannedHours, 0),
       actual: rows.reduce((s, r) => s + r.op.actualHours, 0),
-      cost: rows.reduce((s, r) => s + r.cost, 0),
-      progress: this.insights.progressByNode().get(this.nodeId()) ?? 0,
+      // The server's figure for the saved route: unknown until it is read, never a partial sum.
+      cost: this.insights.nodes().get(this.nodeId())?.operationCost ?? null,
+      progress: this.insights.nodes().get(this.nodeId())?.progress ?? null,
       external: rows.filter((r) => r.op.location === 'external').length,
     };
+  });
+
+  constructor() {
+    this.insights.watch(() => this.node()?.projectId);
+    // The component and its route may be outside what was read at start-up.
+    effect(() => {
+      const id = this.nodeId();
+      untracked(() => {
+        void this.bom.ensure(id);
+        void this.routing.reloadNode(id).catch((error: Error) => this.toast.error('تعذّر تحميل المسار', error.message));
+      });
+    });
+  }
+
+  /** The operation form offers the outputs of the sub-components' operations as inputs. */
+  private readonly childIds = computed(() => this.bom.tree().children(this.nodeId()).map((n) => n.id).join(','));
+  private readonly loadChildRoutes = effect(() => {
+    const ids = this.childIds();
+    if (!ids) return;
+    untracked(() => ids.split(',').forEach((id) => void this.routing.reloadNode(id).catch(() => undefined)));
   });
 
   protected edit(op: RoutingOperation): void {

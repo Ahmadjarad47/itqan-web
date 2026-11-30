@@ -1,12 +1,12 @@
 import { MovementTotals } from '@domain/ports/stock-movements';
-import { DataCoverage } from '@core/data/data-coverage';
 import { RequisitionCounts } from '@domain/ports/repositories';
 import { ChangeDetectionStrategy, Component, computed, inject, effect, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { InventoryStore } from '@application/state/inventory.store';
+import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { RequisitionStore } from '@application/state/warehouse.store';
-import { WarehouseUseCase } from '@application/use-cases/warehouse.use-case';
+
 import { addDays, todayIso } from '@domain/rules';
 import { MoneyPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
@@ -60,7 +60,6 @@ export class MovementsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly inventory = inject(InventoryStore);
   private readonly requisitions = inject(RequisitionStore);
-  private readonly flows = inject(WarehouseUseCase);
 
   private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
 
@@ -71,7 +70,8 @@ export class MovementsPage {
   /** The last 30 days' movements, added up by the server over the whole ledger. */
   private readonly recent = signal<MovementTotals | undefined>(undefined);
   private readonly requisitionCounts = signal<RequisitionCounts | undefined>(undefined);
-  private readonly coverage = inject(DataCoverage);
+  private readonly reports = inject(InventoryReportsStore);
+  private readonly awaitingReceipt = signal<number | undefined>(undefined);
 
   constructor() {
     let first = true;
@@ -83,6 +83,10 @@ export class MovementsPage {
           untracked(() => {
             this.inventory.movementTotals({ from: addDays(todayIso(), -30) }).then((t) => this.recent.set(t), () => this.recent.set(undefined));
             this.requisitions.serverCounts().then((c) => this.requisitionCounts.set(c), () => this.requisitionCounts.set(undefined));
+            this.reports.supplyRequests({ segment: 'awaiting' }, 1, 1).then(
+              (page) => this.awaitingReceipt.set(page.counts.awaiting),
+              () => this.awaitingReceipt.set(undefined),
+            );
           }),
         first ? 0 : 1000,
       );
@@ -99,8 +103,7 @@ export class MovementsPage {
       inValue: recent?.inValue ?? null,
       outCount: recent?.outCount ?? null,
       outValue: recent?.outValue ?? null,
-      // Counted from the purchase requests, which are not read whole yet: no figure rather than a wrong one.
-      awaiting: this.coverage.isPartial('purchases') ? null : this.flows.awaitingReceipt().length,
+      awaiting: this.awaitingReceipt() ?? null,
       requisitions: requisitions?.open ?? null,
       overdue: requisitions?.overdue ?? 0,
     };

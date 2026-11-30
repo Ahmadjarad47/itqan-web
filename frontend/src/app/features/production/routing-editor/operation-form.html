@@ -3,10 +3,10 @@
 <fieldset class="guard stack-sm" [disabled]="readonly()">
 
 <div class="cost-strip">
-  <div><span>العمالة</span><strong class="num">{{ cost().labor | money }}</strong></div>
-  <div><span>المستهلكات</span><strong class="num">{{ cost().consumables | money }}</strong></div>
-  <div><span>المقاول الفرعي</span><strong class="num">{{ cost().subcontract | money }}</strong></div>
-  <div class="total"><span>تكلفة العملية / وحدة</span><strong class="num">{{ cost().total | money }}</strong></div>
+  <div><span>العمالة</span><strong class="num">{{ cost()?.labour | money }}</strong></div>
+  <div><span>المستهلكات</span><strong class="num">{{ cost()?.consumables | money }}</strong></div>
+  <div><span>المقاول الفرعي</span><strong class="num">{{ cost()?.subcontract | money }}</strong></div>
+  <div class="total"><span>تكلفة العملية / وحدة</span><strong class="num">{{ cost()?.unitCost | money }}</strong></div>
 </div>
 
 <h3 class="section-title"><app-icon name="route" [size]="15" /> تعريف العملية</h3>
@@ -156,7 +156,7 @@
     <div class="list__item">
       <span class="list__label">{{ m?.name }}</span>
       <span class="num muted">{{ c.quantity | num }} {{ m ? unitLabels[m.unit] : '' }} / وحدة</span>
-      <span class="num">{{ c.quantity * (m?.unitCost ?? 0) | money }}</span>
+      <span class="num">{{ (m ? c.quantity * m.unitCost : null) | money }}</span>
       <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="إزالة" (click)="removeConsumable(c.materialId)"><app-icon name="x" [size]="14" /></button>
     </div>
   } @empty {

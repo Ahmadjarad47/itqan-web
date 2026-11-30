@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { needs } from '@application/data-resolvers';
 import { redirectIfSignedIn, requirePasswordChange, requireSignIn } from '@core/auth/auth.guard';
 import { landingUrl, requirePermission } from '@core/auth/permission.guard';
 import { Shell } from '@core/layout/shell';
@@ -37,6 +38,7 @@ export const routes: Routes = [
         path: 'costing',
         title: 'التكلفة التراكمية',
         canActivate: [requirePermission('costing.view')],
+    resolve: { data: needs('projects') },
         loadComponent: () => import('@features/costing/costing-page').then((m) => m.CostingPage),
       },
       {

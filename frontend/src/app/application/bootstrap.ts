@@ -26,9 +26,26 @@ interface Loadable {
 /** A store and the permissions that let the server answer for it (any one of them). No permission means any signed-in employee. */
 type Source = readonly [store: Loadable, needs?: readonly Permission[]];
 
+/** A list a screen reads whole. */
+export type DataKey =
+  | 'departments'
+  | 'employees'
+  | 'roles'
+  | 'projects'
+  | 'programs'
+  | 'materials'
+  | 'suppliers'
+  | 'workstations'
+  | 'customFields'
+  | 'warehouses'
+  | 'catalog'
+  | 'requisitions';
+
 /**
- * Hydrates the stores. Runs once the employee is signed in (at start-up when a session resumes, or right after sign-in).
- * A store the employee may not read is left empty instead of asking the server for a refusal.
+ * Loads data when a screen first needs it, and never at start-up: each route names the lists it reads (`needs`), and each is
+ * read once and then kept in step by the live updates. Product trees, models and routes are read per project or component by
+ * the screens that open them; purchases and tasks are paged by the server. A list the employee may not read is left empty
+ * instead of asking the server for a refusal.
  */
 @Injectable({ providedIn: 'root' })
 export class ApplicationState {
@@ -36,32 +53,65 @@ export class ApplicationState {
   private readonly toast = inject(ToastService);
   private readonly coverage = inject(DataCoverage);
 
-  private readonly sources: readonly Source[] = [
-    [inject(DepartmentStore)],
-    [inject(EmployeeStore)],
-    [inject(RoleStore)],
-    [inject(ProjectStore), ['projects.view']],
-    [inject(ProgramStore), ['projects.view']],
-    [inject(ProjectModelStore), ['projects.view']],
-    [inject(BomStore), ['projects.view']],
-    [inject(InventoryStore), ['inventory.view']],
-    [inject(SupplierStore), ['procurement.view', 'inventory.view']],
-    [inject(PurchaseStore), ['procurement.view']],
-    [inject(WorkstationStore), ['production.view']],
-    [inject(RoutingStore), ['production.view']],
-    [inject(TaskStore), ['tasks.manage', 'tasks.own']],
-    [inject(CustomFieldStore)],
-    [inject(WarehouseStore), ['inventory.view']],
-    [inject(CatalogOptionStore), ['inventory.view']],
-    [inject(RequisitionStore), ['inventory.view']],
-  ];
+  private readonly lists: Readonly<Record<DataKey, Source>> = {
+    departments: [inject(DepartmentStore)],
+    employees: [inject(EmployeeStore)],
+    roles: [inject(RoleStore)],
+    projects: [inject(ProjectStore), ['projects.view']],
+    programs: [inject(ProgramStore), ['projects.view']],
+    materials: [inject(InventoryStore), ['inventory.view']],
+    suppliers: [inject(SupplierStore), ['procurement.view', 'inventory.view']],
+    workstations: [inject(WorkstationStore), ['production.view']],
+    customFields: [inject(CustomFieldStore)],
+    warehouses: [inject(WarehouseStore), ['inventory.view']],
+    catalog: [inject(CatalogOptionStore), ['inventory.view']],
+    requisitions: [inject(RequisitionStore), ['inventory.view']],
+  };
 
-  async load(): Promise<void> {
-    const wanted = this.sources.filter(([, needs]) => !needs || this.auth.canAny(needs));
-    // A store this employee may not read must not keep what a previous employee in this tab loaded.
-    for (const source of this.sources) if (!wanted.includes(source)) source[0].reset();
+  /** Read a project, component or page at a time. Loading one again re-reads only what its screens brought in. */
+  private readonly onDemand = [inject(BomStore), inject(ProjectModelStore), inject(RoutingStore)] as const;
+  private readonly paged = [inject(PurchaseStore), inject(TaskStore)] as const;
+
+  private readonly requested = new Map<DataKey, Promise<void>>();
+
+  /** Resolves when the lists are loaded (or could not be: the screen opens anyway and the employee is told). */
+  async ensure(keys: readonly DataKey[]): Promise<void> {
+    const results = await Promise.allSettled(keys.filter((key) => this.mayRead(key)).map((key) => this.read(key)));
+    this.report(results);
+  }
+
+  /** The live channel was down: whatever was loaded may be stale. */
+  async reload(): Promise<void> {
+    const loaded = [...this.requested.keys()].map((key) => this.lists[key][0]);
+    this.report(await Promise.allSettled([...loaded, ...this.onDemand].map((store) => store.load())));
+  }
+
+  /** Another employee is signing in: nothing the previous one loaded stays. */
+  reset(): void {
+    this.requested.clear();
     this.coverage.clear();
-    const results = await Promise.allSettled(wanted.map(([store]) => store.load()));
+    for (const [store] of Object.values(this.lists)) store.reset();
+    for (const store of [...this.onDemand, ...this.paged]) store.reset();
+  }
+
+  private mayRead(key: DataKey): boolean {
+    const needs = this.lists[key][1];
+    return !needs || this.auth.canAny(needs);
+  }
+
+  private read(key: DataKey): Promise<void> {
+    let request = this.requested.get(key);
+    if (!request) {
+      request = this.lists[key][0].load().catch((error: unknown) => {
+        this.requested.delete(key); // asked again by the next screen
+        throw error;
+      });
+      this.requested.set(key, request);
+    }
+    return request;
+  }
+
+  private report(results: readonly PromiseSettledResult<unknown>[]): void {
     const failed = results.filter((r) => r.status === 'rejected');
     if (failed.length) {
       console.error('Loading failed', failed);
@@ -70,13 +120,9 @@ export class ApplicationState {
   }
 }
 
-/** App initializer: resume the session from the renewal cookie, then load the data when there is one. */
+/** App initializer: resume the session from the renewal cookie. The screens load their own data. */
 export async function initializeApplication(): Promise<void> {
   const session = inject(SessionStore);
-  const state = inject(ApplicationState);
   inject(LiveUpdates);
   await session.restore();
-  if (session.isSignedIn() && !session.mustChangePassword()) {
-    await state.load();
-  }
 }

@@ -75,8 +75,10 @@ export class WarehouseDetailPage {
   /** The value of every matching row, on all pages. */
   protected readonly stockValue = signal(0);
 
-  private readonly usage = signal<readonly ShelfUsage[]>([]);
-  protected readonly shelfStats = computed(() => new Map(this.usage().map((u) => [u.shelfId, u] as const)));
+  /** Null until the server answers, and again when it cannot be read. */
+  private readonly usage = signal<readonly ShelfUsage[] | null>(null);
+  protected readonly usageKnown = computed(() => this.usage() !== null);
+  protected readonly shelfStats = computed(() => new Map((this.usage() ?? []).map((u) => [u.shelfId, u] as const)));
 
   constructor() {
     this.reports.watch();
@@ -86,7 +88,7 @@ export class WarehouseDetailPage {
       const warehouseId = this.warehouseId();
       untracked(() => {
         this.stockValue.set(0);
-        this.usage.set([]);
+        this.usage.set(null);
         this.stock.patch({ warehouseId, shelfId: '', q: '' });
         void this.readUsage(warehouseId);
       });
@@ -115,7 +117,7 @@ export class WarehouseDetailPage {
   }
 
   private async readUsage(warehouseId: EntityId): Promise<void> {
-    const usage = await this.warehouses.shelfUsage(warehouseId).catch(() => []);
+    const usage = await this.warehouses.shelfUsage(warehouseId).catch(() => null);
     if (warehouseId === this.warehouseId()) this.usage.set(usage);
   }
 

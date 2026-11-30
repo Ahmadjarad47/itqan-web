@@ -66,6 +66,26 @@ export class ProjectModelStore extends RemoteEntityStore<ProjectModel, ProjectMo
     return map;
   });
 
+  /** The projects whose models screens have read. */
+  private readonly openedProjects = new Set<EntityId>();
+
+  async loadProject(projectId: EntityId): Promise<void> {
+    const models = await (this.repository as ProjectModelRepository).forProject(projectId);
+    this.openedProjects.add(projectId);
+    this.remember(models);
+  }
+
+  /** Models are never read all together: loading again re-reads the opened ones. */
+  protected override async fetchAll(): Promise<ProjectModel[]> {
+    const repository = this.repository as ProjectModelRepository;
+    return (await Promise.all([...this.openedProjects].map((id) => repository.forProject(id)))).flat();
+  }
+
+  override reset(): void {
+    this.openedProjects.clear();
+    super.reset();
+  }
+
   forProject(projectId: EntityId): readonly ProjectModel[] {
     return this.byProject().get(projectId) ?? [];
   }
