@@ -7,25 +7,43 @@
   <button type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> مستخدم جديد</button>
 </app-page-header>
 
-@let s = stats();
 <section class="card">
   <div class="filters toolbar">
-    <div class="search-box">
-      <app-icon name="search" [size]="16" />
-      <input class="input input--sm" placeholder="بحث بالاسم أو المسمى أو البريد" [value]="search()" (input)="search.set($any($event.target).value)" />
+    <div class="filters__row">
+      <div class="search-box">
+        <app-icon name="search" [size]="16" />
+        <input class="input input--sm" placeholder="بحث بالاسم أو المسمى أو البريد" aria-label="بحث في المستخدمين" [value]="list.filter().q" (input)="list.patch({ q: $any($event.target).value }, { debounce: true })" />
+      </div>
+      <select class="select input--sm" aria-label="تصفية حسب القسم" (change)="list.patch({ departmentId: $any($event.target).value })">
+        <option value="" [selected]="!list.filter().departmentId">كل الأقسام</option>
+        @for (d of departments.all(); track d.id) {
+          <option [value]="d.id" [selected]="list.filter().departmentId === d.id">{{ d.name }}</option>
+        }
+      </select>
+      <select class="select input--sm" aria-label="تصفية حسب الحالة" (change)="list.patch({ status: $any($event.target).value })">
+        <option value="" [selected]="!list.filter().status">كل الحالات</option>
+        <option value="active" [selected]="list.filter().status === 'active'">نشط</option>
+        <option value="inactive" [selected]="list.filter().status === 'inactive'">معطّل</option>
+      </select>
+      @if (filtered()) {
+        <button type="button" class="btn btn--sm btn--ghost" (click)="clearFilters()">مسح التصفية</button>
+      }
     </div>
     <div class="chips">
-      <button type="button" class="chip" [class.active]="!roleFilter()" (click)="roleFilter.set('')">الكل <span class="count num">{{ s.total }}</span></button>
+      <button type="button" class="chip" [class.active]="!list.filter().roleId" (click)="list.patch({ roleId: '' })">الكل <span class="count num">{{ totalUsers() ?? '—' }}</span></button>
       @for (r of roles.sorted(); track r.id) {
-        <button type="button" class="chip" [class.active]="roleFilter() === r.id" (click)="roleFilter.set(r.id)">
+        <button type="button" class="chip" [class.active]="list.filter().roleId === r.id" (click)="list.patch({ roleId: r.id })">
           <i class="dot" [style.background]="r.color"></i>{{ r.name }}
-          <span class="count num">{{ employees.withRole(r.id).length }}</span>
+          <span class="count num">{{ roleCounts()?.get(r.id) ?? '—' }}</span>
         </button>
       }
     </div>
   </div>
 
-  <div class="table-wrap">
+  @if (list.error(); as error) {
+    <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }} <button type="button" class="btn btn--sm" (click)="list.reload()">إعادة المحاولة</button></p>
+  }
+  <div class="table-wrap" [style.opacity]="list.loading() ? 0.6 : 1" [attr.aria-busy]="list.loading()">
     <table class="table">
       <thead>
         <tr>
@@ -72,11 +90,14 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="6"><app-empty-state icon="users" title="لا يوجد مستخدمون مطابقون" /></td></tr>
+          @if (list.answered()) {
+            <tr><td colspan="6"><app-empty-state icon="users" title="لا يوجد مستخدمون مطابقون" /></td></tr>
+          }
         }
       </tbody>
     </table>
   </div>
+  <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
 <app-modal [(open)]="dialogOpen" [title]="editingId() ? 'تعديل المستخدم' : 'مستخدم جديد'" width="560px">

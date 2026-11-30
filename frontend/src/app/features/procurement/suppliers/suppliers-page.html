@@ -119,7 +119,7 @@
       </tbody>
     </table>
   </div>
-  <app-pager [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
+  <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
 <app-modal [(open)]="dialogOpen" [title]="editingId() ? 'تعديل بيانات المورد' : 'مورد جديد'" width="600px">

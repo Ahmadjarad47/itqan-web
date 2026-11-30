@@ -194,9 +194,9 @@
     }
   </div>
   @if (view() === 'invoices') {
-    <app-pager [page]="invoicePages.page()" [pageSize]="invoicePages.pageSize" [total]="invoicePages.total()" (pageChange)="invoicePages.goTo($event)" />
+    <app-pager [waiting]="invoicePages.waiting()" [page]="invoicePages.page()" [pageSize]="invoicePages.pageSize" [total]="invoicePages.total()" (pageChange)="invoicePages.goTo($event)" />
   } @else {
-    <app-pager [page]="linePages.page()" [pageSize]="linePages.pageSize" [total]="linePages.total()" (pageChange)="linePages.goTo($event)" />
+    <app-pager [waiting]="linePages.waiting()" [page]="linePages.page()" [pageSize]="linePages.pageSize" [total]="linePages.total()" (pageChange)="linePages.goTo($event)" />
   }
 </section>
 

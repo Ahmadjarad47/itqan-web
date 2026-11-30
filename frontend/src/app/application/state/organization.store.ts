@@ -1,5 +1,6 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { Department, EntityId, Employee } from '@domain/models';
+import { EmployeeFilter, EmployeeListPage } from '@domain/ports/employee-list';
 import { DepartmentRepository, EmployeeDraft, EmployeeRepository } from '@domain/ports/repositories';
 import { RemoteEntityStore } from './entity-store';
 
@@ -26,6 +27,26 @@ export class EmployeeStore extends RemoteEntityStore<Employee, EmployeeDraft> {
   protected readonly repository = inject(EmployeeRepository);
 
   readonly activeUsers = computed(() => this.all().filter((e) => e.active));
+
+  /** Goes up after every change, here or by someone else: paged user lists and role counts are read again. */
+  readonly revision = signal(0);
+
+  /** One page from the server. Users not held yet are remembered, so they can be edited; held copies stay as they are. */
+  async search(filter: EmployeeFilter, page: number, pageSize: number): Promise<EmployeeListPage> {
+    const result = await (this.repository as EmployeeRepository).list(filter, page, pageSize);
+    this.remember(result.items.filter((employee) => !this.find(employee.id)));
+    return result;
+  }
+
+  override async syncOne(id: EntityId, action: 'created' | 'updated' | 'deleted'): Promise<void> {
+    await super.syncOne(id, action);
+    this.revision.update((n) => n + 1);
+  }
+
+  protected override reportsChanged(): void {
+    this.revision.update((n) => n + 1);
+    super.reportsChanged();
+  }
 
   inDepartment(departmentId: EntityId | null): readonly Employee[] {
     const active = this.activeUsers();

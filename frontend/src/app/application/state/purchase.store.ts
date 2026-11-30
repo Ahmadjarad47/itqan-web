@@ -43,6 +43,11 @@ export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDr
     return (this.repository as PurchaseRepository).search(filter, page, pageSize);
   }
 
+  /** Reads the component's request when it is not among those read at start-up. */
+  async loadForNode(nodeId: EntityId): Promise<void> {
+    this.remember(await (this.repository as PurchaseRepository).forNode(nodeId));
+  }
+
   summary(): Promise<PurchaseSummary> {
     return (this.repository as PurchaseRepository).summary();
   }

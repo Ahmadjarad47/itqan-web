@@ -16,6 +16,10 @@
     </div>
   }
 
+  @if (loadError() || completed.error()) {
+    <p class="subtle" role="alert">تعذّر تحميل المهام. <button type="button" class="btn btn--sm" (click)="refresh()">إعادة المحاولة</button></p>
+  }
+
   <div class="board">
     @for (col of columns; track col.status) {
       @let items = byStatus().get(col.status) ?? [];
@@ -23,7 +27,7 @@
         <header class="column__head">
           <app-icon [name]="col.icon" [size]="16" />
           <strong>{{ col.title }}</strong>
-          <span class="badge num">{{ items.length }}</span>
+          <span class="badge num">{{ col.status === 'completed' ? completed.total() : items.length }}</span>
         </header>
         <div class="column__body">
           @for (v of items; track v.task.id) {
@@ -92,7 +96,12 @@
               </div>
             </article>
           } @empty {
-            <p class="column__empty">لا توجد مهام</p>
+            @if (col.status !== 'completed' || completed.answered()) {
+              <p class="column__empty">لا توجد مهام</p>
+            }
+          }
+          @if (col.status === 'completed' && completed.total() > completed.pageSize) {
+            <app-pager [waiting]="completed.waiting()" [page]="completed.page()" [pageSize]="completed.pageSize" [total]="completed.total()" (pageChange)="completed.goTo($event)" />
           }
         </div>
       </section>

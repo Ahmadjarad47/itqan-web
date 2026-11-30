@@ -26,11 +26,16 @@ export class PagedQuery<F extends object, T> {
   readonly error = signal<string | null>(null);
   readonly filter;
   readonly page = this.pageState.asReadonly();
-  readonly items = computed<readonly T[]>(() => this.state()?.items ?? []);
+  /** True while the rows held answer another page or filter than the one asked for: they are not shown. */
+  private readonly outdated = signal(false);
+  private shown: { readonly filter: unknown; readonly page: number } | undefined;
+  readonly items = computed<readonly T[]>(() => (this.outdated() ? [] : (this.state()?.items ?? [])));
+  /** A page that is not on screen yet is being read (reading the shown one again does not count). */
+  readonly waiting = computed(() => this.loading() && (this.outdated() || this.state() === undefined));
   readonly total = computed(() => this.state()?.total ?? 0);
   readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
-  /** False until the first answer: an empty list is not yet "nothing matches". */
-  readonly answered = computed(() => this.state() !== undefined);
+  /** False until the asked page is answered: an empty list is not yet "nothing matches". */
+  readonly answered = computed(() => this.state() !== undefined && !this.outdated());
 
   constructor(
     initial: F,
@@ -69,10 +74,15 @@ export class PagedQuery<F extends object, T> {
   /** Reads the current page again (after a change on the server). */
   async reload(): Promise<void> {
     const ticket = ++this.ticket;
+    const filter = this.filterState();
+    const page = this.pageState();
+    if (this.shown && (this.shown.filter !== filter || this.shown.page !== page)) this.outdated.set(true);
     this.loading.set(true);
     try {
-      const result = await this.fetch(this.filterState(), this.pageState(), this.pageSize);
+      const result = await this.fetch(filter, page, this.pageSize);
       if (ticket !== this.ticket) return;
+      this.shown = { filter, page };
+      this.outdated.set(false);
       this.state.set(result);
       this.error.set(null);
       // Records were removed and this page no longer exists: show the last one instead of an empty table.

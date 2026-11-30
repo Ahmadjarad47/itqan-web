@@ -171,7 +171,7 @@
             </tbody>
           </table>
         </div>
-        <app-pager [page]="history.page()" [pageSize]="history.pageSize" [total]="history.total()" (pageChange)="history.goTo($event)" />
+        <app-pager [waiting]="history.waiting()" [page]="history.page()" [pageSize]="history.pageSize" [total]="history.total()" (pageChange)="history.goTo($event)" />
       </section>
     }
 
@@ -250,7 +250,7 @@
                 </tbody>
               </table>
             </div>
-            <app-pager [page]="bought.page()" [pageSize]="bought.pageSize" [total]="bought.total()" (pageChange)="bought.goTo($event)" />
+            <app-pager [waiting]="bought.waiting()" [page]="bought.page()" [pageSize]="bought.pageSize" [total]="bought.total()" (pageChange)="bought.goTo($event)" />
 
             <h4 class="section-title">الدفعات المتبقية في المخزون {{ m.costMethod === 'average' ? '(مقيّمة بالمتوسط)' : '(ترتيب الصرف FIFO)' }}</h4>
             <div class="table-wrap">

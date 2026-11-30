@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DepartmentStore } from '@application/state/organization.store';
-import { RoutingStore, WorkstationStore } from '@application/state/routing.store';
+import { ProductionReportsStore } from '@application/state/production-reports.store';
+import { WorkstationStore } from '@application/state/routing.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
@@ -12,17 +13,18 @@ import { FormDraft } from '@shared/ui/form-draft/form-draft';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 
 /** Workstations and machines of the factory floor: the places routing operations are planned on. */
 @Component({
   selector: 'app-workstations-page',
-  imports: [ReactiveFormsModule, FormDraft, CanDirective, PageHeader, Icon, Modal, EmptyState, MoneyPipe, NumPipe],
+  imports: [ReactiveFormsModule, FormDraft, CanDirective, PageHeader, Icon, Modal, EmptyState, MoneyPipe, NumPipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './workstations-page.html',
 })
 export class WorkstationsPage {
   private readonly store = inject(WorkstationStore);
-  private readonly routing = inject(RoutingStore);
+  private readonly reports = inject(ProductionReportsStore);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -32,15 +34,41 @@ export class WorkstationsPage {
   protected readonly dialogOpen = signal(false);
   protected readonly saving = signal(false);
 
-  protected readonly rows = computed(() => {
-    const used = new Map<EntityId, number>();
-    for (const op of this.routing.all()) if (op.workstationId) used.set(op.workstationId, (used.get(op.workstationId) ?? 0) + 1);
-    return this.store.sorted().map((workstation) => ({
-      workstation,
-      department: this.departments.find(workstation.departmentId),
-      operations: used.get(workstation.id) ?? 0,
-    }));
-  });
+  /** The server counts the operations on every workstation. */
+  private readonly operationCounts = signal<ReadonlyMap<EntityId, number> | undefined>(undefined);
+
+  protected readonly pageSize = 10;
+  private readonly wantedPage = signal(1);
+  protected readonly total = computed(() => this.store.all().length);
+  protected readonly page = computed(() => Math.min(this.wantedPage(), Math.max(1, Math.ceil(this.total() / this.pageSize))));
+
+  protected readonly rows = computed(() =>
+    this.store
+      .sorted()
+      .slice((this.page() - 1) * this.pageSize, this.page() * this.pageSize)
+      .map((workstation) => ({
+        workstation,
+        department: this.departments.find(workstation.departmentId),
+        operations: this.operationCounts()?.get(workstation.id),
+      })),
+  );
+
+  constructor() {
+    effect(() => {
+      this.reports.revision();
+      this.store.all();
+      untracked(() =>
+        void this.store.operationCounts().then(
+          (counts) => this.operationCounts.set(counts),
+          () => undefined, // the column shows a dash
+        ),
+      );
+    });
+  }
+
+  protected goTo(page: number): void {
+    this.wantedPage.set(page);
+  }
 
   protected readonly form = this.fb.group({
     code: ['', [Validators.required, Validators.maxLength(40)]],

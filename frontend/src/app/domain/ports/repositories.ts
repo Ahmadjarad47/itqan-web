@@ -1,6 +1,9 @@
+import type { EmployeeFilter, EmployeeListPage } from './employee-list';
+import { ProjectCardFilter, ProjectCardPage } from './project-cards';
 import { PurchaseListFilter, PurchaseListPage, PurchaseSummary } from './purchase-list';
 import { RequisitionFilter, RequisitionPage } from './requisition-board';
 import { SupplierFilter, SupplierListPage } from './supplier-list';
+import { DepartmentTaskReport, ManagedTaskPage, NodeTaskCount, NodeTaskPage, TaskPage, TaskTab } from './task-board';
 import { ShelfUsage, WarehouseStockFilter, WarehouseStockPage } from './warehouse-stock';
 import {
   Attachment,
@@ -66,7 +69,10 @@ export type ProjectDraft = Pick<Project, 'code' | 'name' | 'customer' | 'program
   readonly description: string;
 };
 
-export abstract class ProjectRepository extends RemoteRepository<Project, ProjectDraft> {}
+export abstract class ProjectRepository extends RemoteRepository<Project, ProjectDraft> {
+  /** One page of project cards by code, with their tree's figures and the counts per program. */
+  abstract cards(filter: ProjectCardFilter, page: number, pageSize: number): Promise<ProjectCardPage>;
+}
 export interface BomNodeDraft {
   readonly parentId: EntityId;
   /** Left empty, the server suggests the next code. */
@@ -80,6 +86,8 @@ export interface BomNodeDraft {
 }
 
 export abstract class BomNodeRepository extends RemoteRepository<BomNode, BomNodeDraft> {
+  /** The whole tree of one project. */
+  abstract forProject(projectId: EntityId): Promise<BomNode[]>;
   /** Saves only the fields in `changes`, on top of the server's current copy. */
   abstract updateFields(node: BomNode, changes: Partial<BomNode>): Promise<BomNode>;
   abstract setMaterials(node: BomNode, materials: readonly MaterialAssignment[]): Promise<BomNode>;
@@ -217,6 +225,8 @@ export interface PurchaseStageChange {
 export abstract class PurchaseRepository extends RemoteRepository<PurchaseRequest, PurchaseDraft> {
   /** One page of list rows, newest number first. */
   abstract search(filter: PurchaseListFilter, page: number, pageSize: number): Promise<PurchaseListPage>;
+  /** The request of one component, in full (none or one). */
+  abstract forNode(nodeId: EntityId): Promise<PurchaseRequest[]>;
   /** Figures over every request. */
   abstract summary(): Promise<PurchaseSummary>;
   abstract setStage(purchase: PurchaseRequest, key: PurchaseStageKey, change: PurchaseStageChange): Promise<PurchaseRequest>;
@@ -230,7 +240,10 @@ export abstract class PurchaseRepository extends RemoteRepository<PurchaseReques
   abstract updateContact(purchase: PurchaseRequest, contactId: EntityId, contact: Omit<SupplierContact, 'id'>): Promise<PurchaseRequest>;
   abstract removeContact(purchase: PurchaseRequest, contactId: EntityId): Promise<PurchaseRequest>;
 }
-export abstract class WorkstationRepository extends RemoteRepository<Workstation> {}
+export abstract class WorkstationRepository extends RemoteRepository<Workstation> {
+  /** How many routing operations are planned on each workstation. */
+  abstract operationCounts(): Promise<ReadonlyMap<EntityId, number>>;
+}
 export interface OperationDraft {
   /** The component whose route the operation joins; the server fills the rest with the new-operation defaults. */
   readonly nodeId: EntityId;
@@ -245,6 +258,7 @@ export abstract class DepartmentRepository extends RemoteRepository<Department> 
 export type EmployeeDraft = Omit<Employee, 'id' | 'version' | 'mustChangePassword'> & { readonly password: string };
 
 export abstract class EmployeeRepository extends RemoteRepository<Employee, EmployeeDraft> {
+  abstract list(filter: EmployeeFilter, page: number, pageSize: number): Promise<EmployeeListPage>;
   abstract setActive(employee: Employee, active: boolean): Promise<Employee>;
   abstract resetPassword(employee: Employee, newPassword: string): Promise<Employee>;
 }
@@ -256,6 +270,16 @@ export type TaskDraft = Pick<
 export abstract class TaskRepository extends RemoteRepository<WorkTask, TaskDraft> {
   abstract listManaged(): Promise<WorkTask[]>;
   abstract listMine(): Promise<WorkTask[]>;
+  /** One page of a tab of the manager's board, each task in full, with the counts. */
+  abstract searchManaged(tab: TaskTab, page: number, pageSize: number): Promise<ManagedTaskPage>;
+  /** The caller's own tasks that are not completed. */
+  abstract mineOpen(): Promise<WorkTask[]>;
+  /** One page of the caller's completed tasks, newest first. */
+  abstract mineCompleted(page: number, pageSize: number): Promise<TaskPage>;
+  abstract departmentReport(): Promise<DepartmentTaskReport[]>;
+  abstract nodeCounts(projectId: EntityId): Promise<NodeTaskCount[]>;
+  /** One page of the tasks on a component and below it. */
+  abstract nodeTasks(nodeId: EntityId, page: number, pageSize: number): Promise<NodeTaskPage>;
   abstract seen(task: WorkTask): Promise<WorkTask>;
   abstract accept(task: WorkTask): Promise<WorkTask>;
   abstract start(task: WorkTask): Promise<WorkTask>;
@@ -277,6 +301,8 @@ export interface RoleDraft {
 }
 
 export abstract class RoleRepository extends RemoteRepository<Role, RoleDraft> {
+  /** How many users hold each role, counted by the server. */
+  abstract employeeCounts(): Promise<ReadonlyMap<EntityId, number>>;
   abstract setPermissions(role: Role, permissions: readonly string[]): Promise<Role>;
 }
 export type CustomFieldDraft = Omit<CustomFieldDefinition, 'id' | 'order' | 'version'>;

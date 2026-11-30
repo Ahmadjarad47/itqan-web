@@ -121,7 +121,7 @@
       </tbody>
     </table>
   </div>
-  <app-pager [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
+  <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
 <app-modal [(open)]="creating" title="سجل شراء مستقل" subtitle="شراء مباشر غير مرتبط بأي مشروع" width="520px">

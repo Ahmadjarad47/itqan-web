@@ -19,12 +19,12 @@
   <div class="filters">
     <div class="chips">
       @for (f of filters; track f.key) {
-        <button type="button" class="chip" [class.active]="filter() === f.key" (click)="filter.set(f.key)">
+        <button type="button" class="chip" [class.active]="filter() === f.key" (click)="choose(f.key)">
           {{ f.label }} <span class="count num">{{ counts()[f.key] }}</span>
         </button>
       }
     </div>
-    <select class="select input--sm" (change)="projectFilter.set($any($event.target).value)">
+    <select class="select input--sm" (change)="chooseProject($any($event.target).value)">
       <option value="">كل المشاريع</option>
       @for (p of projects.sorted(); track p.id) {
         <option [value]="p.id">{{ p.code }} — {{ p.name }}</option>
@@ -32,7 +32,7 @@
     </select>
   </div>
 
-  <div class="table-wrap">
+  <div class="table-wrap" [style.opacity]="reports.pool.loading() ? 0.6 : 1" [attr.aria-busy]="reports.pool.loading()">
     <table class="table">
       <thead>
         <tr>
@@ -51,7 +51,7 @@
           <tr class="clickable" (click)="open(row.item.nodeId)">
             <td>
               <div class="row">
-                <app-product-visual class="thumb" [image]="row.node?.image ?? null" [discipline]="row.node?.discipline ?? 'mechanical'" [iconSize]="15" />
+                <app-product-visual class="thumb" [image]="row.node?.image ?? null" [discipline]="row.item.discipline" [iconSize]="15" />
                 <span class="title">
                   <strong>{{ row.item.name }}</strong>
                   <small><span class="ltr">{{ row.item.code }}</span> · المستوى {{ row.item.level }}</small>
@@ -78,7 +78,7 @@
                 —
               }
             </td>
-            <td class="num">{{ row.cost | money }}</td>
+            <td class="num">{{ row.item.operationCost | money }}</td>
             <td style="width: 170px">
               <div class="row">
                 <app-progress-bar [value]="row.item.progress" />
@@ -89,9 +89,10 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="8">@if (!loaded() && reports.pool.error()) {<div class="state" role="alert"><span>تعذّر تحميل الحوض: {{ reports.pool.error() }}</span><button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button></div>} @else if (!loaded()) {<div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…"><span class="skeleton skeleton--line" style="width: 100%"></span><span class="skeleton skeleton--line" style="width: 90%"></span></div>} @else {<app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» للمكونات من صفحة التفاصيل لتظهر هنا." />}</td></tr>
+          <tr><td colspan="8">@if ((!loaded() || reports.pool.outdated()) && reports.pool.error()) {<div class="state" role="alert"><span>تعذّر تحميل الحوض: {{ reports.pool.error() }}</span><button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button></div>} @else if (!loaded()) {<div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…"><span class="skeleton skeleton--line" style="width: 100%"></span><span class="skeleton skeleton--line" style="width: 90%"></span></div>} @else if (!reports.pool.outdated()) {<app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» للمكونات من صفحة التفاصيل لتظهر هنا." />}</td></tr>
         }
       </tbody>
     </table>
   </div>
+  <app-pager [waiting]="waiting()" [page]="page()" [pageSize]="pageSize" [total]="total()" (pageChange)="page.set($event)" />
 </section>

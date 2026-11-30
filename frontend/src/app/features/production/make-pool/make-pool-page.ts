@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { BomStore } from '@application/state/bom.store';
 import { ProductionReportsStore } from '@application/state/production-reports.store';
 import { ProjectStore } from '@application/state/project.store';
-import { PoolCounts, PoolItem, PoolState } from '@domain/ports/production-reports.gateway';
+import { PoolCounts, PoolState } from '@domain/ports/production-reports.gateway';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { ProductVisual } from '@shared/ui/product-visual/product-visual';
 import { ProgressBar } from '@shared/ui/progress/progress';
 import { StatCard } from '@shared/ui/stat-card/stat-card';
@@ -19,7 +19,7 @@ const NO_COUNTS: PoolCounts = { all: 0, unplanned: 0, running: 0, late: 0, done:
 
 @Component({
   selector: 'app-make-pool-page',
-  imports: [RouterLink, PageHeader, StatCard, Icon, ProductVisual, ProgressBar, EmptyState, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [RouterLink, PageHeader, StatCard, Icon, ProductVisual, ProgressBar, EmptyState, MoneyPipe, NumPipe, ArDatePipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './make-pool-page.html',
   styleUrl: './make-pool-page.scss',
@@ -27,12 +27,16 @@ const NO_COUNTS: PoolCounts = { all: 0, unplanned: 0, running: 0, late: 0, done:
 export class MakePoolPage {
   private readonly router = inject(Router);
   private readonly bom = inject(BomStore);
-  private readonly insights = inject(ProjectInsightsQuery);
   protected readonly reports = inject(ProductionReportsStore);
   protected readonly projects = inject(ProjectStore);
 
   protected readonly projectFilter = signal('');
   protected readonly filter = signal<PoolFilter>('all');
+  protected readonly pageSize = 25;
+  protected readonly page = signal(1);
+  /** The asked page is not on screen yet. */
+  protected readonly waiting = computed(() => this.reports.pool.loading() && (this.reports.pool.outdated() || !this.reports.pool.data()));
+  protected readonly total = computed(() => this.reports.pool.data()?.total ?? 0);
   protected readonly filters: { key: PoolFilter; label: string }[] = [
     { key: 'all', label: 'الكل' },
     { key: 'unplanned', label: 'بلا مسار' },
@@ -46,30 +50,52 @@ export class MakePoolPage {
   /** The chip numbers: the server counts them for the chosen project, whatever the state chip is. */
   protected readonly counts = computed(() => this.reports.pool.data()?.counts ?? NO_COUNTS);
 
-  /** The rows: the server filtered them by project and state and sorted them by component code. */
+  /** The rows of the shown page: the server filtered them by project and state, sorted them by component code and costed them. */
   protected readonly rows = computed(() =>
-    (this.reports.pool.data()?.items ?? []).map((item) => ({
+    (this.reports.pool.outdated() ? [] : (this.reports.pool.data()?.items ?? [])).map((item) => ({
       item,
+      // The picture shows when the app already holds the component.
       node: this.bom.find(item.nodeId),
-      // The report carries no cost: it comes from the loaded product tree.
-      cost: this.insights.costByNode().get(item.nodeId)?.operationCost ?? 0,
     })),
   );
 
   /** The cards above the list cover every make component, so they do not follow the filters. */
   protected readonly totals = computed(() => {
-    const report = this.reports.poolTotals.data() ?? this.reports.pool.data();
-    const items: readonly PoolItem[] = report?.items ?? [];
+    const unfiltered = this.projectFilter() ? this.reports.poolTotals.data() : this.reports.pool.data();
+    const totals = unfiltered?.totals;
     return {
-      components: report?.counts.all ?? 0,
-      operations: items.reduce((sum, i) => sum + i.operationCount, 0),
-      hours: items.reduce((sum, i) => sum + i.plannedHours, 0),
-      external: items.reduce((sum, i) => sum + i.externalOperations, 0),
+      components: totals?.components ?? 0,
+      operations: totals?.operations ?? 0,
+      hours: totals?.plannedHours ?? 0,
+      external: totals?.externalOperations ?? 0,
     };
   });
 
+  protected choose(filter: PoolFilter): void {
+    this.filter.set(filter);
+    this.page.set(1);
+  }
+
+  protected chooseProject(projectId: string): void {
+    this.projectFilter.set(projectId);
+    this.page.set(1);
+  }
+
   constructor() {
-    effect(() => this.reports.watchPool({ projectId: this.projectFilter() || null, state: this.filter() === 'all' ? null : (this.filter() as PoolState) }));
+    effect(() =>
+      this.reports.watchPool({
+        projectId: this.projectFilter() || null,
+        state: this.filter() === 'all' ? null : (this.filter() as PoolState),
+        page: this.page(),
+        pageSize: this.pageSize,
+      }),
+    );
+    // Components left the filter and the shown page no longer exists: show the last one.
+    effect(() => {
+      const data = this.reports.pool.data();
+      if (!data || data.page !== this.page() || data.items.length || this.page() === 1) return;
+      this.page.set(Math.max(1, Math.ceil(data.total / this.pageSize)));
+    });
     inject(DestroyRef).onDestroy(() => this.reports.watchPool(null));
   }
 

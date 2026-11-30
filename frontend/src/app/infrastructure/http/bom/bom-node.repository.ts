@@ -85,6 +85,12 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
     };
   }
 
+  async forProject(projectId: EntityId): Promise<BomNode[]> {
+    const tree = await firstValueFrom(this.http.get<TreeDto>(`${API_BASE}/projects/${projectId}/tree`));
+    this.projectOfTree = tree.projectId;
+    return tree.nodes.map((node) => this.fromDto({ ...node, projectId: tree.projectId }));
+  }
+
   /** Every project's tree (one call per project; the tree comes back flat, depth first). */
   override async getAll(): Promise<BomNode[]> {
     const projects = await firstValueFrom(this.http.get<PagedDto<{ id: string }>>(`${API_BASE}/projects?page=1&pageSize=200`));

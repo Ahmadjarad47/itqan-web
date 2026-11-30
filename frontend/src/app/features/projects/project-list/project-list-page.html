@@ -10,16 +10,16 @@
 
 <div class="list-bar">
   <div class="chips">
-    <button type="button" class="chip" [class.active]="!programFilter()" (click)="programFilter.set('')">
-      كل البرامج <span class="count num">{{ projects.all().length }}</span>
+    <button type="button" class="chip" [class.active]="!list.filter().program" (click)="list.patch({ program: '' })">
+      كل البرامج <span class="count num">{{ counts()?.all ?? '…' }}</span>
     </button>
     @for (p of programs.sorted(); track p.id) {
-      <button type="button" class="chip" [class.active]="programFilter() === p.id" (click)="programFilter.set(p.id)" [title]="p.description">
+      <button type="button" class="chip" [class.active]="list.filter().program === p.id" (click)="list.patch({ program: p.id })" [title]="p.description">
         <span class="ltr">{{ p.code }}</span> — {{ p.name }} <span class="count num">{{ programCounts().get(p.id) ?? 0 }}</span>
       </button>
     }
     @if (programCounts().get('none'); as n) {
-      <button type="button" class="chip" [class.active]="programFilter() === 'none'" (click)="programFilter.set('none')">
+      <button type="button" class="chip" [class.active]="list.filter().program === 'none'" (click)="list.patch({ program: 'none' })">
         غير مصنفة <span class="count num">{{ n }}</span>
       </button>
     }
@@ -33,7 +33,10 @@
 @if (view() === 'hierarchy') {
   <app-hierarchy-chart (editCompany)="canManage() && openCompany()" (programSelected)="selectProgram($event)" />
 } @else {
-<div class="grid-cards">
+@if (list.error(); as error) {
+  <p class="subtle" role="alert">{{ error }} <button type="button" class="btn btn--sm" (click)="list.reload()">إعادة المحاولة</button></p>
+}
+<div class="grid-cards" [style.opacity]="list.loading() ? 0.6 : 1" [attr.aria-busy]="list.loading()">
   @for (card of cards(); track card.project.id; let i = $index) {
     <article class="project-card" [style.--i]="i" [routerLink]="['/projects', card.project.id]">
       <div class="project-card__visual">
@@ -88,20 +91,25 @@
         <div class="cost">
           <div>
             <span>تكلفة الوحدة</span>
-            <strong class="num">{{ card.unitCost | money }}</strong>
+            <strong class="num">{{ card.unitCost === null ? '—' : (card.unitCost | money) }}</strong>
           </div>
           <div>
             <span>إجمالي الطلبية</span>
-            <strong class="num">{{ card.totalCost | money: true }}</strong>
+            <strong class="num">{{ card.unitCost === null ? '—' : (card.totalCost | money: true) }}</strong>
           </div>
           <span class="open"><app-icon name="chevron-left" [size]="18" /></span>
         </div>
       </div>
     </article>
   } @empty {
-    <p class="subtle">لا توجد مشاريع ضمن هذا البرنامج بعد.</p>
+    @if (list.answered()) {
+      <p class="subtle">لا توجد مشاريع ضمن هذا البرنامج بعد.</p>
+    } @else {
+      <p class="subtle" role="status">جارٍ تحميل المشاريع…</p>
+    }
   }
 </div>
+<app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 }
 
 <app-modal [(open)]="programOpen" title="برنامج جديد" subtitle="البرنامج يجمع المشاريع المترابطة تحت الشركة (مثال: A — برنامج الرصد)" width="520px">

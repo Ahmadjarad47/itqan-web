@@ -45,8 +45,16 @@ export class HttpProductionReportsGateway extends ProductionReportsGateway {
   }
 
   async pool(query: PoolQuery): Promise<PoolReport> {
-    const params = toParams({ projectId: query.projectId, state: query.state });
+    const params = toParams({ projectId: query.projectId, state: query.state, page: query.page?.toString(), pageSize: query.pageSize?.toString() });
     const dto = await firstValueFrom(this.http.get<PoolDto>(`${API_BASE}/production/pool`, { params }));
-    return { counts: dto.counts ?? { all: 0, unplanned: 0, running: 0, late: 0, done: 0 }, items: dto.items ?? [] };
+    const items = dto.items ?? [];
+    return {
+      counts: dto.counts ?? { all: 0, unplanned: 0, running: 0, late: 0, done: 0 },
+      items,
+      page: dto.page ?? 1,
+      pageSize: dto.pageSize ?? items.length,
+      total: dto.total ?? items.length,
+      totals: dto.totals ?? { components: 0, operations: 0, plannedHours: 0, externalOperations: 0 },
+    };
   }
 }

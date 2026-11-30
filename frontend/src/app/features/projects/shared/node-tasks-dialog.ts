@@ -1,55 +1,66 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, model, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
-import { TaskViewQuery } from '@application/queries/task-view.query';
 import { BomStore } from '@application/state/bom.store';
+import { PagedQuery } from '@application/state/paged-query';
 import { TaskStore } from '@application/state/task.store';
 import { EntityId } from '@domain/models';
+import { NodeTaskRow } from '@domain/ports/task-board';
 import { ArDatePipe } from '@shared/pipes/format.pipes';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
+import { Pager } from '@shared/ui/pager/pager';
 import { ProgressBar } from '@shared/ui/progress/progress';
 import { TaskStatusBadge } from '../../tasks/shared/task-status-badge';
 
 /** Tasks assigned on a product-tree item and on the components below it. */
 @Component({
   selector: 'app-node-tasks-dialog',
-  imports: [RouterLink, Modal, Icon, Avatar, EmptyState, ProgressBar, TaskStatusBadge, ArDatePipe],
+  imports: [RouterLink, Modal, Icon, Avatar, EmptyState, ProgressBar, TaskStatusBadge, ArDatePipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal [(open)]="open" title="المهام الموكلة داخل العنصر" [subtitle]="subtitle()" width="640px">
       <div class="list">
-        @for (v of views(); track v.task.id) {
+        @for (t of list.items(); track t.id) {
           <article class="task">
             <div class="row">
-              <span class="code">{{ v.task.number }}</span>
-              <strong class="title">{{ v.title }}</strong>
+              <span class="code">{{ t.number }}</span>
+              <strong class="title">{{ t.title }}</strong>
               <span class="spacer"></span>
-              <app-task-status-badge [status]="v.task.status" />
+              <app-task-status-badge [status]="t.status" />
             </div>
             <div class="meta">
-              @if (v.node && v.node.id !== nodeId()) {
-                <span class="subtle"><app-icon name="layers" [size]="12" /> {{ v.node.code }} — {{ v.node.name }}</span>
+              @if (t.nodeId !== nodeId() && componentOf(t); as component) {
+                <span class="subtle"><app-icon name="layers" [size]="12" /> {{ component.code }} — {{ component.name }}</span>
               }
               <span class="who">
-                @if (v.assigneeName; as who) {
-                  <app-avatar [name]="who" [size]="22" />
+                @if (t.assigneeName) {
+                  <app-avatar [name]="t.assigneeName" [size]="22" />
                 }
-                {{ v.assigneeName ?? '—' }}
+                {{ t.assigneeName || '—' }}
               </span>
-              <span class="num subtle">{{ v.task.start | arDate: 'short' }} ← {{ v.task.end | arDate: 'short' }}</span>
-              @if (v.overdue) {
+              <span class="num subtle">{{ t.startDate | arDate: 'short' }} ← {{ t.endDate | arDate: 'short' }}</span>
+              @if (t.overdue) {
                 <span class="badge badge--danger">متأخرة</span>
               }
             </div>
-            <app-progress-bar [value]="v.progress" [height]="5" />
+            <app-progress-bar [value]="t.progress" [height]="5" />
           </article>
         } @empty {
-          <app-empty-state icon="clipboard" title="لا توجد مهام موكلة" text="لم تُسند أي مهمة على هذا العنصر أو مكوناته الفرعية بعد." />
+          @if (list.error(); as error) {
+            <p class="subtle" role="alert">{{ error }} <button type="button" class="btn btn--sm" (click)="list.reload()">إعادة المحاولة</button></p>
+          } @else if (list.loading() || !list.answered()) {
+            <p class="subtle" role="status">جارٍ التحميل…</p>
+          } @else {
+            <app-empty-state icon="clipboard" title="لا توجد مهام موكلة" text="لم تُسند أي مهمة على هذا العنصر أو مكوناته الفرعية بعد." />
+          }
         }
       </div>
+      @if (list.total() > list.pageSize) {
+        <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
+      }
       <ng-container modal-actions>
         @if (canManage()) {
           <a class="btn" routerLink="/tasks/manage" (click)="open.set(false)"><app-icon name="clipboard" [size]="16" /> إدارة المهام</a>
@@ -89,7 +100,6 @@ import { TaskStatusBadge } from '../../tasks/shared/task-status-badge';
 export class NodeTasksDialog {
   private readonly bom = inject(BomStore);
   private readonly tasks = inject(TaskStore);
-  private readonly viewsQuery = inject(TaskViewQuery);
   private readonly auth = inject(AuthorizationService);
 
   readonly open = model(false);
@@ -102,13 +112,22 @@ export class NodeTasksDialog {
     return node ? `${node.code} — ${node.name} (مع المكونات الفرعية)` : '';
   });
 
-  protected readonly views = computed(() => {
-    const id = this.nodeId();
-    if (!id) return [];
-    const ids = new Set([id, ...this.bom.tree().descendants(id).map((n) => n.id)]);
-    return this.tasks
-      .active()
-      .filter((t) => t.nodeId && ids.has(t.nodeId))
-      .map((t) => this.viewsQuery.view(t));
-  });
+  /** One page of the component's tasks (and those below it), from the server. */
+  protected readonly list = new PagedQuery<{ nodeId: EntityId }, NodeTaskRow>({ nodeId: '' }, 20, (filter, page, size) =>
+    this.tasks.nodeTasks(filter.nodeId, page, size),
+  );
+
+  constructor() {
+    effect(() => {
+      const nodeId = this.nodeId();
+      this.tasks.revision();
+      if (!this.open() || !nodeId) return;
+      untracked(() => (this.list.filter().nodeId === nodeId ? void this.list.reload() : this.list.patch({ nodeId })));
+    });
+    inject(DestroyRef).onDestroy(() => this.list.destroy());
+  }
+
+  protected componentOf(task: NodeTaskRow) {
+    return this.bom.find(task.nodeId);
+  }
 }

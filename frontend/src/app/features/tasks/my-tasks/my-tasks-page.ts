@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { TaskView, TaskViewQuery } from '@application/queries/task-view.query';
+import { PagedQuery } from '@application/state/paged-query';
 import { SessionStore } from '@application/state/session.store';
 import { TaskStore } from '@application/state/task.store';
 import { TaskWorkflowUseCase } from '@application/use-cases/task-workflow.use-case';
@@ -12,6 +13,7 @@ import { ArDatePipe, NumPipe, RelativeDaysPipe } from '@shared/pipes/format.pipe
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { ProgressBar } from '@shared/ui/progress/progress';
 
 interface Column {
@@ -29,7 +31,7 @@ const COLUMNS: readonly Column[] = [
 
 @Component({
   selector: 'app-my-tasks-page',
-  imports: [PageHeader, Icon, Modal, ProgressBar, TaskChat, TaskFiles, ArDatePipe, NumPipe, RelativeDaysPipe],
+  imports: [PageHeader, Icon, Modal, ProgressBar, TaskChat, TaskFiles, ArDatePipe, NumPipe, RelativeDaysPipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-tasks-page.html',
   styleUrl: './my-tasks-page.scss',
@@ -56,18 +58,59 @@ export class MyTasksPage {
   protected readonly progressOk = signal(true);
   protected readonly progressNote = signal('');
 
-  protected readonly mine = computed(() => this.tasks.forAssignee(this.session.userId()).map((t) => this.views.view(t)));
-  protected readonly unseen = computed(() => this.mine().filter((v) => v.task.status === 'sent' && !v.task.seenByAssignee));
-  protected readonly returned = computed(() => this.mine().filter((v) => v.task.status === 'rejected'));
+  /** The open tasks as the server last listed them. */
+  private readonly openIds = signal<readonly EntityId[]>([]);
+  protected readonly loadError = signal(false);
+  /** The completed ones are read a page at a time, newest first. */
+  protected readonly completed = new PagedQuery<{ mine: true }, WorkTask>({ mine: true }, 10, (_, page, size) => this.tasks.mineCompleted(page, size));
+
+  private readonly open = computed(() =>
+    this.openIds()
+      .map((id) => this.tasks.find(id))
+      // A task finished or handed to someone else here leaves its column at once.
+      .filter((t): t is WorkTask => !!t && !t.archived && t.status !== 'completed' && t.assigneeId === this.session.userId())
+      .map((t) => this.views.view(t)),
+  );
+  protected readonly unseen = computed(() => this.open().filter((v) => v.task.status === 'sent' && !v.task.seenByAssignee));
+  protected readonly returned = computed(() => this.open().filter((v) => v.task.status === 'rejected'));
   protected readonly byStatus = computed(() => {
     const map = new Map<TaskStatus, TaskView[]>();
-    for (const view of this.mine()) {
+    for (const view of this.open()) {
       const list = map.get(view.task.status) ?? [];
       list.push(view);
       map.set(view.task.status, list);
     }
+    map.set(
+      'completed',
+      this.completed.items().map((t) => this.views.view(this.tasks.find(t.id) ?? t)),
+    );
     return map;
   });
+
+  constructor() {
+    let first = true;
+    // Whenever tasks or their chats change (here or by someone else) both parts of the board are read again, at most once a second.
+    effect((onCleanup) => {
+      this.tasks.revision();
+      this.tasks.messagesRevision();
+      const timer = setTimeout(() => untracked(() => this.refresh()), first ? 0 : 1000);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    inject(DestroyRef).onDestroy(() => this.completed.destroy());
+  }
+
+  protected refresh(): void {
+    void this.completed.reload();
+    this.tasks.mineOpen().then(
+      (open) => {
+        this.openIds.set(open.map((t) => t.id));
+        this.loadError.set(false);
+      },
+      () => this.loadError.set(true),
+    );
+  }
+
   protected readonly progressTask = computed(() => this.views.view(this.tasks.find(this.progressId())!));
 
   protected readonly chatId = signal<EntityId | null>(null);

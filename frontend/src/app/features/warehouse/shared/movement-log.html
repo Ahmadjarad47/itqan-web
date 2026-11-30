@@ -88,7 +88,7 @@
         </tbody>
       </table>
     </div>
-    <app-pager [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
+    <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
   } @else {
     <div class="table-wrap" [style.opacity]="groups.loading() ? 0.6 : 1">
       <table class="table">
@@ -124,6 +124,6 @@
         </tbody>
       </table>
     </div>
-    <app-pager [page]="groups.page()" [pageSize]="groups.pageSize" [total]="groups.total()" (pageChange)="groups.goTo($event)" />
+    <app-pager [waiting]="groups.waiting()" [page]="groups.page()" [pageSize]="groups.pageSize" [total]="groups.total()" (pageChange)="groups.goTo($event)" />
   }
 </div>

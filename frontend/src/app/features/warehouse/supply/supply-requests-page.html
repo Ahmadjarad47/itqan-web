@@ -30,10 +30,12 @@
           <span class="code">{{ s.item.code }}</span> {{ s.item.name }} — اقتراح {{ s.suggestedQuantity | num }} {{ unitLabels[s.item.unit] }}
         </button>
       } @empty {
-        <span class="subtle">لا توجد عناصر مطابقة</span>
+        @if (suggestions.answered()) {
+          <span class="subtle">لا توجد عناصر مطابقة</span>
+        }
       }
     </div>
-    <app-pager [page]="suggestions.page()" [pageSize]="suggestions.pageSize" [total]="suggestions.total()" (pageChange)="suggestions.goTo($event)" />
+    <app-pager [waiting]="suggestions.waiting()" [page]="suggestions.page()" [pageSize]="suggestions.pageSize" [total]="suggestions.total()" (pageChange)="suggestions.goTo($event)" />
   </section>
 } @else if (!suggestions.answered() && suggestions.loading()) {
   <p class="loading-note" role="status">جارٍ تحميل اقتراحات التوريد…</p>
@@ -138,7 +140,7 @@
       </tbody>
     </table>
   </div>
-  <app-pager [page]="requests.page()" [pageSize]="requests.pageSize" [total]="requests.total()" (pageChange)="requests.goTo($event)" />
+  <app-pager [waiting]="requests.waiting()" [page]="requests.page()" [pageSize]="requests.pageSize" [total]="requests.total()" (pageChange)="requests.goTo($event)" />
 </section>
 
 <app-modal [(open)]="creating" title="طلب توريد للمستودعات" subtitle="اختر رمز بطاقة العنصر فتظهر معلوماته تلقائياً، ثم أدخل الكمية المطلوب شراؤها" width="620px">

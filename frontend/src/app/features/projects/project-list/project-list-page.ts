@@ -1,29 +1,33 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
-import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { BomStore } from '@application/state/bom.store';
+import { PagedQuery } from '@application/state/paged-query';
+import { ProductionReportsStore } from '@application/state/production-reports.store';
+import { PurchaseStore } from '@application/state/purchase.store';
 import { ProjectStore } from '@application/state/project.store';
-import { ProgramStore, ProjectModelStore } from '@application/state/program.store';
+import { ProgramStore } from '@application/state/program.store';
 import { HierarchyChart } from '../hierarchy/hierarchy-chart';
 import { ProjectSetupUseCase } from '@application/use-cases/project-setup.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
 import { Discipline, DISCIPLINES, DISCIPLINE_KEYS, EntityId, PROJECT_STATUS_LABELS } from '@domain/models';
+import { ProjectCard, ProjectCardCounts, ProjectCardFilter } from '@domain/ports/project-cards';
 import { addDays, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { readImageAsDataUrl } from '@shared/ui/image-picker/read-image';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { ProductVisual } from '@shared/ui/product-visual/product-visual';
 import { ProgressBar } from '@shared/ui/progress/progress';
 import { FormDraft } from '@shared/ui/form-draft/form-draft';
 
 @Component({
   selector: 'app-project-list-page',
-  imports: [ReactiveFormsModule, FormDraft, RouterLink, CanDirective, PageHeader, Icon, Modal, ProductVisual, ProgressBar, HierarchyChart, MoneyPipe, ArDatePipe],
+  imports: [ReactiveFormsModule, FormDraft, RouterLink, CanDirective, PageHeader, Icon, Modal, ProductVisual, ProgressBar, HierarchyChart, MoneyPipe, ArDatePipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './project-list-page.html',
   styleUrl: './project-list-page.scss',
@@ -31,13 +35,13 @@ import { FormDraft } from '@shared/ui/form-draft/form-draft';
 export class ProjectListPage {
   private readonly projects = inject(ProjectStore);
   private readonly bom = inject(BomStore);
-  private readonly insights = inject(ProjectInsightsQuery);
+  private readonly reports = inject(ProductionReportsStore);
+  private readonly purchases = inject(PurchaseStore);
   private readonly setup = inject(ProjectSetupUseCase);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly programs = inject(ProgramStore);
-  private readonly models = inject(ProjectModelStore);
 
   private readonly auth = inject(AuthorizationService);
   protected readonly canManage = computed(() => this.auth.can('projects.manage'));
@@ -47,43 +51,69 @@ export class ProjectListPage {
   protected readonly image = signal<string | null>(null);
 
   protected readonly view = signal<'cards' | 'hierarchy'>('cards');
-  /** '' = all programs, 'none' = projects outside any program. */
-  protected readonly programFilter = signal('');
   protected readonly programOpen = signal(false);
   protected readonly companyOpen = signal(false);
   protected readonly programDraft = signal({ code: '', name: '', description: '' });
   protected readonly companyDraft = signal({ code: '', name: '' });
 
+  /** Counted by the server over every project. */
+  protected readonly counts = signal<ProjectCardCounts | undefined>(undefined);
   protected readonly programCounts = computed(() => {
-    const counts = new Map<string, number>();
-    for (const p of this.projects.all()) counts.set(p.programId ?? 'none', (counts.get(p.programId ?? 'none') ?? 0) + 1);
-    return counts;
+    const counts = this.counts();
+    return new Map<string, number>([
+      ...(counts?.programs.map((p) => [p.programId, p.projects] as const) ?? []),
+      ...(counts?.withoutProgram ? [['none', counts.withoutProgram] as const] : []),
+    ]);
+  });
+
+  /** One page of cards by code. Each card's cost and progress come from the server, which reads its whole tree. */
+  protected readonly list = new PagedQuery<ProjectCardFilter, ProjectCard>({ program: '' }, 12, async (filter, page, size) => {
+    const result = await this.projects.cards(filter, page, size);
+    this.counts.set(result.counts);
+    return result;
   });
 
   protected readonly cards = computed(() =>
-    this.projects
-      .sorted()
-      .filter((project) => {
-        const filter = this.programFilter();
-        return !filter || (filter === 'none' ? !project.programId : project.programId === filter);
-      })
-      .map((project) => {
-      const root = this.bom.find(project.rootNodeId);
-      const cost = this.insights.costByProject().get(project.id);
+    this.list.items().map((card) => {
+      // The held record carries a quantity changed here before the cards are read again.
+      const productionQuantity = this.projects.find(card.id)?.productionQuantity ?? card.productionQuantity;
       return {
-        project,
-        root,
-        progress: this.insights.projectProgress(project.id),
-        unitCost: cost?.unitCost ?? 0,
-        totalCost: (cost?.unitCost ?? 0) * project.productionQuantity,
-        levels: root ? this.bom.tree().depth(root.id) + 1 : 1,
-        mainComponents: root ? this.bom.tree().children(root.id).length : 0,
-        program: this.programs.find(project.programId),
-        models: this.models.forProject(project.id).length,
-        units: this.models.forProject(project.id).reduce((sum, m) => sum + m.units.length, 0),
+        project: { ...card, productionQuantity },
+        root: this.bom.find(card.rootNodeId),
+        progress: card.progress,
+        unitCost: card.unitCost,
+        totalCost: (card.unitCost ?? 0) * productionQuantity,
+        levels: card.levels || 1,
+        mainComponents: card.mainComponents,
+        program: this.programs.find(card.programId),
+        models: card.models,
+        units: card.units,
       };
     }),
   );
+
+  constructor() {
+    let first = true;
+    // Whenever trees, routes or purchases change (here or by someone else) the shown page is read again, at most once a second.
+    effect((onCleanup) => {
+      this.reports.revision();
+      this.purchases.revision();
+      const timer = setTimeout(() => untracked(() => void this.list.reload()), first ? 0 : 1000);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    // The shown projects and their top components are read when not held: the quantity can be edited and the picture shown.
+    effect(() => {
+      const shown = this.list.items();
+      untracked(() => {
+        for (const card of shown) {
+          void this.projects.ensure(card.id);
+          void this.bom.ensure(card.rootNodeId);
+        }
+      });
+    });
+    inject(DestroyRef).onDestroy(() => this.list.destroy());
+  }
 
   protected readonly form = this.fb.group({
     code: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9-]+$/)]],
@@ -96,13 +126,13 @@ export class ProjectListPage {
     description: [''],
   });
 
-  protected setQuantity(id: EntityId, value: number): void {
-    this.projects.setProductionQuantity(id, value);
+  protected async setQuantity(id: EntityId, value: number): Promise<void> {
+    if (await this.projects.ensure(id)) this.projects.setProductionQuantity(id, value);
   }
 
   protected step(event: Event, id: EntityId, current: number, delta: number): void {
     event.stopPropagation();
-    this.projects.setProductionQuantity(id, current + delta);
+    void this.setQuantity(id, current + delta);
   }
 
   protected async onImage(event: Event): Promise<void> {
@@ -111,7 +141,8 @@ export class ProjectListPage {
   }
 
   protected openCreate(): void {
-    this.form.reset({ programId: this.programFilter() && this.programFilter() !== 'none' ? this.programFilter() : '' });
+    const program = this.list.filter().program;
+    this.form.reset({ programId: program === 'none' ? '' : program });
     this.image.set(null);
     this.creating.set(true);
   }
@@ -133,7 +164,7 @@ export class ProjectListPage {
   }
 
   protected selectProgram(id: string): void {
-    this.programFilter.set(id);
+    this.list.patch({ program: id });
     this.view.set('cards');
   }
 

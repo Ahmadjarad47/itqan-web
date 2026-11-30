@@ -1,20 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DepartmentStore, EmployeeStore } from '@application/state/organization.store';
+import { PagedQuery } from '@application/state/paged-query';
 import { RoleStore } from '@application/state/role.store';
 import { SessionStore } from '@application/state/session.store';
 import { ToastService } from '@core/feedback/toast.service';
 import { Employee, EntityId } from '@domain/models';
+import { EmployeeFilter } from '@domain/ports/employee-list';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { FormDraft } from '@shared/ui/form-draft/form-draft';
 
 @Component({
   selector: 'app-users-page',
-  imports: [ReactiveFormsModule, FormDraft, PageHeader, Icon, Modal, Avatar, EmptyState],
+  imports: [ReactiveFormsModule, FormDraft, PageHeader, Icon, Modal, Avatar, EmptyState, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-page.html',
   styleUrl: './users-page.scss',
@@ -27,25 +30,53 @@ export class UsersPage {
   protected readonly roles = inject(RoleStore);
   protected readonly departments = inject(DepartmentStore);
 
-  protected readonly search = signal('');
-  protected readonly roleFilter = signal('');
   protected readonly dialogOpen = signal(false);
   protected readonly editingId = signal<EntityId | null>(null);
 
-  protected readonly rows = computed(() => {
-    const term = this.search().trim();
-    return this.employees
-      .all()
-      .filter((e) => !this.roleFilter() || e.roleId === this.roleFilter())
-      .filter((e) => !term || e.name.includes(term) || e.title.includes(term) || e.email.includes(term))
-      .map((user) => ({ user, role: this.roles.find(user.roleId), department: this.departments.find(user.departmentId) }));
+  /** One page of users by name, as the server searches them. */
+  protected readonly list = new PagedQuery<EmployeeFilter, Employee>({ q: '', roleId: '', departmentId: '', status: '' }, 20, (filter, page, size) =>
+    this.employees.search(filter, page, size),
+  );
+
+  protected readonly rows = computed(() =>
+    this.list.items().map((listed) => {
+      // The held copy carries an edit made here before the page is read again.
+      const user = this.employees.find(listed.id) ?? listed;
+      return { user, role: this.roles.find(user.roleId), department: this.departments.find(user.departmentId) };
+    }),
+  );
+
+  protected readonly filtered = computed(() => Object.values(this.list.filter()).some((value) => value !== ''));
+
+  /** Users per role, counted by the server. */
+  protected readonly roleCounts = signal<ReadonlyMap<EntityId, number> | undefined>(undefined);
+  protected readonly totalUsers = computed(() => {
+    const counts = this.roleCounts();
+    return counts && [...counts.values()].reduce((sum, count) => sum + count, 0);
   });
 
-  protected readonly stats = computed(() => ({
-    total: this.employees.all().length,
-    active: this.employees.activeUsers().length,
-    roles: this.roles.all().length,
-  }));
+  constructor() {
+    let first = true;
+    effect((onCleanup) => {
+      this.employees.revision();
+      const timer = setTimeout(() => untracked(() => this.refresh()), first ? 0 : 1000);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    inject(DestroyRef).onDestroy(() => this.list.destroy());
+  }
+
+  private refresh(): void {
+    void this.list.reload();
+    void this.roles.employeeCounts().then(
+      (counts) => this.roleCounts.set(counts),
+      () => undefined, // the chips show a dash
+    );
+  }
+
+  protected clearFilters(): void {
+    this.list.patch({ q: '', roleId: '', departmentId: '', status: '' });
+  }
 
   protected readonly form = this.fb.group({
     name: ['', Validators.required],

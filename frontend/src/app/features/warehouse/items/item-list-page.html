@@ -122,7 +122,7 @@
       </tbody>
     </table>
   </div>
-  <app-pager [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
+  <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
 <app-item-wizard [(open)]="creating" (created)="open($event)" />

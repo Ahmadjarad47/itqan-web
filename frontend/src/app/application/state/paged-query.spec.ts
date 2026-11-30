@@ -80,4 +80,50 @@ describe('PagedQuery', () => {
 
     expect(calls.at(-1)?.page).toBe(1);
   });
+
+  it('does not leave the old rows under a new page or filter while the answer is on its way', async () => {
+    void query.reload();
+    answers[0](page(['a', 'b'], 1, 5));
+    await settle();
+
+    query.goTo(2);
+
+    expect(query.items()).toEqual([]);
+    expect([query.waiting(), query.answered()]).toEqual([true, false]);
+    expect([query.page(), query.total()]).toEqual([2, 5]); // the way to the other pages stays
+    answers[1](page(['c', 'd'], 2, 5));
+    await settle();
+    expect(query.items()).toEqual(['c', 'd']);
+    expect(query.waiting()).toBe(false);
+
+    query.patch({ q: 'z' });
+    expect(query.items()).toEqual([]);
+  });
+
+  it('keeps the rows on screen while the same page is read again', async () => {
+    void query.reload();
+    answers[0](page(['a', 'b'], 1, 5));
+    await settle();
+
+    void query.reload();
+
+    expect(query.items()).toEqual(['a', 'b']);
+    expect(query.waiting()).toBe(false);
+  });
+
+  it('shows no rows of another page when the new one cannot be read', async () => {
+    let fail = false;
+    const failing = new PagedQuery<Filter, string>({ q: '' }, 2, async (_filter, number) => {
+      if (fail) throw new Error('no answer');
+      return page(['a', 'b'], number, 5);
+    });
+    await failing.reload();
+    fail = true;
+
+    failing.goTo(2);
+    await settle();
+
+    expect(failing.items()).toEqual([]);
+    expect([failing.waiting(), failing.error()]).toEqual([false, 'no answer']);
+  });
 });

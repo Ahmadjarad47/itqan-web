@@ -12,6 +12,10 @@ export class WorkstationStore extends RemoteEntityStore<Workstation> {
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
 
+  operationCounts(): Promise<ReadonlyMap<EntityId, number>> {
+    return (this.repository as WorkstationRepository).operationCounts();
+  }
+
   create(data: WorkstationDraft): Promise<Workstation> {
     return this.add(data);
   }

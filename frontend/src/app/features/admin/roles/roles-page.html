@@ -14,17 +14,33 @@
 @if (view() === 'editor') {
   <div class="layout">
     <aside class="card role-list">
-      @for (role of roles.sorted(); track role.id) {
+      <div class="role-list__filters">
+        <div class="search-box">
+          <app-icon name="search" [size]="16" />
+          <input class="input input--sm" placeholder="بحث في الأدوار" aria-label="بحث في الأدوار" [value]="roleSearch()" (input)="roleSearch.set($any($event.target).value)" />
+        </div>
+        <select class="select input--sm" aria-label="تصفية حسب نوع الدور" (change)="roleKind.set($any($event.target).value)">
+          <option value="" [selected]="!roleKind()">كل الأدوار</option>
+          <option value="system" [selected]="roleKind() === 'system'">الأساسية</option>
+          <option value="custom" [selected]="roleKind() === 'custom'">المخصصة</option>
+        </select>
+      </div>
+      @for (role of rolesShown(); track role.id) {
         <button type="button" class="role" [class.active]="role.id === selectedId()" (click)="selectedId.set(role.id)">
           <span class="role__dot" [style.background]="role.color"></span>
           <span class="role__text">
             <strong>{{ role.name }}</strong>
-            <small class="num">{{ role.permissions.length }} / {{ total }} صلاحية · {{ employees.withRole(role.id).length }} مستخدم</small>
+            <small class="num">{{ role.permissions.length }} / {{ total }} صلاحية · {{ roleCounts()?.get(role.id) ?? '—' }} مستخدم</small>
           </span>
           @if (role.system) {
             <span class="badge">أساسي</span>
           }
         </button>
+      } @empty {
+        <p class="subtle none">لا توجد أدوار مطابقة</p>
+      }
+      @if (matchingRoles().length > rolePageSize) {
+        <app-pager [page]="rolePage()" [pageSize]="rolePageSize" [total]="matchingRoles().length" (pageChange)="wantedRolePage.set($event)" />
       }
     </aside>
 
@@ -50,61 +66,125 @@
                 </div>
               </div>
             </div>
-            <div class="members">
-              <span class="subtle">المستخدمون بهذا الدور</span>
-              <div class="avatars">
-                @for (m of members(); track m.id) {
-                  <app-avatar [name]="m.name" [size]="30" />
-                } @empty {
-                  <span class="subtle">لا أحد</span>
-                }
-              </div>
-              @if (!role.system) {
-                <button type="button" class="btn btn--sm btn--danger" (click)="remove(role)"><app-icon name="trash" [size]="14" /> حذف الدور</button>
-              }
-            </div>
+            @if (!role.system) {
+              <button type="button" class="btn btn--sm btn--danger delete-role" (click)="remove(role)"><app-icon name="trash" [size]="14" /> حذف الدور</button>
+            }
           </div>
           @if (locked()) {
             <p class="lock"><app-icon name="shield" [size]="15" /> دور مدير النظام يحتفظ دائماً بجميع الصلاحيات ولا يمكن تقييده.</p>
           }
         </div>
 
-        <div class="groups">
-          @for (group of groups; track group.module) {
-            @let state = groupState(role, group);
-            <div class="card group">
-              <button type="button" class="group__head" [disabled]="locked()" (click)="toggleGroup(role, group)">
-                <span class="group__icon"><app-icon [name]="group.icon" [size]="17" /></span>
-                <strong>{{ group.module }}</strong>
-                <span class="tri" [class]="'tri tri--' + state">
-                  @if (state === 'all') {
-                    <app-icon name="check" [size]="13" />
-                  } @else if (state === 'some') {
-                    <span class="dash"></span>
-                  }
-                </span>
-              </button>
-              @for (p of group.permissions; track p.key) {
-                <label class="perm" [class.on]="has(role, p.key)">
-                  <span class="perm__text">
-                    <strong>{{ p.label }}</strong>
-                    <small>{{ p.hint }}</small>
-                    <code class="ltr">{{ p.key }}</code>
-                  </span>
-                  <span class="toggle">
-                    <input type="checkbox" [checked]="has(role, p.key)" [disabled]="locked()" (change)="toggle(role, p.key)" />
-                    <span class="toggle__track"></span>
-                  </span>
-                </label>
-              }
-            </div>
-          }
+        <div class="segmented sections" role="tablist">
+          <button type="button" role="tab" [class.active]="section() === 'permissions'" [attr.aria-selected]="section() === 'permissions'" (click)="section.set('permissions')">
+            <app-icon name="shield" [size]="15" /> الصلاحيات <span class="count num">{{ role.permissions.length }}</span>
+          </button>
+          <button type="button" role="tab" [class.active]="section() === 'members'" [attr.aria-selected]="section() === 'members'" (click)="section.set('members')">
+            <app-icon name="users" [size]="15" /> المستخدمون <span class="count num">{{ roleCounts()?.get(role.id) ?? '—' }}</span>
+          </button>
         </div>
+
+        @if (section() === 'permissions') {
+          <div class="card">
+            <ng-container [ngTemplateOutlet]="permissionFilters" [ngTemplateOutletContext]="{ grant: true }" />
+          </div>
+          <div class="groups">
+            @for (entry of visibleGroups(); track entry.group.module) {
+              @let group = entry.group;
+              @let state = groupState(role, group);
+              <div class="card group">
+                <button type="button" class="group__head" [disabled]="locked()" [title]="'تفعيل أو إلغاء كل صلاحيات ' + group.module" (click)="toggleGroup(role, group)">
+                  <span class="group__icon"><app-icon [name]="group.icon" [size]="17" /></span>
+                  <strong>{{ group.module }}</strong>
+                  <span class="tri" [class]="'tri tri--' + state">
+                    @if (state === 'all') {
+                      <app-icon name="check" [size]="13" />
+                    } @else if (state === 'some') {
+                      <span class="dash"></span>
+                    }
+                  </span>
+                </button>
+                @for (p of entry.permissions; track p.key) {
+                  <label class="perm" [class.on]="has(role, p.key)">
+                    <span class="perm__text">
+                      <strong>{{ p.label }}</strong>
+                      <small>{{ p.hint }}</small>
+                      <code class="ltr">{{ p.key }}</code>
+                    </span>
+                    <span class="toggle">
+                      <input type="checkbox" [checked]="has(role, p.key)" [disabled]="locked()" (change)="toggle(role, p.key)" />
+                      <span class="toggle__track"></span>
+                    </span>
+                  </label>
+                }
+              </div>
+            } @empty {
+              <div class="card none-card"><app-empty-state icon="shield" title="لا توجد صلاحيات مطابقة" /></div>
+            }
+          </div>
+        } @else {
+          <div class="card">
+            <div class="filters">
+              <div class="search-box">
+                <app-icon name="search" [size]="16" />
+                <input class="input input--sm" placeholder="بحث بالاسم أو المسمى أو البريد" aria-label="بحث في مستخدمي الدور" [value]="members.filter().q" (input)="members.patch({ q: $any($event.target).value }, { debounce: true })" />
+              </div>
+              <select class="select input--sm" aria-label="تصفية حسب القسم" (change)="members.patch({ departmentId: $any($event.target).value })">
+                <option value="" [selected]="!members.filter().departmentId">كل الأقسام</option>
+                @for (d of departments.all(); track d.id) {
+                  <option [value]="d.id" [selected]="members.filter().departmentId === d.id">{{ d.name }}</option>
+                }
+              </select>
+              <select class="select input--sm" aria-label="تصفية حسب الحالة" (change)="members.patch({ status: $any($event.target).value })">
+                <option value="" [selected]="!members.filter().status">كل الحالات</option>
+                <option value="active" [selected]="members.filter().status === 'active'">نشط</option>
+                <option value="inactive" [selected]="members.filter().status === 'inactive'">معطّل</option>
+              </select>
+              <a class="btn btn--sm" routerLink="/admin/users"><app-icon name="users" [size]="14" /> إدارة المستخدمين</a>
+            </div>
+            @if (members.error(); as error) {
+              <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }} <button type="button" class="btn btn--sm" (click)="members.reload()">إعادة المحاولة</button></p>
+            }
+            <div class="table-wrap" [style.opacity]="members.loading() ? 0.6 : 1" [attr.aria-busy]="members.loading()">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>المستخدم</th>
+                    <th>القسم</th>
+                    <th>البريد</th>
+                    <th>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of members.items(); track m.id) {
+                    <tr>
+                      <td>
+                        <div class="row">
+                          <app-avatar [name]="m.name" [size]="32" />
+                          <span class="who"><strong>{{ m.name }}</strong><small>{{ m.title }}</small></span>
+                        </div>
+                      </td>
+                      <td class="muted">{{ departmentName(m.departmentId) }}</td>
+                      <td class="ltr muted">{{ m.email }}</td>
+                      <td><span class="badge" [class.badge--success]="m.active">{{ m.active ? 'نشط' : 'معطّل' }}</span></td>
+                    </tr>
+                  } @empty {
+                    @if (members.answered()) {
+                      <tr><td colspan="4"><app-empty-state icon="users" title="لا يوجد مستخدمون مطابقون" /></td></tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-pager [waiting]="members.waiting()" [page]="members.page()" [pageSize]="members.pageSize" [total]="members.total()" (pageChange)="members.goTo($event)" />
+          </div>
+        }
       </section>
     }
   </div>
 } @else {
   <section class="card">
+    <ng-container [ngTemplateOutlet]="permissionFilters" [ngTemplateOutletContext]="{ grant: false }" />
     <div class="table-wrap">
       <table class="table matrix">
         <thead>
@@ -118,11 +198,12 @@
           </tr>
         </thead>
         <tbody>
-          @for (group of groups; track group.module) {
+          @for (entry of visibleGroups(); track entry.group.module) {
+            @let group = entry.group;
             <tr class="matrix__group">
               <td [attr.colspan]="roles.sorted().length + 1"><app-icon [name]="group.icon" [size]="14" /> {{ group.module }}</td>
             </tr>
-            @for (p of group.permissions; track p.key) {
+            @for (p of entry.permissions; track p.key) {
               <tr>
                 <td>{{ p.label }}</td>
                 @for (role of roles.sorted(); track role.id) {
@@ -143,12 +224,36 @@
                 }
               </tr>
             }
+          } @empty {
+            <tr><td [attr.colspan]="roles.sorted().length + 1"><app-empty-state icon="shield" title="لا توجد صلاحيات مطابقة" /></td></tr>
           }
         </tbody>
       </table>
     </div>
   </section>
 }
+
+<ng-template #permissionFilters let-grant="grant">
+  <div class="filters">
+    <div class="search-box">
+      <app-icon name="search" [size]="16" />
+      <input class="input input--sm" placeholder="بحث في الصلاحيات" aria-label="بحث في الصلاحيات" [value]="permissionSearch()" (input)="permissionSearch.set($any($event.target).value)" />
+    </div>
+    <select class="select input--sm" aria-label="تصفية حسب الوحدة" (change)="moduleFilter.set($any($event.target).value)">
+      <option value="" [selected]="!moduleFilter()">كل الوحدات</option>
+      @for (g of groups; track g.module) {
+        <option [value]="g.module" [selected]="moduleFilter() === g.module">{{ g.module }}</option>
+      }
+    </select>
+    @if (grant) {
+      <select class="select input--sm" aria-label="تصفية حسب منح الصلاحية" (change)="grantFilter.set($any($event.target).value)">
+        <option value="" [selected]="!grantFilter()">الممنوحة وغير الممنوحة</option>
+        <option value="granted" [selected]="grantFilter() === 'granted'">الممنوحة فقط</option>
+        <option value="denied" [selected]="grantFilter() === 'denied'">غير الممنوحة فقط</option>
+      </select>
+    }
+  </div>
+</ng-template>
 
 <app-modal [(open)]="creating" title="دور جديد" width="520px">
   <form class="form-grid" [formGroup]="form" (ngSubmit)="create()" id="role-form" [appDraft]="'role:new'" [draftActive]="creating()">

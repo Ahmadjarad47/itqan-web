@@ -19,12 +19,15 @@
   <section class="card">
     <div class="filters">
       @for (f of filters; track f.key) {
-        <button type="button" class="chip" [class.active]="filter() === f.key" (click)="filter.set(f.key)">
-          {{ f.label }} <span class="count num">{{ counts()[f.key] }}</span>
+        <button type="button" class="chip" [class.active]="list.filter().tab === f.key" (click)="list.patch({ tab: f.key })">
+          {{ f.label }} <span class="count num">{{ counts()?.[f.key] ?? '…' }}</span>
         </button>
       }
     </div>
-    <div class="table-wrap">
+    @if (list.error(); as error) {
+      <p class="subtle" role="alert" style="padding: 12px 16px">{{ error }} <button type="button" class="btn btn--sm" (click)="list.reload()">إعادة المحاولة</button></p>
+    }
+    <div class="table-wrap" [style.opacity]="list.loading() ? 0.6 : 1" [attr.aria-busy]="list.loading()">
       <table class="table">
         <thead>
           <tr>
@@ -94,11 +97,14 @@
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="6"><app-empty-state icon="clipboard" title="لا توجد مهام في هذا التصنيف" /></td></tr>
+            @if (list.answered()) {
+              <tr><td colspan="6"><app-empty-state icon="clipboard" title="لا توجد مهام في هذا التصنيف" /></td></tr>
+            }
           }
         </tbody>
       </table>
     </div>
+    <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
   </section>
 
   <aside class="card report">
@@ -109,19 +115,19 @@
       </div>
     </div>
     <div class="card__body">
-      @for (r of report(); track r.dept.id) {
+      @for (r of report(); track r.departmentId) {
         <div class="dept">
           <div class="dept__head">
-            <strong>{{ r.dept.name }}</strong>
+            <strong>{{ r.departmentName }}</strong>
             <span class="subtle num">{{ r.total }} مهام</span>
           </div>
           <app-progress-bar [value]="r.progress" />
           <div class="dept__facts">
             <span><i class="dot active"></i>نشطة <b class="num">{{ r.active }}</b></span>
             <span><i class="dot done"></i>مكتملة <b class="num">{{ r.completed }}</b></span>
-            <span>كمية منجزة <b class="num">{{ r.quantity | num }}</b></span>
-            @if (r.issues) {
-              <span class="issue">ملاحظات جودة <b class="num">{{ r.issues }}</b></span>
+            <span>كمية منجزة <b class="num">{{ r.completedQuantity | num }}</b></span>
+            @if (r.qualityIssues) {
+              <span class="issue">ملاحظات جودة <b class="num">{{ r.qualityIssues }}</b></span>
             }
           </div>
         </div>

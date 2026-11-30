@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Workstation } from '@domain/models';
 import { WorkstationRepository } from '@domain/ports/repositories';
+import { firstValueFrom } from 'rxjs';
 import { HttpRepository } from '../http-repository';
 
 interface WorkstationDto {
@@ -15,6 +16,11 @@ interface WorkstationDto {
 @Injectable({ providedIn: 'root' })
 export class HttpWorkstationRepository extends HttpRepository<Workstation, WorkstationDto> implements WorkstationRepository {
   protected readonly path = '/workstations';
+
+  async operationCounts(): Promise<ReadonlyMap<string, number>> {
+    const rows = await firstValueFrom(this.http.get<{ id: string; operationCount: number }[]>(this.url()));
+    return new Map(rows.map((row) => [row.id, row.operationCount]));
+  }
 
   protected fromDto(dto: WorkstationDto): Workstation {
     return { id: dto.id, code: dto.code, name: dto.name, hourlyRate: dto.hourlyRate, departmentId: dto.departmentId, version: dto.version };

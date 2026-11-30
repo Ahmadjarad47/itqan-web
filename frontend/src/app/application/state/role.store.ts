@@ -9,6 +9,10 @@ export class RoleStore extends RemoteEntityStore<Role, RoleDraft> {
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => Number(b.system) - Number(a.system) || a.name.localeCompare(b.name, 'ar')));
 
+  employeeCounts(): Promise<ReadonlyMap<EntityId, number>> {
+    return (this.repository as RoleRepository).employeeCounts();
+  }
+
   /** `copyFromRoleId` makes the new role start with that role's permissions; otherwise it starts with `dashboard.view` only. */
   async create(data: RoleDraft): Promise<Role> {
     return this.add(data);

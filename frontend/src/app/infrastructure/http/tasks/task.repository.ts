@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { EntityId, IsoDate, IsoDateTime, PurchaseStageKey, RejectReason, TaskKind, TaskMessage, TaskStatus, WorkTask } from '@domain/models';
 import { TaskDraft, TaskRepository } from '@domain/ports/repositories';
+import { DepartmentTaskReport, ManagedTaskPage, NodeTaskCount, NodeTaskPage, TaskCounts, TaskPage, TaskTab } from '@domain/ports/task-board';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { HttpRepository, ifMatch, PagedDto } from '../http-repository';
@@ -136,6 +137,38 @@ export class HttpTaskRepository extends HttpRepository<WorkTask, TaskDto, TaskDr
   async listMine(): Promise<WorkTask[]> {
     const own = await firstValueFrom(this.http.get<TaskDto[]>(this.url('/mine?view=full')));
     return own.map((dto) => this.fromDto(dto));
+  }
+
+  async searchManaged(tab: TaskTab, page: number, pageSize: number): Promise<ManagedTaskPage> {
+    const params = new URLSearchParams({ view: 'full', page: String(page), pageSize: String(pageSize), archived: String(tab === 'archived') });
+    if (tab !== 'all' && tab !== 'archived') params.set('status', tab);
+    const reply = await firstValueFrom(this.http.get<{ counts: TaskCounts; page: PagedDto<TaskDto> }>(this.url(`?${params}`)));
+    return { ...this.pageOf(reply.page), counts: reply.counts };
+  }
+
+  async mineOpen(): Promise<WorkTask[]> {
+    const own = await firstValueFrom(this.http.get<TaskDto[]>(this.url('/mine?view=full&open=true')));
+    return own.map((dto) => this.fromDto(dto));
+  }
+
+  async mineCompleted(page: number, pageSize: number): Promise<TaskPage> {
+    return this.pageOf(await firstValueFrom(this.http.get<PagedDto<TaskDto>>(this.url(`/mine/completed?page=${page}&pageSize=${pageSize}`))));
+  }
+
+  departmentReport(): Promise<DepartmentTaskReport[]> {
+    return firstValueFrom(this.http.get<DepartmentTaskReport[]>(this.url('/report/departments')));
+  }
+
+  nodeCounts(projectId: EntityId): Promise<NodeTaskCount[]> {
+    return firstValueFrom(this.http.get<NodeTaskCount[]>(`${API_BASE}/projects/${projectId}/task-counts`));
+  }
+
+  nodeTasks(nodeId: EntityId, page: number, pageSize: number): Promise<NodeTaskPage> {
+    return firstValueFrom(this.http.get<NodeTaskPage>(`${API_BASE}/nodes/${nodeId}/tasks?page=${page}&pageSize=${pageSize}`));
+  }
+
+  private pageOf(dto: PagedDto<TaskDto>): TaskPage {
+    return { items: dto.items.map((item) => this.fromDto(item)), page: dto.page, pageSize: dto.pageSize, total: dto.total };
   }
 
   seen(task: WorkTask): Promise<WorkTask> {

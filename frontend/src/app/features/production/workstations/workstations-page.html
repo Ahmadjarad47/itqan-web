@@ -20,7 +20,7 @@
             <td><strong>{{ row.workstation.name }}</strong></td>
             <td>{{ row.department?.name ?? '—' }}</td>
             <td class="num">{{ row.workstation.hourlyRate | money }}</td>
-            <td class="num">{{ row.operations | num }}</td>
+            <td class="num">{{ row.operations === undefined ? '—' : (row.operations | num) }}</td>
             <td>
               <div class="row" *appCan="'routing.edit'">
                 <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل" (click)="openEdit(row.workstation)"><app-icon name="edit" [size]="15" /></button>
@@ -34,6 +34,7 @@
       </tbody>
     </table>
   </div>
+  <app-pager [page]="page()" [pageSize]="pageSize" [total]="total()" (pageChange)="goTo($event)" />
 </section>
 
 <app-modal [(open)]="dialogOpen" [title]="editingId() ? 'تعديل محطة العمل' : 'محطة عمل جديدة'" width="520px">

@@ -1,4 +1,4 @@
-import { EntityId, IsoDate, OperationLocation, QcStatus, SerialUnitStatus } from '../models';
+import { EntityId, IsoDate, OperationLocation, QcStatus, SerialUnitStatus, Discipline } from '../models';
 
 /** How many serial units of a model are in each status (GET hierarchy). */
 export interface HierarchyUnitCounts {
@@ -101,16 +101,34 @@ export interface PoolItem {
   readonly progress: number;
   readonly state: PoolState;
   readonly lotSize: number;
+  readonly discipline: Discipline;
+  /** What the component's own operations cost per unit. */
+  readonly operationCost: number;
 }
 
+/** Over every make component of the project filter. */
+export interface PoolTotals {
+  readonly components: number;
+  readonly operations: number;
+  readonly plannedHours: number;
+  readonly externalOperations: number;
+}
+
+/** One page of the pool. `total` counts what matches the project and state filters, on every page together. */
 export interface PoolReport {
   readonly counts: PoolCounts;
   readonly items: readonly PoolItem[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+  readonly totals: PoolTotals;
 }
 
 export interface PoolQuery {
   readonly projectId?: EntityId | null;
   readonly state?: PoolState | null;
+  readonly page?: number;
+  readonly pageSize?: number;
 }
 
 /** Port to the server's read models for the organisation chart, the Gantt chart and the make pool. */

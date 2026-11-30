@@ -20,6 +20,11 @@ export class HttpRoleRepository extends HttpRepository<Role, RoleDto, RoleDraft>
   protected readonly path = '/roles';
   protected override readonly fullList = true;
 
+  async employeeCounts(): Promise<ReadonlyMap<string, number>> {
+    const rows = await firstValueFrom(this.http.get<{ id: string; employeeCount: number }[]>(this.url()));
+    return new Map(rows.map((row) => [row.id, row.employeeCount]));
+  }
+
   protected fromDto(dto: RoleDto): Role {
     return {
       id: dto.id,

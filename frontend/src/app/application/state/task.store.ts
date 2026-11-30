@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Attachment, EntityId, RejectReason, TaskProgressEntry, TaskStatus, WorkTask } from '@domain/models';
 import { TaskDraft, TaskRepository } from '@domain/ports/repositories';
+import { DepartmentTaskReport, ManagedTaskPage, NodeTaskCount, NodeTaskPage, TaskPage, TaskTab } from '@domain/ports/task-board';
 import { canTransition, nowIso } from '@domain/rules';
 import { AuthorizationService } from '../auth/authorization.service';
 import { AttachmentStore } from './attachment.store';
@@ -22,6 +23,55 @@ export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
     this.messagesRevision.update((n) => n + 1);
   }
 
+  /** Goes up after every change, here or by someone else: the open lists and counts are read again. */
+  readonly revision = signal(0);
+
+  /** One page of the manager's board; its tasks are remembered, so they can be opened, archived and re-sent. */
+  async searchManaged(tab: TaskTab, page: number, pageSize: number): Promise<ManagedTaskPage> {
+    const result = await this.tasks.searchManaged(tab, page, pageSize);
+    this.remember(result.items);
+    return result;
+  }
+
+  /** The signed-in employee's open tasks, read from the server and remembered. */
+  async mineOpen(): Promise<readonly WorkTask[]> {
+    const open = await this.tasks.mineOpen();
+    this.remember(open);
+    return open;
+  }
+
+  async mineCompleted(page: number, pageSize: number): Promise<TaskPage> {
+    const result = await this.tasks.mineCompleted(page, pageSize);
+    this.remember(result.items);
+    return result;
+  }
+
+  departmentReport(): Promise<DepartmentTaskReport[]> {
+    return this.tasks.departmentReport();
+  }
+
+  nodeCounts(projectId: EntityId): Promise<NodeTaskCount[]> {
+    return this.tasks.nodeCounts(projectId);
+  }
+
+  nodeTasks(nodeId: EntityId, page: number, pageSize: number): Promise<NodeTaskPage> {
+    return this.tasks.nodeTasks(nodeId, page, pageSize);
+  }
+
+  override async syncOne(id: EntityId, action: 'created' | 'updated' | 'deleted'): Promise<void> {
+    await super.syncOne(id, action);
+    this.revision.update((n) => n + 1);
+  }
+
+  protected override reportsChanged(): void {
+    this.revision.update((n) => n + 1);
+    super.reportsChanged();
+  }
+
+  private get tasks(): TaskRepository {
+    return this.repository as TaskRepository;
+  }
+
   readonly sorted = computed(() => [...this.all()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   readonly active = computed(() => this.sorted().filter((task) => !task.archived));
   readonly archived = computed(() => this.sorted().filter((task) => task.archived));
@@ -39,9 +89,14 @@ export class TaskStore extends RemoteEntityStore<WorkTask, TaskDraft> {
     return { ...task, messages: task.messages ?? [], chatReadAt: task.chatReadAt ?? {} };
   }
 
-  /** A command's reply does not carry the files: keep the ones on screen. */
+  /** Neither a command's reply nor a list carries the files or the chat: keep the ones on screen. */
   protected override merge(saved: WorkTask, current: WorkTask | undefined): WorkTask {
-    return current?.attachments ? { ...saved, attachments: current.attachments } : saved;
+    if (!current) return saved;
+    return {
+      ...saved,
+      attachments: current.attachments ?? saved.attachments,
+      messages: saved.messages.length ? saved.messages : current.messages,
+    };
   }
 
   create(data: NewTask): Promise<WorkTask> {

@@ -110,7 +110,7 @@
         </tbody>
       </table>
     </div>
-    <app-pager [page]="board.page()" [pageSize]="board.pageSize" [total]="board.total()" (pageChange)="board.goTo($event)" />
+    <app-pager [waiting]="board.waiting()" [page]="board.page()" [pageSize]="board.pageSize" [total]="board.total()" (pageChange)="board.goTo($event)" />
   </section>
 } @else {
   <section class="card form-card" *appCan="'inventory.manage'">

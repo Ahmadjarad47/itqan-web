@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ProjectInsightsQuery } from '@application/queries/project-insights.query';
 import { TaskViewQuery } from '@application/queries/task-view.query';
+import { AuthorizationService } from '@application/auth/authorization.service';
+import { PagedQuery } from '@application/state/paged-query';
 import { BomStore } from '@application/state/bom.store';
 import { DepartmentStore, EmployeeStore } from '@application/state/organization.store';
 import { ProjectStore } from '@application/state/project.store';
@@ -17,9 +19,9 @@ import {
   REJECT_REASON_LABELS,
   TASK_STATUS_LABELS,
   TaskKind,
-  TaskStatus,
   WorkTask,
 } from '@domain/models';
+import { DepartmentTaskReport, TaskCounts, TaskTab } from '@domain/ports/task-board';
 import { PURCHASE_STAGES, todayIso, unreadMessages } from '@domain/rules';
 import { TaskChat } from '../shared/task-chat';
 import { TaskFiles } from '../shared/task-files';
@@ -31,23 +33,23 @@ import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 import { ProgressBar } from '@shared/ui/progress/progress';
 import { StatCard } from '@shared/ui/stat-card/stat-card';
 import { TaskStatusBadge } from '../shared/task-status-badge';
 
 import { FormDraft } from '@shared/ui/form-draft/form-draft';
 
-type Filter = 'all' | TaskStatus | 'archived';
-
 @Component({
   selector: 'app-task-manager-page',
-  imports: [ReactiveFormsModule, FormDraft, PageHeader, StatCard, Icon, Modal, Avatar, EmptyState, ProgressBar, TaskStatusBadge, TaskChat, TaskFiles, ArDatePipe, NumPipe],
+  imports: [ReactiveFormsModule, FormDraft, PageHeader, StatCard, Icon, Modal, Avatar, EmptyState, ProgressBar, TaskStatusBadge, TaskChat, TaskFiles, ArDatePipe, NumPipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './task-manager-page.html',
   styleUrl: './task-manager-page.scss',
 })
 export class TaskManagerPage {
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthorizationService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly tasks = inject(TaskStore);
   private readonly views = inject(TaskViewQuery);
@@ -62,14 +64,13 @@ export class TaskManagerPage {
   protected readonly employees = inject(EmployeeStore);
 
   protected readonly rejectLabels = REJECT_REASON_LABELS;
-  protected readonly filter = signal<Filter>('all');
   protected readonly creating = signal(false);
   protected readonly reassigning = signal<WorkTask | null>(null);
   protected readonly reassignOpen = signal(false);
   protected readonly reassignDept = signal('');
   protected readonly reassignEmployee = signal('');
 
-  protected readonly filters: { key: Filter; label: string }[] = [
+  protected readonly filters: { key: TaskTab; label: string }[] = [
     { key: 'all', label: 'الكل' },
     { key: 'sent', label: 'مُرسلة' },
     { key: 'accepted', label: 'مقبولة' },
@@ -79,49 +80,55 @@ export class TaskManagerPage {
     { key: 'archived', label: 'الأرشيف' },
   ];
 
-  protected readonly counts = computed(() => {
-    const result = { all: 0, sent: 0, accepted: 0, active: 0, rejected: 0, completed: 0, archived: this.tasks.archived().length } as Record<Filter, number>;
-    for (const task of this.tasks.active()) {
-      result.all++;
-      result[task.status]++;
-    }
+  /** Counted by the server over every task. */
+  protected readonly counts = signal<TaskCounts | undefined>(undefined);
+  /** One page of the chosen tab, newest first. */
+  protected readonly list = new PagedQuery<{ tab: TaskTab }, WorkTask>({ tab: 'all' }, 25, async ({ tab }, page, size) => {
+    const result = await this.tasks.searchManaged(tab, page, size);
+    this.counts.set(result.counts);
     return result;
   });
 
-  protected readonly rows = computed(() => {
-    const filter = this.filter();
-    const source = filter === 'archived' ? this.tasks.archived() : this.tasks.active().filter((t) => filter === 'all' || t.status === filter);
-    return source.map((task) => this.views.view(task));
-  });
+  protected readonly rows = computed(() =>
+    // The held copy shows a change made here before the page is read again.
+    this.list.items().map((task) => this.views.view(this.tasks.find(task.id) ?? task)),
+  );
 
-  /** Aggregated report merging data reported from employee screens. */
-  protected readonly report = computed(() => {
-    const all = this.tasks.all();
-    const rows = this.departments.all().map((dept) => {
-      const list = all.filter((t) => t.departmentId === dept.id);
-      const views = list.map((t) => this.views.view(t));
-      return {
-        dept,
-        total: list.length,
-        active: list.filter((t) => t.status === 'active').length,
-        completed: list.filter((t) => t.status === 'completed').length,
-        quantity: views.reduce((sum, v) => sum + v.completedQuantity, 0),
-        issues: list.reduce((sum, t) => sum + t.progress.filter((p) => !p.qualityOk).length, 0),
-        progress: views.length ? views.reduce((sum, v) => sum + v.progress, 0) / views.length : 0,
-      };
-    });
-    return rows.filter((r) => r.total > 0);
-  });
+  /** Aggregated report merging data reported from employee screens, added up by the server. */
+  protected readonly report = signal<readonly DepartmentTaskReport[]>([]);
 
   protected readonly kpis = computed(() => {
-    const views = this.tasks.active().map((t) => this.views.view(t));
+    const counts = this.counts();
     return {
-      open: views.filter((v) => v.task.status !== 'completed').length,
-      active: views.filter((v) => v.task.status === 'active').length,
-      overdue: views.filter((v) => v.overdue).length,
-      returned: views.filter((v) => v.task.status === 'rejected').length,
+      open: counts ? counts.all - counts.completed : 0,
+      active: counts?.active ?? 0,
+      overdue: counts?.overdue ?? 0,
+      returned: counts?.rejected ?? 0,
     };
   });
+
+  private refresh(): void {
+    void this.list.reload();
+    this.tasks
+      .departmentReport()
+      .then((rows) => this.report.set(rows))
+      .catch(() => this.report.set([]));
+  }
+
+  /** The dialog's lists may not be among those read at start-up: read them for the chosen project and component. */
+  private readProject(projectId: string): void {
+    if (projectId && this.auth.can('projects.view')) void this.bom.loadProject(projectId).catch(() => this.dialogReadFailed());
+  }
+
+  private readComponent(nodeId: string): void {
+    if (!nodeId) return;
+    if (this.auth.can('production.view')) void this.routing.reloadNode(nodeId).catch(() => this.dialogReadFailed());
+    if (this.auth.can('procurement.view')) void this.purchases.loadForNode(nodeId).catch(() => this.dialogReadFailed());
+  }
+
+  private dialogReadFailed(): void {
+    this.toast.error('تعذّر تحميل خيارات المهمة', 'أعد اختيار المشروع أو المكون.');
+  }
 
   // ---- New task flow: scope & activity → department & person → dates & notes → send
   protected readonly form = this.fb.group({
@@ -177,12 +184,29 @@ export class TaskManagerPage {
   protected readonly statusLabels = TASK_STATUS_LABELS;
 
   constructor() {
+    let first = true;
+    // Whenever tasks or their chats change (here or by someone else) the shown page and the report are read again, at most once a second.
+    effect((onCleanup) => {
+      this.tasks.revision();
+      this.tasks.messagesRevision();
+      const timer = setTimeout(() => untracked(() => this.refresh()), first ? 0 : 1000);
+      first = false;
+      onCleanup(() => clearTimeout(timer));
+    });
+    inject(DestroyRef).onDestroy(() => this.list.destroy());
+
     const controls = this.form.controls;
     controls.scope.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.form.patchValue({ projectId: '', nodeId: '', activity: '', targetQuantity: 1 });
     });
-    controls.projectId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => controls.nodeId.setValue(''));
-    controls.nodeId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => controls.activity.setValue(''));
+    controls.projectId.valueChanges.pipe(takeUntilDestroyed()).subscribe((projectId) => {
+      controls.nodeId.setValue('');
+      this.readProject(projectId);
+    });
+    controls.nodeId.valueChanges.pipe(takeUntilDestroyed()).subscribe((nodeId) => {
+      controls.activity.setValue('');
+      this.readComponent(nodeId);
+    });
     controls.activity.valueChanges.pipe(takeUntilDestroyed()).subscribe((activity) => this.applyActivityDefaults(activity));
     controls.departmentId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => controls.assigneeId.setValue(''));
   }

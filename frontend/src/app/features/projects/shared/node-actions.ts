@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, effect, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BomStore } from '@application/state/bom.store';
 import { PurchaseStore } from '@application/state/purchase.store';
-import { TaskStore } from '@application/state/task.store';
+import { NodeTaskCounts } from '@application/state/node-task-counts';
 import { BomNode, EntityId } from '@domain/models';
 import { Icon } from '@shared/ui/icon/icon';
 
@@ -106,7 +106,7 @@ interface RouteAction {
 export class NodeActions {
   private readonly bom = inject(BomStore);
   private readonly purchases = inject(PurchaseStore);
-  private readonly taskStore = inject(TaskStore);
+  private readonly openTasks = inject(NodeTaskCounts);
 
   readonly node = input.required<BomNode>();
   readonly variant = input<'menu' | 'strip'>('menu');
@@ -126,9 +126,13 @@ export class NodeActions {
     return { label: 'التصنيع / الشراء', icon: 'route', link: null, hint: 'لم يُحدد قرار التصنيع أو الشراء بعد' };
   });
 
-  /** Open tasks assigned on the item or on any component below it. */
-  protected readonly taskCount = computed(() => {
-    const ids = new Set([this.node().id, ...this.bom.tree().descendants(this.node().id).map((n) => n.id)]);
-    return this.taskStore.active().filter((t) => t.nodeId && ids.has(t.nodeId) && t.status !== 'completed').length;
-  });
+  /** Open tasks assigned on the item or on any component below it, as the server counts them. */
+  protected readonly taskCount = computed(() => this.openTasks.open(this.node().projectId, this.node().id));
+
+  constructor() {
+    effect(() => {
+      const projectId = this.node().projectId;
+      untracked(() => this.openTasks.need(projectId));
+    });
+  }
 }

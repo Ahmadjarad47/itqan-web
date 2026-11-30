@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { EntityId, Project } from '@domain/models';
+import { ProjectCardFilter, ProjectCardPage } from '@domain/ports/project-cards';
 import { ProjectDraft, ProjectRepository } from '@domain/ports/repositories';
 import { RemoteEntityStore } from './entity-store';
 
@@ -13,6 +14,11 @@ export class ProjectStore extends RemoteEntityStore<Project, ProjectDraft> {
   }
 
   readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
+
+  /** One page of cards with the figures the server computes from each product tree. */
+  cards(filter: ProjectCardFilter, page: number, pageSize: number): Promise<ProjectCardPage> {
+    return (this.repository as ProjectRepository).cards(filter, page, pageSize);
+  }
 
   /** The server also creates the project's level 0 node; its id comes back as `rootNodeId`. */
   create(draft: ProjectDraft): Promise<Project> {

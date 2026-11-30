@@ -4,7 +4,7 @@ import { PoolQuery, PoolReport, ProductionReportsGateway, ScheduleItem, Schedule
 import { ProductionReportsStore, REPORT_DEBOUNCE_MS } from './production-reports.store';
 import { ReportsRevision } from './reports-revision';
 
-const emptyPool = (all = 0): PoolReport => ({ counts: { all, unplanned: 0, running: all, late: 0, done: 0 }, items: [] });
+const emptyPool = (all = 0): PoolReport => ({ counts: { all, unplanned: 0, running: all, late: 0, done: 0 }, items: [], page: 1, pageSize: 25, total: all, totals: { components: all, operations: 0, plannedHours: 0, externalOperations: 0 } });
 const bar = (id: string): ScheduleItem => ({
   operationId: id,
   nodeId: 'n1',
@@ -141,14 +141,14 @@ describe('ProductionReportsStore', () => {
     expect(store.schedule.data()?.[0].operationId).toBe('new');
   });
 
-  it('reads the pool with its filters, and the unfiltered totals only while a filter is on', async () => {
+  it('reads the pool with its filters, and the unfiltered totals only while a project is chosen', async () => {
     store.watchPool({ projectId: null, state: null });
     await flush();
     expect(poolCalls).toEqual([{ projectId: null, state: null }]);
 
     store.watchPool({ projectId: 'p1', state: 'late' });
     await flush();
-    expect(poolCalls).toEqual([{ projectId: null, state: null }, { projectId: 'p1', state: 'late' }, {}]);
+    expect(poolCalls).toEqual([{ projectId: null, state: null }, { projectId: 'p1', state: 'late' }, { pageSize: 1 }]);
     expect(store.poolTotals.data()).not.toBeNull();
   });
 });

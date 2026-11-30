@@ -1,3 +1,5 @@
+import { firstValueFrom } from 'rxjs';
+import { ProjectCardCounts, ProjectCardFilter, ProjectCardPage } from '@domain/ports/project-cards';
 import { Injectable } from '@angular/core';
 import { IsoDate, Project, ProjectStatus } from '@domain/models';
 import { ProjectDraft, ProjectRepository } from '@domain/ports/repositories';
@@ -20,6 +22,16 @@ interface ProjectDto {
 @Injectable({ providedIn: 'root' })
 export class HttpProjectRepository extends HttpRepository<Project, ProjectDto, ProjectDraft> implements ProjectRepository {
   protected readonly path = '/projects';
+
+  async cards(filter: ProjectCardFilter, page: number, pageSize: number): Promise<ProjectCardPage> {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (filter.program === 'none') params.set('withoutProgram', 'true');
+    else if (filter.program) params.set('programId', filter.program);
+    const reply = await firstValueFrom(
+      this.http.get<{ counts: ProjectCardCounts; page: Omit<ProjectCardPage, 'counts'> }>(this.url(`/cards?${params}`)),
+    );
+    return { items: reply.page.items, page: reply.page.page, pageSize: reply.page.pageSize, total: reply.page.total, counts: reply.counts };
+  }
 
   protected fromDto(dto: ProjectDto): Project {
     return {

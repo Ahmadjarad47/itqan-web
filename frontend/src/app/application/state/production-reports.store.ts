@@ -18,6 +18,8 @@ export interface ReportView<T> {
   readonly data: Signal<T | null>;
   readonly loading: Signal<boolean>;
   readonly error: Signal<string | null>;
+  /** True while the data held answers another query than the one asked for. */
+  readonly outdated: Signal<boolean>;
   /** Reads the report again now. */
   reload(): Promise<void>;
 }
@@ -33,6 +35,9 @@ class ReportLoader<Q, T> implements ReportView<T> {
   readonly data = this.dataState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
   readonly error = this.errorState.asReadonly();
+  private readonly outdatedState = signal(false);
+  readonly outdated = this.outdatedState.asReadonly();
+  private answered: string | undefined;
 
   /** The query the screen wants; `null` while the screen is closed (nothing is read). */
   readonly query = signal<Q | null>(null);
@@ -67,10 +72,14 @@ class ReportLoader<Q, T> implements ReportView<T> {
 
   async run(query: Q): Promise<void> {
     const ticket = ++this.ticket;
+    const asked = JSON.stringify(query);
+    if (this.answered !== undefined && asked !== this.answered) this.outdatedState.set(true);
     this.loadingState.set(true);
     try {
       const result = await this.read(query);
       if (ticket !== this.ticket) return;
+      this.answered = asked;
+      this.outdatedState.set(false);
       this.dataState.set(result);
       this.errorState.set(null);
     } catch (error) {
@@ -128,7 +137,8 @@ export class ProductionReportsStore {
   /** Reads the pool for this query; `null` closes it. */
   watchPool(query: PoolQuery | null): void {
     this.poolLoader.query.set(query);
-    this.poolTotalsLoader.query.set(query && (query.state || query.projectId) ? {} : null);
+    // The KPI cards cover every make component: they need their own read only while a project is chosen.
+    this.poolTotalsLoader.query.set(query?.projectId ? { pageSize: 1 } : null);
   }
 
   /** Marks the data behind the reports as changed. */

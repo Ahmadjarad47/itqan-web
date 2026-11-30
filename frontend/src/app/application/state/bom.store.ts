@@ -80,6 +80,12 @@ export class BomStore extends RemoteEntityStore<BomNode, BomNodeDraft> {
     return attachments ? { ...full, attachments } : full;
   }
 
+  /** Brings in a project's tree when it is not among those read at start-up. Components already held are left as they are. */
+  async loadProject(projectId: EntityId): Promise<void> {
+    const nodes = await (this.repository as BomNodeRepository).forProject(projectId);
+    this.remember(nodes.filter((node) => !this.find(node.id)));
+  }
+
   /** Suggests a hierarchical code such as ATL-2.3.1 for a new child. */
   nextChildCode(parentId: EntityId): string {
     const tree = this.tree();

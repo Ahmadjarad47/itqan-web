@@ -106,7 +106,7 @@
             </tbody>
           </table>
         </div>
-        <app-pager [page]="stock.page()" [pageSize]="stock.pageSize" [total]="stock.total()" (pageChange)="stock.goTo($event)" />
+        <app-pager [waiting]="stock.waiting()" [page]="stock.page()" [pageSize]="stock.pageSize" [total]="stock.total()" (pageChange)="stock.goTo($event)" />
       </section>
     }
     @case ('shelves') {
