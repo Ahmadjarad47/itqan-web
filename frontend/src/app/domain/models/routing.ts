@@ -1,11 +1,48 @@
 import { HasCustomFields } from './custom-field';
 import { Entity, EntityId, IsoDate } from './common';
 
+/** The hourly cost of a machine from a date on (spec 12, L2, L3). */
+export interface WorkstationRate {
+  readonly id: EntityId;
+  readonly rate: number;
+  readonly effectiveFrom: IsoDate;
+  /** The price of today. A price still ahead can be removed. */
+  readonly inForce: boolean;
+}
+
 export interface Workstation extends Entity {
   readonly code: string;
   readonly name: string;
+  /** Its price today; the history is in `rates` (read with the single station). */
   readonly hourlyRate: number;
   readonly departmentId: EntityId;
+  /** The production line it belongs to, or null. */
+  readonly lineId: EntityId | null;
+  readonly rates: readonly WorkstationRate[];
+}
+
+/** A production line (خط إنتاج), added by the user. */
+export interface ProductionLine extends Entity {
+  readonly code: string;
+  readonly name: string;
+  readonly workstationCount: number;
+}
+
+/** hourly: by time at the machine and worker prices · lump: one amount per unit that covers everything. */
+export type OperationCostMode = 'hourly' | 'lump';
+
+export const COST_MODE_LABELS: Record<OperationCostMode, string> = {
+  hourly: 'بالساعة',
+  lump: 'مبلغ مقطوع',
+};
+
+/** Consecutive operations at one outside party, priced together (spec 12, L10, L11). */
+export interface OperationGroup extends Entity {
+  readonly nodeId: EntityId;
+  readonly unitCost: number;
+  readonly operationIds: readonly EntityId[];
+  readonly startDate: IsoDate;
+  readonly finishDate: IsoDate;
 }
 
 /** internal: on the factory floor · company: elsewhere inside the company · external: subcontractor. */
@@ -56,6 +93,11 @@ export const QC_LABELS: Record<QcStatus, string> = {
 
 export type ProgressMode = 'percent' | 'quantity';
 
+/** A new station: its first price comes with it, later prices are added to its history. */
+export type WorkstationDraft = Pick<Workstation, 'code' | 'name' | 'departmentId' | 'lineId' | 'hourlyRate'>;
+
+export type LineDraft = Pick<ProductionLine, 'code' | 'name'>;
+
 export interface RoutingOperation extends Entity, HasCustomFields {
   readonly nodeId: EntityId;
   readonly sequence: number;
@@ -68,8 +110,17 @@ export interface RoutingOperation extends Entity, HasCustomFields {
   readonly workstationId: EntityId | null;
   /** Executing department for operations done inside the company (outside the factory floor). */
   readonly departmentId: EntityId | null;
-  /** Hourly labour rate for in-company operations. */
+  /** Hourly labour rate for in-company operations (part 04 data; new ones use `externalUnitCost`). */
   readonly companyHourlyRate: number;
+  /** Spec 12, L7: how a factory-floor operation is costed. */
+  readonly costMode: OperationCostMode;
+  /** Spec 12, L7b: the whole cost of one unit, when `costMode` is lump. */
+  readonly lumpUnitCost: number;
+  /** Spec 12, L4, L5: the machine's price recorded on this operation; a new station price never changes it. */
+  readonly machineHourlyRate: number;
+  readonly workerHourlyRate: number;
+  /** Spec 12: the group this operation is priced in. */
+  readonly groupId: EntityId | null;
   readonly inputs: readonly OperationInput[];
   readonly earliestStart: IsoDate;
   readonly latestFinish: IsoDate;

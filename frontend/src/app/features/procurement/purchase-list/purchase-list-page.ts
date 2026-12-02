@@ -7,6 +7,7 @@ import { PurchaseStore } from '@application/state/purchase.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
 import { PRIORITY_LABELS, PurchasePriority, Unit, UNIT_LABELS } from '@domain/models';
+import { PurchasableComponent } from '@domain/ports/repositories';
 import { PurchaseListFilter, PurchaseRow, PurchaseSegment, PurchaseSummary } from '@domain/ports/purchase-list';
 import { createPurchaseStages } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
@@ -50,6 +51,13 @@ export class PurchaseListPage {
   protected readonly units = Object.keys(UNIT_LABELS) as Unit[];
   protected readonly priorities = Object.keys(PRIORITY_LABELS) as PurchasePriority[];
   protected readonly creating = signal(false);
+  /** A request for a component decided «buy» in a project (its data comes from the tree), or a standalone one. */
+  protected readonly mode = signal<'project' | 'standalone'>('project');
+  protected readonly newProjectId = signal('');
+  protected readonly newNodeId = signal('');
+  protected readonly newNote = signal('');
+  protected readonly components = signal<PurchasableComponent[]>([]);
+  protected readonly newPriority = signal<PurchasePriority>('normal');
 
   /** One page of requests as the server filters them: every request is searched, not only the shown ones. */
   protected readonly list = new PagedQuery<PurchaseListFilter, PurchaseRow>(
@@ -96,16 +104,62 @@ export class PurchaseListPage {
 
   protected openCreate(): void {
     this.form.reset();
+    this.newProjectId.set('');
+    this.newNodeId.set('');
+    this.newNote.set('');
+    this.newPriority.set('normal');
+    this.components.set([]);
     this.creating.set(true);
   }
 
+  protected async pickProject(projectId: string): Promise<void> {
+    this.newProjectId.set(projectId);
+    this.newNodeId.set('');
+    this.components.set([]);
+    if (!projectId) return;
+    const list = await this.purchases.purchasableComponents(projectId).catch(() => []);
+    if (this.newProjectId() === projectId) this.components.set(list);
+  }
+
+  protected componentLabel(c: PurchasableComponent): string {
+    return `${c.code} — ${c.name} (${c.lotSize} ${UNIT_LABELS[c.unit]})${c.requestId ? ' · له طلب' : ''}`;
+  }
+
+  /** The request a component already has is opened instead of making a second one. */
+  protected async createForComponent(): Promise<void> {
+    const component = this.components().find((c) => c.nodeId === this.newNodeId());
+    if (!component) {
+      this.toast.warning('اختر العنصر المراد شراؤه');
+      return;
+    }
+    if (component.requestId) {
+      this.creating.set(false);
+      void this.router.navigate(['/procurement/requests', component.requestId]);
+      return;
+    }
+    const request = await this.purchases
+      .create({ title: component.name, quantity: component.lotSize, unit: component.unit, priority: this.newPriority(), nodeId: component.nodeId, note: this.newNote().trim() })
+      .catch((error: Error) => {
+        this.toast.error('تعذّر فتح طلب الشراء', error.message);
+        return null;
+      });
+    if (!request) return;
+    this.creating.set(false);
+    this.toast.success('تم فتح طلب الشراء', request.number);
+    void this.router.navigate(['/procurement/requests', request.id]);
+  }
+
   protected async create(): Promise<void> {
+    if (this.mode() === 'project') {
+      await this.createForComponent();
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const { title, quantity, unit, priority } = this.form.getRawValue();
-    const request = await this.purchases.create({ title, quantity, unit, priority }).catch((error: Error) => {
+    const request = await this.purchases.create({ title, quantity, unit, priority, note: this.newNote().trim() }).catch((error: Error) => {
       this.toast.error('تعذّر فتح سجل الشراء', error.message);
       return null;
     });

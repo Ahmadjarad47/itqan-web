@@ -22,6 +22,8 @@ import {
   UNIT_LABELS,
 } from '@domain/models';
 import {
+  awardedValue,
+  canSkipStage,
   canToggleStage,
   currentStageIndex,
   etaDelayDays,
@@ -38,6 +40,7 @@ import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
 import { FileDrop, RejectedFile } from '@shared/ui/file-drop/file-drop';
 import { Icon } from '@shared/ui/icon/icon';
 import { ProgressRing } from '@shared/ui/progress/progress';
+import { AwardsPanel } from './awards-panel';
 import { ContactsPanel } from './contacts-panel';
 import { McdmPanel } from './mcdm-panel';
 import { OptionsReport } from './options-report';
@@ -45,7 +48,7 @@ import { QuotesPanel } from './quotes-panel';
 
 @Component({
   selector: 'app-purchase-detail-page',
-  imports: [RouterLink, CanDirective, CustomFieldsForm, Icon, ProgressRing, FileDrop, AttachmentList, EmptyState, QuotesPanel, ContactsPanel, OptionsReport, McdmPanel, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [RouterLink, CanDirective, CustomFieldsForm, Icon, ProgressRing, FileDrop, AttachmentList, EmptyState, QuotesPanel, ContactsPanel, AwardsPanel, OptionsReport, McdmPanel, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-detail-page.html',
   styleUrl: './purchase-detail-page.scss',
@@ -82,6 +85,8 @@ export class PurchaseDetailPage {
   protected readonly status = computed(() => (this.request() ? purchaseStatusLabel(this.request()!) : ''));
   protected readonly research = computed(() => (this.request() ? researchDays(this.request()!, this.today) : null));
   protected readonly decisionView = signal<'report' | 'matrix'>('report');
+  /** What is being printed: one stage, or one offer of the options stage. Everything else is hidden from the printout. */
+  protected readonly printing = signal<{ readonly stage: PurchaseStageKey; readonly quoteId: EntityId | null } | null>(null);
   protected readonly delay = computed(() => (this.request() ? etaDelayDays(this.request()!, this.today) : 0));
 
   /** The open stage follows the flow, but the user can expand any stage. */
@@ -97,10 +102,33 @@ export class PurchaseDetailPage {
     return canToggleStage(this.request()!, key);
   }
 
+  /** Prints one stage (or one offer) under the company header; the screen goes back to normal afterwards. */
+  protected printStage(key: PurchaseStageKey, quoteId: EntityId | null = null): void {
+    this.openStage.set(key);
+    this.printing.set({ stage: key, quoteId });
+    window.addEventListener('afterprint', () => this.printing.set(null), { once: true });
+    setTimeout(() => window.print(), 80);
+  }
+
+  protected stageIndex(key: PurchaseStageKey): number {
+    return this.definitions.findIndex((d) => d.key === key);
+  }
+
+  protected skipGuard(key: PurchaseStageKey) {
+    return canSkipStage(this.request()!, key);
+  }
+
+  /** The chosen suppliers (more than one when the request is split). */
+  protected readonly supplierNames = computed(() => {
+    const names = [...new Set((this.request()?.awards ?? []).map((a) => this.suppliers.find(a.supplierId)?.name ?? '—'))];
+    return names.length ? names.join('، ') : '—';
+  });
+  protected readonly awardedValue = computed(() => (this.request() ? awardedValue(this.request()!) : 0));
+
   private readonly nameSuppliers = effect(() => {
     const request = this.request();
     if (!request) return;
-    const ids = [request.supplierId, ...request.contacts.map((c) => c.supplierId), ...request.quotes.map((q) => q.supplierId)];
+    const ids = [request.supplierId, ...request.contacts.map((c) => c.supplierId), ...request.quotes.map((q) => q.supplierId), ...request.awards.map((a) => a.supplierId)];
     untracked(() => void this.suppliers.ensureMany(ids));
   });
 
@@ -125,15 +153,21 @@ export class PurchaseDetailPage {
   });
 
   protected toggleStage(key: PurchaseStageKey): void {
-    const wasDone = this.request()!.stages.find((s) => s.key === key)?.done;
     const result = this.workflow.toggleStage(this.requestId(), key);
-    if (!result.allowed) {
-      this.toast.warning('لا يمكن تحديث المرحلة', result.reason);
-      return;
-    }
-    if (key === 'warehouseReceipt' && !wasDone) {
-      this.toast.success('تم الاستلام في المستودع', 'فُتح سجل المخزون وحُدّث سعر الشراء في شجرة المنتج');
-    }
+    if (!result.allowed) this.toast.warning('لا يمكن تحديث المرحلة', result.reason);
+  }
+
+  /** Completes the stage without its preconditions (spec 11, T7). */
+  protected async skipStage(key: PurchaseStageKey): Promise<void> {
+    const label = this.definitions.find((d) => d.key === key)?.label;
+    const accepted = await this.confirm.ask({
+      title: 'تخطي المرحلة',
+      message: key === 'warehouseReceipt' ? 'سيُغلق الطلب دون إدخال أي كمية إلى المخزون.' : `ستُعتبر مرحلة «${label}» منجزة دون استيفاء شروطها.`,
+      confirmLabel: 'تخطي',
+    });
+    if (!accepted) return;
+    const result = this.workflow.toggleStage(this.requestId(), key, true);
+    if (!result.allowed) this.toast.warning('لا يمكن تخطي المرحلة', result.reason);
   }
 
   protected setCustomField(change: CustomFieldChange): void {
@@ -169,8 +203,9 @@ export class PurchaseDetailPage {
     this.purchases.update(this.requestId(), { priority: value as PurchasePriority });
   }
 
-  protected setEta(field: 'eta' | 'revisedEta', value: string): void {
-    this.purchases.update(this.requestId(), { [field]: value || null });
+  /** The planned date of a request without awards; with awards each supplier has its own. */
+  protected setEta(value: string): void {
+    this.purchases.update(this.requestId(), { eta: value || null });
   }
 
   protected setQuality(result: QualityResult): void {

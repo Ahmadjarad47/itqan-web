@@ -9,6 +9,8 @@ export interface AttachmentOwner {
   readonly type: AttachmentOwnerType;
   readonly id: EntityId;
   readonly subKey?: PurchaseStageKey;
+  /** Narrows a purchase stage to one contact, quote or award. */
+  readonly subId?: EntityId;
 }
 
 /** Port to the file store: the bytes live in object storage, the server keeps the metadata. */

@@ -10,7 +10,7 @@ import { ProductionUseCase } from '@application/use-cases/production.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
-import { EntityId, RoutingOperation, UNIT_LABELS } from '@domain/models';
+import { EntityId, OperationGroup, RoutingOperation, UNIT_LABELS } from '@domain/models';
 import { todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
@@ -52,6 +52,68 @@ export class RoutingEditorPage {
   protected readonly level = computed(() => this.bom.tree().level(this.nodeId()));
   protected readonly lot = computed(() => this.insights.lotSize(this.nodeId()));
   protected readonly editing = computed(() => this.routing.find(this.editingId()));
+
+  // ---------- groups (spec 12, L10 to L13)
+
+  /** The groups of this route with their operations by sequence. */
+  protected readonly groups = computed(() =>
+    this.routing.groupsOf(this.nodeId()).map((group) => ({
+      group,
+      operations: group.operationIds
+        .map((id) => this.routing.find(id))
+        .filter((op): op is RoutingOperation => !!op)
+        .sort((a, b) => a.sequence - b.sequence),
+    })),
+  );
+  protected readonly selected = signal<ReadonlySet<EntityId>>(new Set());
+  protected readonly groupCost = signal<number | null>(null);
+  protected readonly canGroupSelected = computed(() => this.selected().size >= 2);
+
+  /** Only work done outside the factory, and not yet in a group, can be grouped. */
+  protected canSelect(op: RoutingOperation): boolean {
+    return this.canEdit() && op.location !== 'internal' && !op.groupId;
+  }
+
+  protected toggleSelected(id: EntityId, on: boolean): void {
+    this.selected.update((set) => {
+      const next = new Set(set);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  protected async groupSelected(): Promise<void> {
+    const cost = this.groupCost();
+    if (cost === null || cost < 0) {
+      this.toast.warning('اكتب تكلفة المجموعة', 'تكلفة وحدة من العنصر، وبتحلّ محل تكاليف العمليات');
+      return;
+    }
+    try {
+      await this.routing.groupOperations(this.nodeId(), [...this.selected()], cost);
+      this.toast.success('جُمعت العمليات', 'صارت بتكلفة واحدة');
+      this.selected.set(new Set());
+      this.groupCost.set(null);
+    } catch (error) {
+      // The server says why: not consecutive, not the same party, inside the factory...
+      this.toast.error('تعذّر جمع العمليات', error instanceof Error ? error.message : undefined);
+    }
+  }
+
+  protected async changeGroupCost(group: OperationGroup, value: string): Promise<void> {
+    const cost = Number(value);
+    if (!(cost >= 0) || cost === group.unitCost) return;
+    await this.routing.setGroupCost(group, cost).catch((error: Error) => this.toast.error('تعذّر تعديل التكلفة', error.message));
+  }
+
+  protected async dissolve(group: OperationGroup): Promise<void> {
+    const accepted = await this.confirm.ask({
+      title: 'فك مجموعة العمليات',
+      message: 'ستُحسب كل عملية بتكلفتها لحالها من جديد.',
+      confirmLabel: 'فك المجموعة',
+    });
+    if (accepted) await this.routing.dissolveGroup(group).catch((error: Error) => this.toast.error('تعذّر فك المجموعة', error.message));
+  }
 
   protected readonly rows = computed(() =>
     this.routing.forNode(this.nodeId()).map((op) => ({

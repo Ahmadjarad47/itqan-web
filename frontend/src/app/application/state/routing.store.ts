@@ -1,12 +1,33 @@
-import { computed, inject, Injectable } from '@angular/core';
-import { EntityId, RoutingOperation, Workstation } from '@domain/models';
-import { OperationDraft, OperationRepository, WorkstationRepository } from '@domain/ports/repositories';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { EntityId, IsoDate, OperationGroup, ProductionLine, RoutingOperation, Workstation } from '@domain/models';
+import { LineDraft, LineRepository, OperationDraft, OperationRepository, WorkstationDraft, WorkstationRepository } from '@domain/ports/repositories';
 import { RemoteEntityStore } from './entity-store';
 
-export type WorkstationDraft = Omit<Workstation, 'id' | 'version'>;
+export type { LineDraft, WorkstationDraft };
+
+/** Production lines (spec 12): added by the user, with stations placed under them. */
+@Injectable({ providedIn: 'root' })
+export class LineStore extends RemoteEntityStore<ProductionLine, LineDraft> {
+  protected readonly repository = inject(LineRepository);
+
+  readonly sorted = computed(() => [...this.all()].sort((a, b) => a.code.localeCompare(b.code)));
+
+  create(data: LineDraft): Promise<ProductionLine> {
+    return this.add(data);
+  }
+
+  update(id: EntityId, changes: Partial<LineDraft>): void {
+    this.edit(id, changes);
+  }
+
+  /** The server refuses a line that still has stations; its message is shown and the list is read again. */
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((l) => l.id === id);
+  }
+}
 
 @Injectable({ providedIn: 'root' })
-export class WorkstationStore extends RemoteEntityStore<Workstation> {
+export class WorkstationStore extends RemoteEntityStore<Workstation, WorkstationDraft> {
   protected readonly repository = inject(WorkstationRepository);
   protected override readonly feedsReports = true;
 
@@ -20,8 +41,25 @@ export class WorkstationStore extends RemoteEntityStore<Workstation> {
     return this.add(data);
   }
 
-  update(id: EntityId, changes: Partial<WorkstationDraft>): void {
+  /** Name, code, department and line. The price has its own history (addRate). */
+  update(id: EntityId, changes: Partial<Pick<WorkstationDraft, 'code' | 'name' | 'departmentId' | 'lineId'>>): void {
     this.edit(id, changes);
+  }
+
+  /** Reads the station with its price history. */
+  async loadRates(id: EntityId): Promise<void> {
+    await this.settled();
+    this.adopt(this.normalize(await this.repository.get(id)));
+  }
+
+  /** Spec 12, L3: a new price from a date. The server refuses a date that has one; its message is shown. */
+  addRate(id: EntityId, rate: number, effectiveFrom: IsoDate): void {
+    this.command(id, null, (latest) => (this.repository as WorkstationRepository).addRate(latest, rate, effectiveFrom));
+  }
+
+  /** Spec 12, L3: removes a price that has not come into force yet. */
+  removeRate(id: EntityId, rateId: EntityId): void {
+    this.command(id, null, (latest) => (this.repository as WorkstationRepository).removeRate(latest, rateId));
   }
 
   /** The server refuses a workstation that operations still use: its message is shown and the list is read again. */
@@ -32,12 +70,21 @@ export class WorkstationStore extends RemoteEntityStore<Workstation> {
 
 @Injectable({ providedIn: 'root' })
 export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationDraft> {
-  protected readonly repository = inject(OperationRepository);
+  protected override readonly repository = inject(OperationRepository);
   protected override readonly feedsReports = true;
   protected override readonly customFieldEntity = 'operation' as const;
 
   protected override normalize(op: RoutingOperation): RoutingOperation {
-    return { ...op, departmentId: op.departmentId ?? null, companyHourlyRate: op.companyHourlyRate ?? 0 };
+    return {
+      ...op,
+      departmentId: op.departmentId ?? null,
+      companyHourlyRate: op.companyHourlyRate ?? 0,
+      costMode: op.costMode ?? 'hourly',
+      lumpUnitCost: op.lumpUnitCost ?? 0,
+      machineHourlyRate: op.machineHourlyRate ?? 0,
+      workerHourlyRate: op.workerHourlyRate ?? 0,
+      groupId: op.groupId ?? null,
+    };
   }
 
   readonly byNode = computed(() => {
@@ -53,6 +100,33 @@ export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationD
 
   forNode(nodeId: EntityId): readonly RoutingOperation[] {
     return this.byNode().get(nodeId) ?? [];
+  }
+
+  /** The groups of the routes that were read (spec 12). */
+  private readonly groups = signal<readonly OperationGroup[]>([]);
+
+  groupsOf(nodeId: EntityId): readonly OperationGroup[] {
+    return this.groups().filter((g) => g.nodeId === nodeId);
+  }
+
+  /** Puts consecutive operations at one party under one price (L10, L11). The server's refusal is thrown to the caller. */
+  async groupOperations(nodeId: EntityId, operationIds: readonly EntityId[], unitCost: number): Promise<void> {
+    await this.settled();
+    await this.repository.createGroup(nodeId, operationIds, unitCost);
+    await this.reloadNode(nodeId); // the members changed too
+  }
+
+  async setGroupCost(group: OperationGroup, unitCost: number): Promise<void> {
+    await this.settled();
+    await this.repository.updateGroup(group, unitCost);
+    await this.reloadNode(group.nodeId);
+  }
+
+  /** Takes the group apart: each operation is priced alone again. */
+  async dissolveGroup(group: OperationGroup): Promise<void> {
+    await this.settled();
+    await this.repository.deleteGroup(group);
+    await this.reloadNode(group.nodeId);
   }
 
   /** Adds an operation after the component's last one; the server picks the sequence and dates. */
@@ -74,15 +148,17 @@ export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationD
 
   override reset(): void {
     this.openedNodes.clear();
+    this.groups.set([]);
     super.reset();
   }
 
   /** Reads one component's route (also after a quality rejection, which reopens other operations on the server). */
   async reloadNode(nodeId: EntityId): Promise<void> {
     await this.settled();
-    const fresh = await this.repository.forNode(nodeId);
+    const route = await this.repository.route(nodeId);
     this.openedNodes.add(nodeId);
-    this.state.update((items) => [...items.filter((op) => op.nodeId !== nodeId), ...fresh.map((op) => this.normalize(op))]);
+    this.groups.update((groups) => [...groups.filter((g) => g.nodeId !== nodeId), ...route.groups]);
+    this.state.update((items) => [...items.filter((op) => op.nodeId !== nodeId), ...route.operations.map((op) => this.normalize(op))]);
     this.reportsChanged();
   }
 

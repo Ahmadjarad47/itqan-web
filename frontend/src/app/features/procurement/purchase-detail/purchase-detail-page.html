@@ -1,6 +1,18 @@
 @if (request(); as r) {
   <a class="back" routerLink="/procurement/requests"><app-icon name="arrow-left" [size]="16" /> طلبات الشراء</a>
 
+  <div class="print-only print-head">
+    <strong>{{ r.companyName }}</strong>
+    <span>طلب شراء رقم {{ r.number }} — {{ r.title }}</span>
+    @if (r.component) {
+      <span>{{ r.component.code }} · {{ r.component.name }} · المنتج: {{ r.component.productName }}</span>
+    }
+    @if (printing(); as p) {
+      <span>{{ definitions[stageIndex(p.stage)].label }}</span>
+    }
+    <small>تاريخ الطباعة: {{ today | arDate: 'short' }}</small>
+  </div>
+
   <header class="head enter-fade-up">
     <div class="head__main">
       <div class="row wrap">
@@ -24,10 +36,13 @@
     </div>
     <dl class="facts">
       <div><dt>الكمية</dt><dd class="num">{{ r.quantity | num }} {{ unitLabels[r.unit] }}</dd></div>
-      <div><dt>المورد المعتمد</dt><dd>{{ supplier()?.name ?? '—' }}</dd></div>
+      <div><dt>{{ r.awards.length > 1 ? 'الموردون' : 'المورد المعتمد' }}</dt><dd>{{ supplierNames() }}</dd></div>
       <div><dt>مدة البحث في السوق</dt><dd class="num">{{ research() === null ? '—' : research() + ' يوم' }}</dd></div>
-      <div><dt>سعر الوحدة</dt><dd class="num">{{ r.unitPrice | money }}</dd></div>
-      <div><dt>القيمة الإجمالية</dt><dd class="num">{{ r.unitPrice === null ? '—' : (r.unitPrice * r.quantity | money) }}</dd></div>
+      <div><dt>{{ r.awards.length > 1 ? 'متوسط سعر الوحدة' : 'سعر الوحدة' }}</dt><dd class="num">{{ r.unitPrice | money }}</dd></div>
+      <div><dt>القيمة الإجمالية</dt><dd class="num">{{ r.awards.length ? (awardedValue() | money) : '—' }}</dd></div>
+      @if (r.uncoveredQuantity > 0) {
+        <div><dt>كمية غير مغطّاة</dt><dd class="num">{{ r.uncoveredQuantity | num }}</dd></div>
+      }
       <div>
         <dt>الأولوية</dt>
         <dd>
@@ -59,7 +74,7 @@
     </section>
   }
 
-  <section class="timeline">
+  <section class="timeline" [class.print-one]="printing() !== null">
     @for (def of definitions; track def.key; let i = $index) {
       @let stage = r.stages[i];
       @let g = guard(def.key);
@@ -69,6 +84,7 @@
         [class.stage--current]="i === currentIndex()"
         [class.stage--failed]="def.key === 'qualityControl' && r.qualityResult === 'failed'"
         [class.stage--open]="openStage() === def.key"
+        [class.stage--printing]="printing()?.stage === def.key"
       >
         <div class="stage__rail">
           <span class="stage__dot">
@@ -90,7 +106,9 @@
               @if (stage.attachments.length) {
                 <span class="badge num"><app-icon name="file" [size]="12" /> {{ stage.attachments.length }}</span>
               }
-              @if (stage.done) {
+              @if (stage.done && stage.skipped) {
+                <span class="badge">تم التخطي</span>
+              } @else if (stage.done) {
                 <span class="badge badge--success">نعم · {{ stage.date | arDate: 'short' }}</span>
               } @else if (i === currentIndex()) {
                 <span class="badge badge--accent badge--dot">المرحلة الحالية</span>
@@ -137,7 +155,7 @@
                 }
                 @case ('optionsPresented') {
                   <h4 class="section-title">عروض الأسعار الواردة — مرتبة ومفصّلة</h4>
-                  <app-quotes-panel [request]="r" />
+                  <app-quotes-panel [request]="r" [printOnly]="printing()?.quoteId ?? null" (print)="printStage('optionsPresented', $event)" />
                 }
                 @case ('mcdmDecision') {
                   <div class="row wrap decision-head">
@@ -153,54 +171,61 @@
                   } @else {
                     <app-options-report [request]="r" />
                   }
+                  <h4 class="section-title">ترسية الطلب على الموردين</h4>
+                  <app-awards-panel [request]="r" step="decision" />
+                }
+                @case ('poCreated') {
+                  <h4 class="section-title">أمر شراء لكل مورد</h4>
+                  <app-awards-panel [request]="r" step="order" />
                 }
                 @case ('leadTime') {
-                  <div class="form-grid">
-                    <label class="field">
-                      <span class="field__label">تاريخ التسليم المقدر (ETA)</span>
-                      <input class="input" type="date" [value]="r.eta ?? ''" (change)="setEta('eta', $any($event.target).value)" />
-                    </label>
-                    <label class="field">
-                      <span class="field__label">ETA المعدّل (في حال التأخير)</span>
-                      <input class="input" type="date" [value]="r.revisedEta ?? ''" (change)="setEta('revisedEta', $any($event.target).value)" />
-                    </label>
-                    <div class="delay-box" [class.late]="delay() > 0">
-                      <app-icon name="clock" [size]="20" />
-                      <span>
-                        <strong class="num">{{ delay() }} يوم</strong>
-                        <small>وقت إضافي متراكم</small>
-                      </span>
+                  @if (r.awards.length) {
+                    <h4 class="section-title">موعد التسليم المقدّر لكل مورد</h4>
+                    <app-awards-panel [request]="r" step="eta" />
+                  } @else {
+                    <div class="form-grid">
+                      <label class="field">
+                        <span class="field__label">تاريخ التسليم المقدر (ETA)</span>
+                        <input class="input" type="date" [value]="r.eta ?? ''" (change)="setEta($any($event.target).value)" />
+                      </label>
                     </div>
-                  </div>
+                  }
+                }
+                @case ('delivered') {
+                  <h4 class="section-title">وصول البضاعة لكل مورد</h4>
+                  <app-awards-panel [request]="r" step="arrival" />
                 }
                 @case ('qualityControl') {
-                  <div class="qc">
-                    <div class="segmented">
-                      <button type="button" [class.active]="r.qualityResult === 'passed'" (click)="setQuality('passed')">
-                        <app-icon name="check-circle" [size]="15" /> إيجابية
-                      </button>
-                      <button type="button" [class.active]="r.qualityResult === 'failed'" (click)="setQuality('failed')">
-                        <app-icon name="x-circle" [size]="15" /> سلبية
-                      </button>
+                  @if (r.awards.length) {
+                    <h4 class="section-title">فحص الجودة لكل مورد</h4>
+                    <app-awards-panel [request]="r" step="quality" />
+                  } @else {
+                    <div class="qc">
+                      <div class="segmented">
+                        <button type="button" [class.active]="r.qualityResult === 'passed'" (click)="setQuality('passed')">
+                          <app-icon name="check-circle" [size]="15" /> إيجابية
+                        </button>
+                        <button type="button" [class.active]="r.qualityResult === 'failed'" (click)="setQuality('failed')">
+                          <app-icon name="x-circle" [size]="15" /> سلبية
+                        </button>
+                      </div>
+                      @if (r.qualityResult === 'failed') {
+                        <label class="field" animate.enter="enter-fade">
+                          <span class="field__label">الإجراءات الإضافية المطلوبة</span>
+                          <textarea class="textarea" [value]="r.correctiveAction" (change)="setCorrectiveAction($any($event.target).value)"></textarea>
+                        </label>
+                      }
                     </div>
-                    @if (r.qualityResult === 'failed') {
-                      <label class="field" animate.enter="enter-fade">
-                        <span class="field__label">الإجراءات الإضافية المطلوبة</span>
-                        <textarea class="textarea" [value]="r.correctiveAction" (change)="setCorrectiveAction($any($event.target).value)"></textarea>
-                      </label>
-                    }
-                  </div>
+                  }
                 }
                 @case ('warehouseReceipt') {
-                  <p class="info">
-                    <app-icon name="warehouse" [size]="16" />
-                    عند تأكيد الاستلام يُفتح سجل مخزون للمادة في «مستودع الأجزاء المشتراة» ويُحدَّث سعر الشراء في شجرة المنتج.
-                  </p>
+                  <h4 class="section-title">تحويل كل مورد إلى المستودع</h4>
+                  <app-awards-panel [request]="r" step="receipt" />
                 }
               }
 
               <div class="stage__grid">
-                @if (def.key !== 'marketResearch') {
+                @if (def.key !== 'marketResearch' && def.key !== 'rfqSent') {
                   <label class="field">
                     <span class="field__label">التاريخ</span>
                     <input class="input input--sm" type="date" [value]="stage.date ?? ''" (change)="setStageDate(def.key, $any($event.target).value)" />
@@ -222,6 +247,12 @@
                   <span class="guard"><app-icon name="alert" [size]="14" /> {{ g.reason }}</span>
                 }
                 <span class="spacer"></span>
+                <button type="button" class="btn btn--sm btn--ghost" (click)="printStage(def.key)"><app-icon name="download" [size]="14" /> طباعة المرحلة</button>
+                @if (!stage.done) {
+                  <button type="button" class="btn btn--sm btn--ghost" [disabled]="!skipGuard(def.key).allowed" title="إنجاز المرحلة دون استيفاء شروطها" (click)="skipStage(def.key)">
+                    <app-icon name="arrow-left" [size]="14" /> تخطي المرحلة
+                  </button>
+                }
                 <button
                   type="button"
                   class="btn btn--sm"

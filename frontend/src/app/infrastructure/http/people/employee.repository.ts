@@ -61,4 +61,8 @@ export class HttpEmployeeRepository extends HttpRepository<Employee, EmployeeDto
   async resetPassword(employee: Employee, newPassword: string): Promise<Employee> {
     return this.fromDto(await firstValueFrom(this.http.post<EmployeeDto>(this.url(`/${employee.id}/reset-password`), { newPassword })));
   }
+
+  async removeLoginBlock(employee: Employee): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(this.url(`/${employee.id}/login-block`)));
+  }
 }

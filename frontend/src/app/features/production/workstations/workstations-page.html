@@ -1,25 +1,46 @@
 <app-page-header
-  title="محطات العمل"
-  subtitle="المحطات والماكينات التي تُخطَّط عليها عمليات مسار الإنتاج وأجرة ساعتها"
+  title="محطات العمل وخطوط الإنتاج"
+  subtitle="المحطات والماكينات تحت خطوط الإنتاج، وسجل أسعار ساعة كل محطة. كل عملية بتحتفظ بالسعر اللي انحفظت فيه"
   eyebrow="الإنتاج"
   icon="cog"
 >
+  <button *appCan="'routing.edit'" type="button" class="btn" (click)="openLines()"><app-icon name="layers" [size]="17" /> خطوط الإنتاج</button>
   <button *appCan="'routing.edit'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> محطة جديدة</button>
 </app-page-header>
 
 <section class="card">
+  <div class="row wrap" style="padding: 12px 16px; gap: 8px">
+    <span class="subtle">الخط:</span>
+    <div class="segmented">
+      <button type="button" [class.active]="lineFilter() === ''" (click)="setLineFilter('')">الكل</button>
+      @for (line of lines(); track line.id) {
+        <button type="button" [class.active]="lineFilter() === line.id" (click)="setLineFilter(line.id)">{{ line.name }}</button>
+      }
+      <button type="button" [class.active]="lineFilter() === 'none'" (click)="setLineFilter('none')">بدون خط</button>
+    </div>
+  </div>
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>الرمز</th><th>الاسم</th><th>القسم</th><th>أجرة الساعة</th><th>العمليات</th><th></th></tr>
+        <tr><th>الرمز</th><th>الاسم</th><th>الخط</th><th>القسم</th><th>سعر الساعة اليوم</th><th>العمليات</th><th></th></tr>
       </thead>
       <tbody>
         @for (row of rows(); track row.workstation.id) {
           <tr>
             <td><span class="code">{{ row.workstation.code }}</span></td>
             <td><strong>{{ row.workstation.name }}</strong></td>
+            <td>
+              @if (row.line; as line) {
+                <span class="badge badge--primary">{{ line.name }}</span>
+              } @else {
+                <span class="subtle">—</span>
+              }
+            </td>
             <td>{{ row.department?.name ?? '—' }}</td>
-            <td class="num">{{ row.workstation.hourlyRate | money }}</td>
+            <td class="num">
+              {{ row.workstation.hourlyRate | money }}
+              <button type="button" class="btn btn--ghost btn--sm" title="سجل الأسعار" (click)="openPrices(row.workstation)"><app-icon name="clock" [size]="14" /> السجل</button>
+            </td>
             <td class="num">{{ row.operations === undefined ? '—' : (row.operations | num) }}</td>
             <td>
               <div class="row" *appCan="'routing.edit'">
@@ -29,7 +50,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="6"><app-empty-state icon="cog" title="لا توجد محطات عمل" /></td></tr>
+          <tr><td colspan="7"><app-empty-state icon="cog" title="لا توجد محطات عمل" text="المحطات لسا مو معتمدة؟ أضف خطاً ومحطاته لما توصل الماكينات." /></td></tr>
         }
       </tbody>
     </table>
@@ -41,15 +62,18 @@
   <form class="form-grid" [formGroup]="form" (ngSubmit)="save()" id="workstation-form" [appDraft]="'workstation:' + (editingId() ?? 'new')" [draftActive]="dialogOpen()">
     <label class="field">
       <span class="field__label">الرمز *</span>
-      <input class="input ltr" formControlName="code" maxlength="40" />
+      <input class="input ltr" formControlName="code" maxlength="30" />
     </label>
     <label class="field">
       <span class="field__label">الاسم *</span>
-      <input class="input" formControlName="name" maxlength="120" />
+      <input class="input" formControlName="name" maxlength="150" />
     </label>
     <label class="field">
-      <span class="field__label">أجرة الساعة</span>
+      <span class="field__label">{{ editingId() ? 'سعر الساعة اليوم' : 'سعر الساعة الأول' }}</span>
       <input class="input" type="number" min="0" step="any" formControlName="hourlyRate" />
+      @if (editingId()) {
+        <small class="field__hint">لتغيير السعر أضف سعراً جديداً من «السجل» ليسري من تاريخ.</small>
+      }
     </label>
     <label class="field">
       <span class="field__label">القسم *</span>
@@ -60,9 +84,107 @@
         }
       </select>
     </label>
+    <label class="field span-full">
+      <span class="field__label">خط الإنتاج</span>
+      <select class="select" formControlName="lineId">
+        <option value="">— بدون خط —</option>
+        @for (l of lines(); track l.id) {
+          <option [value]="l.id">{{ l.code }} — {{ l.name }}</option>
+        }
+      </select>
+    </label>
   </form>
   <ng-container modal-actions>
     <button type="button" class="btn" (click)="dialogOpen.set(false)">إلغاء</button>
     <button type="submit" class="btn btn--primary" form="workstation-form" [disabled]="saving()"><app-icon name="check" [size]="16" /> حفظ</button>
+  </ng-container>
+</app-modal>
+
+<app-modal [(open)]="priceDialogOpen" [title]="'سجل أسعار ' + (priceStation()?.name ?? '')" subtitle="السعر الساري = آخر سعر تاريخه اليوم أو قبله. العمليات الموجودة ما بتتغيّر." width="560px">
+  @if (priceStation(); as station) {
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>يسري من</th><th>سعر الساعة</th><th></th><th></th></tr></thead>
+        <tbody>
+          @for (r of station.rates; track r.id) {
+            <tr>
+              <td class="num">{{ r.effectiveFrom | arDate: 'short' }}</td>
+              <td class="num">{{ r.rate | money }}</td>
+              <td>
+                @if (r.inForce) {
+                  <span class="badge badge--success">الساري اليوم</span>
+                } @else if (r.effectiveFrom > today) {
+                  <span class="badge">لسا ما سرى</span>
+                }
+              </td>
+              <td>
+                @if (r.effectiveFrom > today) {
+                  <button *appCan="'routing.edit'" type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف السعر" (click)="removeRate(r.id)"><app-icon name="trash" [size]="14" /></button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="subtle">جاري تحميل السجل...</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div *appCan="'routing.edit'" class="form-grid" style="margin-top: 14px">
+      <label class="field">
+        <span class="field__label">سعر جديد</span>
+        <input class="input" type="number" min="0" step="any" [value]="newRate() ?? ''" (input)="newRate.set($any($event.target).value === '' ? null : +$any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span class="field__label">يسري من</span>
+        <input class="input" type="date" [value]="newRateDate()" (change)="newRateDate.set($any($event.target).value)" />
+      </label>
+      <div class="field" style="align-self: end">
+        <button type="button" class="btn btn--primary" (click)="addRate()"><app-icon name="plus" [size]="15" /> إضافة السعر</button>
+      </div>
+    </div>
+  }
+  <ng-container modal-actions>
+    <button type="button" class="btn btn--primary" (click)="priceDialogOpen.set(false)"><app-icon name="check" [size]="16" /> تم</button>
+  </ng-container>
+</app-modal>
+
+<app-modal [(open)]="linesOpen" title="خطوط الإنتاج" subtitle="المستخدم بيضيف خطوطه، والمحطات بتنحط تحتها من تعديل المحطة" width="560px">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>الرمز</th><th>الاسم</th><th>المحطات</th><th></th></tr></thead>
+      <tbody>
+        @for (line of lines(); track line.id) {
+          <tr>
+            <td><span class="code">{{ line.code }}</span></td>
+            <td><strong>{{ line.name }}</strong></td>
+            <td class="num">{{ line.workstationCount | num }}</td>
+            <td>
+              <div class="row">
+                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل" (click)="editLine(line)"><app-icon name="edit" [size]="15" /></button>
+                <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="removeLine(line)"><app-icon name="trash" [size]="15" /></button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="subtle">ما في خطوط بعد. أضف أول خط من تحت.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <form class="form-grid" [formGroup]="lineForm" (ngSubmit)="saveLine()" id="line-form" style="margin-top: 14px">
+    <label class="field">
+      <span class="field__label">الرمز *</span>
+      <input class="input ltr" formControlName="code" maxlength="30" />
+    </label>
+    <label class="field">
+      <span class="field__label">الاسم *</span>
+      <input class="input" formControlName="name" maxlength="150" />
+    </label>
+    <div class="field" style="align-self: end">
+      <button type="submit" class="btn btn--primary"><app-icon name="check" [size]="15" /> {{ editingLine() ? 'حفظ الخط' : 'إضافة خط' }}</button>
+    </div>
+  </form>
+  <ng-container modal-actions>
+    <button type="button" class="btn btn--primary" (click)="linesOpen.set(false)"><app-icon name="check" [size]="16" /> تم</button>
   </ng-container>
 </app-modal>

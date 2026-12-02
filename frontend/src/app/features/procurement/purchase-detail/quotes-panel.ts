@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { ToastService } from '@core/feedback/toast.service';
@@ -12,9 +12,10 @@ import {
   PurchaseRequest,
   SupplierQuote,
 } from '@domain/models';
-import { quoteTotal, todayIso } from '@domain/rules';
+import { awardedQuantity, quoteTotal, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
+import { SubFiles } from '../shared/sub-files';
 import { SupplierPicker } from '../shared/supplier-picker';
 
 interface QuoteRow {
@@ -24,6 +25,7 @@ interface QuoteRow {
   readonly cheapest: boolean;
   readonly fastest: boolean;
   readonly expired: boolean;
+  readonly awarded: number;
 }
 
 /**
@@ -32,7 +34,7 @@ interface QuoteRow {
  */
 @Component({
   selector: 'app-quotes-panel',
-  imports: [Icon, MoneyPipe, NumPipe, ArDatePipe, SupplierPicker],
+  imports: [Icon, MoneyPipe, NumPipe, ArDatePipe, SupplierPicker, SubFiles],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (pending().length) {
@@ -47,7 +49,7 @@ interface QuoteRow {
 
     <div class="quotes">
       @for (row of rows(); track row.quote.id; let i = $index) {
-        <article class="quote" [class.quote--selected]="row.quote.supplierId === request().supplierId">
+        <article class="quote" [class.quote--selected]="row.awarded > 0" [class.print-hide]="printOnly() && printOnly() !== row.quote.id">
           <header class="quote__head">
             <span class="rank num">{{ i + 1 }}</span>
             <div class="quote__who">
@@ -69,23 +71,31 @@ interface QuoteRow {
               @if (row.expired) {
                 <span class="badge badge--danger">منتهي الصلاحية</span>
               }
-              @if (row.quote.supplierId === request().supplierId) {
-                <span class="badge badge--primary"><app-icon name="check" [size]="12" /> معتمد</span>
+              @if (row.quote.offeredQuantity < request().quantity) {
+                <span class="badge">جزئي</span>
+              }
+              @if (row.awarded > 0) {
+                <span class="badge badge--primary"><app-icon name="check" [size]="12" /> مرسّى {{ row.awarded | num }}</span>
               }
             </div>
-            <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف العرض" (click)="removeQuote(row.quote.id)">
+            <button type="button" class="btn btn--ghost btn--icon btn--sm no-print" aria-label="طباعة العرض" title="طباعة هذا العرض" (click)="print.emit(row.quote.id)">
+              <app-icon name="download" [size]="15" />
+            </button>
+            <button type="button" class="btn btn--ghost btn--icon btn--sm no-print" aria-label="حذف العرض" (click)="removeQuote(row.quote.id)">
               <app-icon name="trash" [size]="15" />
             </button>
           </header>
           <dl class="quote__grid">
             <div><dt>سعر الوحدة</dt><dd class="num">{{ row.quote.unitPrice | money }}</dd></div>
             <div><dt>الشحن / مصاريف إضافية</dt><dd class="num">{{ row.quote.shippingCost | money }}</dd></div>
-            <div class="total"><dt>الإجمالي ({{ request().quantity | num }})</dt><dd class="num">{{ row.total | money }}</dd></div>
+            <div><dt>الكمية الممكنة</dt><dd class="num">{{ row.quote.offeredQuantity | num }}</dd></div>
+            <div class="total"><dt>الإجمالي ({{ row.quote.offeredQuantity | num }})</dt><dd class="num">{{ row.total | money }}</dd></div>
             <div><dt>مدة التوريد</dt><dd class="num">{{ row.quote.leadTimeDays | num }} يوم</dd></div>
             <div><dt>شروط الدفع</dt><dd>{{ row.quote.paymentTerms || '—' }}</dd></div>
             <div><dt>الضمان</dt><dd>{{ row.quote.warranty || '—' }}</dd></div>
             <div><dt>صلاحية العرض</dt><dd>{{ row.quote.validUntil ? (row.quote.validUntil | arDate: 'short') : '—' }}</dd></div>
           </dl>
+          <app-sub-files [requestId]="request().id" stage="optionsPresented" [subId]="row.quote.id" label="ملفات هذا العرض" />
           @if (row.quote.note) {
             <p class="quote__note"><app-icon name="clipboard" [size]="13" /> {{ row.quote.note }}</p>
           }
@@ -95,8 +105,8 @@ interface QuoteRow {
       }
     </div>
 
-    <h5 class="add-title"><app-icon name="plus" [size]="14" /> إدخال عرض سعر وارد</h5>
-    <div class="add">
+    <h5 class="add-title no-print"><app-icon name="plus" [size]="14" /> إدخال عرض سعر وارد</h5>
+    <div class="add no-print">
       <label class="mini span-2">
         <span>المورد</span>
         <app-supplier-picker [value]="supplierId()" emptyLabel="اختر المورد..." [small]="true" [exclude]="used()" (picked)="supplierId.set($event)" />
@@ -104,6 +114,10 @@ interface QuoteRow {
       <label class="mini">
         <span>سعر الوحدة *</span>
         <input class="input input--sm" type="number" min="0" step="any" [value]="price() ?? ''" (input)="price.set(+$any($event.target).value || null)" />
+      </label>
+      <label class="mini">
+        <span>الكمية الممكنة (فارغ = الطلب كاملاً)</span>
+        <input class="input input--sm" type="number" min="0" step="any" [value]="offered() ?? ''" (input)="offered.set(+$any($event.target).value || null)" />
       </label>
       <label class="mini">
         <span>مدة التوريد (يوم)</span>
@@ -257,6 +271,13 @@ interface QuoteRow {
     .span-3 {
       grid-column: span 3;
     }
+    @media print {
+      .print-hide,
+      .no-print,
+      .pending {
+        display: none !important;
+      }
+    }
     @media (max-width: 820px) {
       .add {
         grid-template-columns: 1fr 1fr;
@@ -274,6 +295,10 @@ export class QuotesPanel {
   private readonly toast = inject(ToastService);
 
   readonly request = input.required<PurchaseRequest>();
+  /** The offer being printed alone; the others are left out of the printout. */
+  readonly printOnly = input<string | null>(null);
+  /** Asks the page to print one offer under the request header. */
+  readonly print = output<string>();
 
   protected async removeQuote(id: string): Promise<void> {
     if (await this.confirm.ask({ title: 'حذف العرض', message: 'سيتم حذف عرض السعر.', confirmLabel: 'حذف', danger: true })) {
@@ -288,6 +313,7 @@ export class QuotesPanel {
 
   protected readonly supplierId = signal('');
   protected readonly price = signal<number | null>(null);
+  protected readonly offered = signal<number | null>(null);
   protected readonly lead = signal<number | null>(null);
   protected readonly shipping = signal<number | null>(null);
   protected readonly channel = signal<ContactChannel>('email');
@@ -309,7 +335,7 @@ export class QuotesPanel {
   protected readonly rows = computed<QuoteRow[]>(() => {
     const request = this.request();
     const quotes = request.quotes;
-    const totals = new Map(quotes.map((q) => [q.id, quoteTotal(q, request.quantity)]));
+    const totals = new Map(quotes.map((q) => [q.id, quoteTotal(q)]));
     const minTotal = Math.min(...totals.values());
     const minLead = Math.min(...quotes.map((q) => q.leadTimeDays));
     return [...quotes]
@@ -321,6 +347,7 @@ export class QuotesPanel {
         cheapest: quotes.length > 1 && totals.get(quote.id) === minTotal,
         fastest: quotes.length > 1 && quote.leadTimeDays === minLead,
         expired: !!quote.validUntil && quote.validUntil < this.today,
+        awarded: awardedQuantity(request, quote.id),
       }));
   });
 
@@ -328,6 +355,7 @@ export class QuotesPanel {
     const quote = {
       supplierId: this.supplierId(),
       unitPrice: this.price() ?? 0,
+      offeredQuantity: this.offered() ?? this.request().quantity,
       leadTimeDays: this.lead() ?? 0,
       shippingCost: this.shipping() ?? 0,
       channel: this.channel(),
@@ -345,6 +373,7 @@ export class QuotesPanel {
     this.purchases.addQuote(this.request().id, quote);
     this.supplierId.set('');
     this.price.set(null);
+    this.offered.set(null);
     this.lead.set(null);
     this.shipping.set(null);
     this.validUntil.set('');

@@ -1,4 +1,4 @@
-import { IsoDate, PurchaseRequest, PurchaseStage, PurchaseStageKey, SupplierContact, SupplierQuote } from '../models';
+import { IsoDate, PurchaseAward, PurchaseRequest, PurchaseStage, PurchaseStageKey, SupplierContact, SupplierQuote } from '../models';
 import { diffDays } from './dates';
 
 export interface StageDefinition {
@@ -23,7 +23,7 @@ export const PURCHASE_STAGES: readonly StageDefinition[] = [
 ];
 
 export function createPurchaseStages(): PurchaseStage[] {
-  return PURCHASE_STAGES.map(({ key }) => ({ key, done: false, date: null, startDate: null, note: '', attachments: [] }));
+  return PURCHASE_STAGES.map(({ key }) => ({ key, done: false, date: null, startDate: null, note: '', skipped: false, attachments: [] }));
 }
 
 export function stageDefinition(key: PurchaseStageKey): StageDefinition {
@@ -72,6 +72,7 @@ export function canToggleStage(request: PurchaseRequest, key: PurchaseStageKey):
   if (!stage) return { allowed: false };
 
   if (stage.done) {
+    if (key === 'warehouseReceipt') return { allowed: false, reason: 'تم الاستلام وتحرّك المخزون، ولا يمكن إعادة فتح الطلب' };
     const next = request.stages[index + 1];
     return next?.done ? { allowed: false, reason: 'لا يمكن التراجع قبل إلغاء المراحل اللاحقة' } : { allowed: true };
   }
@@ -87,18 +88,35 @@ export function canToggleStage(request: PurchaseRequest, key: PurchaseStageKey):
   if (key === 'optionsPresented' && !request.quotes.length) {
     return { allowed: false, reason: 'أدخل عرض سعر واحداً على الأقل' };
   }
-  if (key === 'mcdmDecision' && !request.supplierId) {
-    return { allowed: false, reason: 'اعتمد مورداً من مصفوفة القرار أولاً' };
+  const reason = blocker(request, key);
+  return reason ? { allowed: false, reason } : { allowed: true };
+}
+
+/** What a stage still needs when it is completed for real (not skipped); the server checks the same. */
+function blocker(request: PurchaseRequest, key: PurchaseStageKey): string | null {
+  const awards = request.awards;
+  const open = (a: PurchaseAward) => !a.arrivedOn && !a.receivedOn;
+  if (key === 'mcdmDecision' && !awards.length) return 'رسِّ الطلب على مورد واحد على الأقل';
+  if (key === 'leadTime') {
+    if (!awards.length ? !request.eta : awards.some((a) => !a.eta && open(a))) return 'حدد تاريخ التسليم المقدر لكل مورد';
   }
-  if (key === 'leadTime' && !request.eta) {
-    return { allowed: false, reason: 'حدد تاريخ التسليم المقدر' };
+  if (key === 'delivered' && awards.some(open)) return 'سجّل تاريخ وصول كل ترسية';
+  if (key === 'qualityControl') {
+    if (!awards.length ? !request.qualityResult : awards.some((a) => !a.qualityResult && !a.receivedOn)) return 'سجّل نتيجة فحص الجودة لكل ترسية';
   }
-  if (key === 'qualityControl' && !request.qualityResult) {
-    return { allowed: false, reason: 'سجّل نتيجة فحص الجودة' };
+  if (key === 'warehouseReceipt') {
+    if (!awards.length) return 'لا ترسية على الطلب ولا يُستلم منه شيء. تخطَّ المرحلة لإغلاقه';
+    if (awards.some((a) => !a.receivedOn)) return 'حوّل كل ترسية إلى المستودع، أو تخطَّ المرحلة';
   }
-  if (key === 'warehouseReceipt' && request.qualityResult !== 'passed') {
-    return { allowed: false, reason: 'لا يُستلم إلا المنتج ذو نتيجة الجودة الإيجابية' };
-  }
+  return null;
+}
+
+/** Any stage can be skipped (it then needs none of its preconditions), in order and while open. */
+export function canSkipStage(request: PurchaseRequest, key: PurchaseStageKey): Guard {
+  const index = request.stages.findIndex((stage) => stage.key === key);
+  const stage = request.stages[index];
+  if (!stage || stage.done) return { allowed: false };
+  if (index > 0 && !request.stages[index - 1].done) return { allowed: false, reason: 'يجب إكمال المرحلة السابقة أولاً' };
   return { allowed: true };
 }
 
@@ -133,17 +151,28 @@ export function canSaveQuote(values: Partial<Pick<SupplierQuote, 'unitPrice' | '
   return { allowed: true };
 }
 
-/** Total landed cost of a quotation for the requested quantity. */
-export function quoteTotal(quote: SupplierQuote, quantity: number): number {
-  return quote.unitPrice * quantity + (quote.shippingCost || 0);
+/** Total landed cost of the quantity the supplier offers. */
+export function quoteTotal(quote: SupplierQuote): number {
+  return quote.unitPrice * quote.offeredQuantity + (quote.shippingCost || 0);
 }
 
-/** Delay in days against the planned ETA (until delivery, or until today while still open). */
+/** Delay in days against the (revised) ETA (until delivery, or until today while still open). */
 export function etaDelayDays(request: PurchaseRequest, today: IsoDate): number {
-  if (!request.eta) return 0;
+  const due = request.revisedEta ?? request.eta;
+  if (!due) return 0;
   const delivered = findStage(request, 'delivered');
   const reference = delivered?.done && delivered.date ? delivered.date : today;
-  return Math.max(0, diffDays(request.eta, reference));
+  return Math.max(0, diffDays(due, reference));
+}
+
+/** The quantity of a quote that is awarded, or 0. */
+export function awardedQuantity(request: PurchaseRequest, quoteId: string): number {
+  return request.awards.find((a) => a.quoteId === quoteId)?.quantity ?? 0;
+}
+
+/** Total value of what was awarded (price × quantity of each award). */
+export function awardedValue(request: PurchaseRequest): number {
+  return request.awards.reduce((sum, a) => sum + a.unitPrice * a.quantity, 0);
 }
 
 export function isIncoming(request: PurchaseRequest): boolean {

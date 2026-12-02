@@ -13,6 +13,7 @@ interface AttachmentDto {
   kind: AttachmentKind;
   uploadedAt: IsoDateTime;
   subKey?: string | null;
+  subId?: string | null;
   version: number;
 }
 
@@ -24,7 +25,7 @@ export class HttpAttachmentGateway extends AttachmentGateway {
   private readonly http = inject(HttpClient);
 
   async list(owner: AttachmentOwner): Promise<Attachment[]> {
-    const query = new URLSearchParams({ ownerType: owner.type, ownerId: owner.id, ...(owner.subKey ? { subKey: toKebab(owner.subKey) } : {}) }).toString();
+    const query = new URLSearchParams({ ownerType: owner.type, ownerId: owner.id, ...(owner.subKey ? { subKey: toKebab(owner.subKey) } : {}), ...(owner.subId ? { subId: owner.subId } : {}) }).toString();
     const items = await firstValueFrom(this.http.get<AttachmentDto[]>(`${API_BASE}/files?${query}`));
     return items.map((dto) => this.map(dto));
   }
@@ -34,6 +35,7 @@ export class HttpAttachmentGateway extends AttachmentGateway {
     form.append('ownerType', owner.type);
     form.append('ownerId', owner.id);
     if (owner.subKey) form.append('subKey', toKebab(owner.subKey));
+    if (owner.subId) form.append('subId', owner.subId);
     form.append('kind', kind);
     form.append('file', file, file.name);
     return this.map(await firstValueFrom(this.http.post<AttachmentDto>(`${API_BASE}/files`, form)));
@@ -48,6 +50,6 @@ export class HttpAttachmentGateway extends AttachmentGateway {
   }
 
   private map(dto: AttachmentDto): Attachment {
-    return { id: dto.id, name: dto.fileName, size: dto.size, kind: dto.kind, uploadedAt: dto.uploadedAt, version: dto.version, stage: dto.subKey ? toCamel(dto.subKey) : undefined };
+    return { id: dto.id, name: dto.fileName, size: dto.size, kind: dto.kind, uploadedAt: dto.uploadedAt, version: dto.version, stage: dto.subKey ? toCamel(dto.subKey) : undefined, subId: dto.subId ?? undefined };
   }
 }

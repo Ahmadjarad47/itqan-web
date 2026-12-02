@@ -1,7 +1,7 @@
-import { BomNode, CustomFieldDefinition, formatCustomValue, Material, missingRequiredFields, PurchaseRequest, RoutingOperation, Workstation } from '../models';
+import { BomNode, CustomFieldDefinition, formatCustomValue, Material, missingRequiredFields, PurchaseAward, PurchaseRequest, RoutingOperation, Workstation } from '../models';
 import { BomTree } from './bom-tree';
 import { evaluateMcdm } from './mcdm';
-import { canToggleStage, createPurchaseStages, currentStageIndex, etaDelayDays, isContactOverdue, researchDays } from './purchase-flow';
+import { awardedQuantity, awardedValue, canSkipStage, canToggleStage, createPurchaseStages, currentStageIndex, etaDelayDays, isContactOverdue, researchDays } from './purchase-flow';
 
 const node = (id: string, parentId: string | null, extra: Partial<BomNode> = {}): BomNode => ({
   id,
@@ -35,6 +35,11 @@ const op = (nodeId: string, extra: Partial<RoutingOperation> = {}): RoutingOpera
   workstationId: 'ws',
   departmentId: null,
   companyHourlyRate: 0,
+  costMode: 'hourly',
+  lumpUnitCost: 0,
+  machineHourlyRate: 60,
+  workerHourlyRate: 0,
+  groupId: null,
   inputs: [],
   earliestStart: '2026-01-01',
   latestFinish: '2026-01-02',
@@ -78,7 +83,7 @@ const steel: Material = {
   createdAt: '2026-01-01',
 };
 
-const workstation: Workstation = { id: 'ws', code: 'WS', name: 'ws', hourlyRate: 60, departmentId: 'd' };
+const workstation: Workstation = { id: 'ws', code: 'WS', name: 'ws', hourlyRate: 60, departmentId: 'd', lineId: null, rates: [] };
 
 describe('BomTree', () => {
   it('derives unlimited levels and cumulative quantities', () => {
@@ -112,6 +117,11 @@ describe('purchase flow', () => {
     contacts: [],
     quotes: [],
     mcdm: { criteria: [], scores: {} },
+    awards: [],
+    uncoveredQuantity: 0,
+    etaRevisions: [],
+    component: null,
+    companyName: '',
     eta: null,
     revisedEta: null,
     qualityResult: null,
@@ -142,25 +152,81 @@ describe('purchase flow', () => {
 
   it('requires a supplier contact before closing the RFQ stage', () => {
     expect(canToggleStage(request(2), 'rfqSent').allowed).toBe(false);
-    const contact = { id: 'c', supplierId: 's', contactedAt: '2026-01-01', channel: 'email' as const, expectedReplyDate: '2026-01-03', note: '', replied: false };
+    const contact = { id: 'c', rfqNumber: 'RFQ-2026-001', supplierId: 's', contactedAt: '2026-01-01', channel: 'email' as const, expectedReplyDate: '2026-01-03', note: '', replied: false };
     expect(canToggleStage(request(2, { contacts: [contact] }), 'rfqSent').allowed).toBe(true);
     expect(isContactOverdue(contact, '2026-01-05')).toBe(true);
     expect(isContactOverdue({ ...contact, replied: true }, '2026-01-05')).toBe(false);
   });
 
-  it('blocks warehouse receipt when quality failed', () => {
-    expect(canToggleStage(request(9, { qualityResult: 'failed' }), 'warehouseReceipt').allowed).toBe(false);
-    expect(canToggleStage(request(9, { qualityResult: 'passed' }), 'warehouseReceipt').allowed).toBe(true);
+  const award = (extra: Partial<PurchaseAward> = {}): PurchaseAward => ({
+    id: 'a1',
+    quoteId: 'q1',
+    supplierId: 's1',
+    quantity: 1,
+    unitPrice: 10,
+    poNumber: null,
+    poDate: null,
+    poNote: '',
+    eta: null,
+    revisedEta: null,
+    etaDriftDays: 0,
+    delayed: false,
+    arrivedOn: null,
+    arrivalNote: '',
+    qualityResult: null,
+    qualityDate: null,
+    qualityNote: '',
+    correctiveAction: '',
+    receivedOn: null,
+    ...extra,
   });
 
-  it('tracks delay against the ETA', () => {
+  it('needs an award before the decision stage and one transfer per award before the receipt', () => {
+    expect(canToggleStage(request(4), 'mcdmDecision').allowed).toBe(false);
+    expect(canToggleStage(request(4, { awards: [award()] }), 'mcdmDecision').allowed).toBe(true);
+
+    expect(canToggleStage(request(9), 'warehouseReceipt').allowed).toBe(false); // nothing awarded: skip it instead
+    expect(canToggleStage(request(9, { awards: [award()] }), 'warehouseReceipt').allowed).toBe(false);
+    expect(canToggleStage(request(9, { awards: [award({ receivedOn: '2026-01-05' })] }), 'warehouseReceipt').allowed).toBe(true);
+  });
+
+  it('checks the dates, arrival and quality of every award', () => {
+    const two = [award({ id: 'a1', eta: '2026-01-10' }), award({ id: 'a2' })];
+    expect(canToggleStage(request(6, { awards: two }), 'leadTime').allowed).toBe(false);
+    expect(canToggleStage(request(6, { awards: [two[0], { ...two[1], arrivedOn: '2026-01-02' }] }), 'leadTime').allowed).toBe(true);
+    expect(canToggleStage(request(7, { awards: [award({ arrivedOn: '2026-01-02' }), award({ id: 'a2' })] }), 'delivered').allowed).toBe(false);
+    expect(canToggleStage(request(8, { awards: [award({ qualityResult: 'passed' }), award({ id: 'a2' })] }), 'qualityControl').allowed).toBe(false);
+  });
+
+  it('lets any stage be skipped, in order, and never a done one', () => {
+    expect(canSkipStage(request(0), 'technicalInfo').allowed).toBe(true);
+    expect(canSkipStage(request(0), 'rfqSent').allowed).toBe(false);
+    expect(canSkipStage(request(3), 'mcdmDecision').allowed).toBe(false); // the stage before it is still open
+    expect(canSkipStage(request(4), 'mcdmDecision').allowed).toBe(true); // no award needed when skipped
+    expect(canSkipStage(request(9), 'warehouseReceipt').allowed).toBe(true);
+  });
+
+  it('keeps a received request closed', () => {
+    expect(canToggleStage(request(10), 'warehouseReceipt').allowed).toBe(false);
+  });
+
+  it('tracks delay against the revised ETA when there is one', () => {
     expect(etaDelayDays(request(7, { eta: '2026-01-10' }), '2026-01-14')).toBe(4);
     expect(etaDelayDays(request(7, { eta: '2026-01-10' }), '2026-01-08')).toBe(0);
+    expect(etaDelayDays(request(7, { eta: '2026-01-10', revisedEta: '2026-01-13' }), '2026-01-14')).toBe(1);
+  });
+
+  it('prices an award by what was awarded', () => {
+    const split = request(5, { awards: [award({ quantity: 6, unitPrice: 10 }), award({ id: 'a2', quoteId: 'q2', quantity: 4, unitPrice: 20 })] });
+    expect(awardedValue(split)).toBe(140);
+    expect(awardedQuantity(split, 'q1')).toBe(6);
+    expect(awardedQuantity(split, 'none')).toBe(0);
   });
 });
 
 const QUOTE = {
   unitPrice: 1,
+  offeredQuantity: 1,
   leadTimeDays: 1,
   note: '',
   receivedAt: null,

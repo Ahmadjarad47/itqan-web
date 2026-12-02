@@ -253,10 +253,12 @@ export class InboundPanel {
       await this.inventory.ensure(request.materialId);
       this.selectItem(request.materialId);
     }
-    this.quantity.set(request.quantity);
+    const award = this.flows.receivableAward(request);
+    this.quantity.set(award?.quantity ?? request.quantity);
     this.documentNo.set(request.number);
-    this.supplierId.set(request.supplierId);
-    if (request.unitPrice !== null) this.unitCost.set(request.unitPrice);
+    this.supplierId.set(award?.supplierId ?? request.supplierId);
+    const price = award?.unitPrice ?? request.unitPrice;
+    if (price !== null && price !== undefined) this.unitCost.set(price);
     if (request.warehouseId) {
       this.warehouseId.set(request.warehouseId);
       this.shelfId.set(this.material()?.locations.find((l) => l.warehouseId === request.warehouseId)?.shelfId ?? null);

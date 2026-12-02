@@ -43,6 +43,7 @@
       <table class="table ops">
         <thead>
           <tr>
+            <th></th>
             <th>Seq</th>
             <th>العملية</th>
             <th>المكان / المحطة</th>
@@ -59,6 +60,11 @@
         <tbody>
           @for (row of rows(); track row.op.id) {
             <tr [class.late]="row.late" [class.done]="row.op.completed">
+              <td>
+                @if (canSelect(row.op)) {
+                  <input type="checkbox" class="check" [checked]="selected().has(row.op.id)" (change)="toggleSelected(row.op.id, $any($event.target).checked)" aria-label="تحديد للجمع" />
+                }
+              </td>
               <td><span class="seq num">{{ row.op.sequence }}</span></td>
               <td class="clickable" (click)="edit(row.op)">
                 <div class="title">
@@ -72,6 +78,9 @@
                     }
                     @if (row.op.consumables.length) {
                       <span class="badge"><app-icon name="package" [size]="11" /> {{ row.op.consumables.length }} مستهلكات</span>
+                    }
+                    @if (row.op.groupId) {
+                      <span class="badge badge--accent"><app-icon name="layers" [size]="11" /> ضمن مجموعة</span>
                     }
                     @if (!row.op.onTime) {
                       <span class="badge badge--danger" [title]="row.op.delayReason">تأخير: {{ row.op.delayReason || 'بدون سبب' }}</span>
@@ -119,7 +128,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="11">
+              <td colspan="12">
                 <app-empty-state icon="route" title="لم تُعرّف عمليات بعد" text="أنشئ جدول المسار بإضافة العمليات بالتسلسل (10، 20، 30...).">
                   <button *appCan="'routing.edit'" type="button" class="btn btn--primary btn--sm" (click)="add()"><app-icon name="plus" [size]="15" /> إضافة أول عملية</button>
                 </app-empty-state>
@@ -130,6 +139,57 @@
       </table>
     </div>
   </section>
+
+  @if (canGroupSelected()) {
+    <section class="card" animate.enter="enter-fade">
+      <div class="card__body row wrap" style="gap: 12px; align-items: end">
+        <div>
+          <strong>جمع {{ selected().size }} عمليات بتكلفة واحدة</strong>
+          <p class="subtle">لازم تكون متتالية بالمسار، خارج المصنع، وعند نفس الجهة (نفس الاسم).</p>
+        </div>
+        <label class="field" style="max-width: 200px">
+          <span class="field__label">تكلفة المجموعة / وحدة ($)</span>
+          <input class="input" type="number" min="0" step="any" [value]="groupCost() ?? ''" (input)="groupCost.set($any($event.target).value === '' ? null : +$any($event.target).value)" />
+        </label>
+        <button type="button" class="btn btn--primary" (click)="groupSelected()"><app-icon name="layers" [size]="15" /> جمع العمليات</button>
+      </div>
+    </section>
+  }
+
+  @if (groups().length) {
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title"><app-icon name="layers" [size]="18" /> مجموعات العمليات</h2>
+          <p class="card__subtitle">عمليات متتالية عند نفس الجهة بتكلفة واحدة بدل تكاليفها المنفصلة</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>العمليات</th><th>الجهة</th><th>التسليم ← الاستلام</th><th>تكلفة المجموعة / وحدة</th><th></th></tr></thead>
+          <tbody>
+            @for (g of groups(); track g.group.id) {
+              <tr>
+                <td>
+                  @for (o of g.operations; track o.id; let last = $last) {
+                    <span class="num">{{ o.sequence }}</span> {{ o.name }}{{ last ? '' : ' ، ' }}
+                  }
+                </td>
+                <td>{{ g.operations[0]?.subcontractor || '—' }}</td>
+                <td class="num muted nowrap">{{ g.group.startDate | arDate: 'short' }} ← {{ g.group.finishDate | arDate: 'short' }}</td>
+                <td>
+                  <input class="input input--sm" style="width: 110px" type="number" min="0" step="any" [value]="g.group.unitCost" [disabled]="!canEdit()" (change)="changeGroupCost(g.group, $any($event.target).value)" />
+                </td>
+                <td>
+                  <button *appCan="'routing.edit'" type="button" class="btn btn--sm" (click)="dissolve(g.group)"><app-icon name="undo" [size]="14" /> فك المجموعة</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
 
   <app-modal [(open)]="drawerOpen" mode="drawer" width="620px" [title]="editing() ? 'العملية ' + editing()!.sequence + ' — ' + editing()!.name : 'العملية'" [subtitle]="canEdit() ? 'الحفظ تلقائي عند كل تعديل' : 'عرض فقط حسب صلاحياتك'">
     @if (editing(); as op) {

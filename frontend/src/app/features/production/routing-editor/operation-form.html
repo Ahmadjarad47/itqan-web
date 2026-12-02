@@ -38,39 +38,59 @@
     </div>
     <span class="field__hint">{{ locations[op.location].hint }}</span>
   </div>
-  @if (op.location === 'external') {
+  @if (op.groupId) {
+    <p class="field__hint span-full"><app-icon name="layers" [size]="12" /> هذه العملية ضمن مجموعة عمليات، وتكلفتها محسوبة مع المجموعة (من جدول المسار).</p>
+  }
+  @if (op.location !== 'internal') {
     <label class="field span-2">
-      <span class="field__label">اسم المقاول / الشركة المنفذة</span>
+      <span class="field__label">{{ op.location === 'company' ? 'اسم القسم / الشركة التابعة للقابضة' : 'اسم المقاول / الشركة المنفذة' }}</span>
       <input class="input" [value]="op.subcontractor" (change)="update({ subcontractor: $any($event.target).value })" />
     </label>
     <label class="field">
-      <span class="field__label">تكلفة التنفيذ الخارجي / وحدة ($)</span>
+      <span class="field__label">التكلفة / وحدة من العنصر ($)</span>
       <input class="input" type="number" min="0" step="any" [value]="op.externalUnitCost" (change)="setNumber('externalUnitCost', $any($event.target))" />
+      <span class="field__hint">للعنصر ككل (متل عنصر من عدة بروفايلات إله رقم واحد)</span>
     </label>
-  } @else if (op.location === 'company') {
-    <label class="field span-2">
-      <span class="field__label">القسم المنفذ داخل الشركة</span>
-      <select class="select" (change)="update({ departmentId: $any($event.target).value || null })">
-        <option value="">— اختر القسم —</option>
-        @for (d of departments.all(); track d.id) {
-          <option [value]="d.id" [selected]="d.id === op.departmentId">{{ d.name }}</option>
-        }
-      </select>
-    </label>
-    <label class="field">
-      <span class="field__label">تكلفة ساعة العمل ($)</span>
-      <input class="input" type="number" min="0" step="any" [value]="op.companyHourlyRate" (change)="setNumber('companyHourlyRate', $any($event.target))" />
-    </label>
+    @if (legacyCompanyCost(); as legacy) {
+      <p class="field__hint span-full">
+        هذه العملية محسوبة بالساعات القديمة ({{ legacy | money }} للساعة) لحد ما تُدخل تكلفة العنصر.
+      </p>
+    }
   } @else {
     <label class="field span-full">
       <span class="field__label">الماكينة / المحطة</span>
       <select class="select" (change)="setWorkstation($any($event.target).value)">
-        <option value="">— اختر المحطة من مسار المصنع —</option>
+        <option value="">— اختر المحطة من مسار المصنع (أو اتركها بدون) —</option>
         @for (ws of workstations.sorted(); track ws.id) {
-          <option [value]="ws.id" [selected]="ws.id === op.workstationId">{{ ws.code }} — {{ ws.name }} ({{ ws.hourlyRate }} $/ساعة)</option>
+          <option [value]="ws.id" [selected]="ws.id === op.workstationId">{{ ws.code }} — {{ ws.name }} (سعرها اليوم {{ ws.hourlyRate }} $/ساعة)</option>
         }
       </select>
+      <span class="field__hint">اختيار محطة بينسخ سعرها اليوم على العملية، وبيضل محفوظ فيها لو تغيّر سعر المحطة بعدين.</span>
     </label>
+    <div class="field span-full">
+      <span class="field__label">طريقة احتساب التكلفة</span>
+      <div class="segmented">
+        @for (mode of costModes; track mode) {
+          <button type="button" [class.active]="op.costMode === mode" (click)="setCostMode(mode)">{{ costModeLabels[mode] }}</button>
+        }
+      </div>
+    </div>
+    @if (op.costMode === 'lump') {
+      <label class="field span-2">
+        <span class="field__label">المبلغ المقطوع للقطعة ($)</span>
+        <input class="input" type="number" min="0" step="any" [value]="op.lumpUnitCost" (change)="setNumber('lumpUnitCost', $any($event.target))" />
+        <span class="field__hint">يشمل المحطة والعامل والمستهلكات والمصاريف الإدارية، ويُحسب خارج النظام.</span>
+      </label>
+    } @else {
+      <label class="field">
+        <span class="field__label">أجرة ساعة الآلة ($)</span>
+        <input class="input" type="number" min="0" step="any" [value]="op.machineHourlyRate" (change)="setNumber('machineHourlyRate', $any($event.target))" />
+      </label>
+      <label class="field">
+        <span class="field__label">أجرة ساعة العامل المشغّل ($)</span>
+        <input class="input" type="number" min="0" step="any" [value]="op.workerHourlyRate" (change)="setNumber('workerHourlyRate', $any($event.target))" />
+      </label>
+    }
   }
 </div>
 
@@ -105,20 +125,20 @@
 
 <h3 class="section-title">
   <app-icon name="calendar" [size]="15" />
-  {{ op.location === 'external' ? 'مواعيد التسليم والاستلام من المقاول' : 'التواريخ المخططة وساعات العمل' }}
+  {{ op.location !== 'internal' ? 'مواعيد التسليم والاستلام من المقاول' : 'التواريخ المخططة وساعات العمل' }}
 </h3>
 <div class="form-grid">
   <label class="field">
-    <span class="field__label">{{ op.location === 'external' ? 'تاريخ تسليم القطعة للمقاول' : 'أقرب تاريخ بدء' }}</span>
+    <span class="field__label">{{ op.location !== 'internal' ? 'تاريخ تسليم القطعة للمقاول' : 'أقرب تاريخ بدء' }}</span>
     <input class="input" type="date" [value]="op.earliestStart" (change)="update({ earliestStart: $any($event.target).value })" />
   </label>
   <label class="field">
-    <span class="field__label">{{ op.location === 'external' ? 'تاريخ الاستلام المتوقع من المقاول' : 'آخر تاريخ انتهاء' }}</span>
+    <span class="field__label">{{ op.location !== 'internal' ? 'تاريخ الاستلام المتوقع من المقاول' : 'آخر تاريخ انتهاء' }}</span>
     <input class="input" type="date" [value]="op.latestFinish" [min]="op.earliestStart" (change)="update({ latestFinish: $any($event.target).value })" />
   </label>
-  @if (op.location === 'external') {
+  @if (op.location !== 'internal') {
     <div class="field">
-      <span class="field__label">مدة التنفيذ لدى المقاول</span>
+      <span class="field__label">مدة التنفيذ لدى الجهة المنفذة</span>
       <strong class="num duration">{{ externalDays() }} يوم</strong>
     </div>
   } @else {
@@ -145,10 +165,13 @@
 
 <h3 class="section-title">
   <app-icon name="package" [size]="15" />
-  {{ op.location === 'external' ? 'المواد المورّدة للمقاول من مستودعنا' : 'المواد المستهلكة' }}
+  {{ op.location !== 'internal' ? 'المواد المورّدة للمقاول من مستودعنا' : 'المواد المستهلكة' }}
 </h3>
-@if (op.location === 'external') {
+@if (op.location !== 'internal') {
   <p class="field__hint">سجّل فقط المواد التي نسلّمها للمقاول من مستودعاتنا — المواد التي يوفرها المقاول مشمولة في تكلفة التنفيذ الخارجي.</p>
+}
+@if (op.location === 'internal' && op.costMode === 'lump') {
+  <p class="field__hint">المبلغ المقطوع يشمل المستهلكات: بتنخصم من المخزون وما بتنضاف للتكلفة.</p>
 }
 <div class="list">
   @for (c of op.consumables; track c.materialId) {

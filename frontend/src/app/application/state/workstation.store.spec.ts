@@ -2,10 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ToastService } from '@core/feedback/toast.service';
 import { Workstation } from '@domain/models';
-import { CustomValuesGateway, WorkstationRepository } from '@domain/ports/repositories';
+import { CustomValuesGateway, WorkstationDraft, WorkstationRepository } from '@domain/ports/repositories';
 import { WorkstationStore } from './routing.store';
 
-const station = (id: string, code: string): Workstation => ({ id, code, name: `محطة ${code}`, hourlyRate: 10, departmentId: 'd1', version: 1 });
+const station = (id: string, code: string): Workstation => ({ id, code, name: `محطة ${code}`, hourlyRate: 10, departmentId: 'd1', lineId: null, rates: [], version: 1 });
 
 describe('WorkstationStore', () => {
   let store: WorkstationStore;
@@ -27,8 +27,8 @@ describe('WorkstationStore', () => {
           useValue: {
             getAll: async () => [...rows],
             get: async (id: string) => rows.find((r) => r.id === id)!,
-            create: async (draft: Omit<Workstation, 'id' | 'version'>) => {
-              const saved = { ...draft, id: 'w2', version: 1 };
+            create: async (draft: WorkstationDraft) => {
+              const saved: Workstation = { ...draft, rates: [], id: 'w2', version: 1 };
               rows.push(saved);
               return saved;
             },
@@ -50,16 +50,16 @@ describe('WorkstationStore', () => {
   });
 
   it('creates a workstation with the id the server gave', async () => {
-    const saved = await store.create({ code: 'LATHE-2', name: 'مخرطة', hourlyRate: 25, departmentId: 'd1' });
+    const saved = await store.create({ code: 'LATHE-2', name: 'مخرطة', hourlyRate: 25, departmentId: 'd1', lineId: null });
     expect(saved.id).toBe('w2');
     expect(store.sorted().map((w) => w.code)).toEqual(['CNC-1', 'LATHE-2']);
   });
 
   it('updates a workstation on screen and on the server', async () => {
-    store.update('w1', { hourlyRate: 40 });
-    expect(store.find('w1')?.hourlyRate).toBe(40);
+    store.update('w1', { name: 'مخرطة CNC', lineId: 'l1' });
+    expect(store.find('w1')).toMatchObject({ name: 'مخرطة CNC', lineId: 'l1' });
     await store.settled();
-    expect(updates[0]).toMatchObject({ id: 'w1', hourlyRate: 40 });
+    expect(updates[0]).toMatchObject({ id: 'w1', name: 'مخرطة CNC', lineId: 'l1' });
     expect(store.find('w1')?.version).toBe(2);
   });
 

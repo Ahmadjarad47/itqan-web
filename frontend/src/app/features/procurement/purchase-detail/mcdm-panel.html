@@ -22,7 +22,7 @@
       <tbody>
         @for (quote of request().quotes; track quote.id) {
           @let result = results().get(quote.id);
-          <tr [class.winner]="isWinner(result)" [class.selected]="quote.supplierId === request().supplierId">
+          <tr [class.winner]="isWinner(result)" [class.selected]="awarded(quote.id)">
             <td>
               <div class="supplier">
                 @if (isWinner(result)) {
@@ -51,10 +51,11 @@
               <strong class="num">{{ result?.score ?? 0 | num }}</strong>
             </td>
             <td>
-              @if (quote.supplierId === request().supplierId) {
-                <span class="badge badge--success"><app-icon name="check" [size]="12" /> المعتمد</span>
+              @if (awarded(quote.id)) {
+                <span class="badge badge--success"><app-icon name="check" [size]="12" /> مرسّى</span>
+                <button type="button" class="btn btn--sm btn--ghost" (click)="approve(quote.id)">إلغاء</button>
               } @else {
-                <button type="button" class="btn btn--sm" (click)="approve(quote.id)">اعتماد</button>
+                <button type="button" class="btn btn--sm" (click)="approve(quote.id)">ترسية</button>
               }
             </td>
           </tr>

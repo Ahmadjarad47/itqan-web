@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DepartmentStore } from '@application/state/organization.store';
 import { ProductionReportsStore } from '@application/state/production-reports.store';
-import { WorkstationStore } from '@application/state/routing.store';
+import { LineStore, WorkstationStore } from '@application/state/routing.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
-import { EntityId, Workstation } from '@domain/models';
-import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { EntityId, ProductionLine, Workstation } from '@domain/models';
+import { todayIso } from '@domain/rules';
+import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { FormDraft } from '@shared/ui/form-draft/form-draft';
 import { Icon } from '@shared/ui/icon/icon';
@@ -15,15 +16,19 @@ import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { Pager } from '@shared/ui/pager/pager';
 
-/** Workstations and machines of the factory floor: the places routing operations are planned on. */
+/**
+ * Workstations and machines of the factory floor, under the production lines the user sets up (spec 12). A station's hourly price is
+ * a history: a new price applies from a date, and operations keep the price they were saved with.
+ */
 @Component({
   selector: 'app-workstations-page',
-  imports: [ReactiveFormsModule, FormDraft, CanDirective, PageHeader, Icon, Modal, EmptyState, MoneyPipe, NumPipe, Pager],
+  imports: [ReactiveFormsModule, FormDraft, CanDirective, PageHeader, Icon, Modal, EmptyState, MoneyPipe, NumPipe, ArDatePipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './workstations-page.html',
 })
 export class WorkstationsPage {
   private readonly store = inject(WorkstationStore);
+  private readonly lineStore = inject(LineStore);
   private readonly reports = inject(ProductionReportsStore);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -37,18 +42,27 @@ export class WorkstationsPage {
   /** The server counts the operations on every workstation. */
   private readonly operationCounts = signal<ReadonlyMap<EntityId, number> | undefined>(undefined);
 
+  protected readonly lines = this.lineStore.sorted;
+  /** The line the table is narrowed to: '' for all, 'none' for stations under no line. */
+  protected readonly lineFilter = signal<string>('');
+
   protected readonly pageSize = 10;
   private readonly wantedPage = signal(1);
-  protected readonly total = computed(() => this.store.all().length);
+
+  private readonly filtered = computed(() => {
+    const filter = this.lineFilter();
+    return this.store.sorted().filter((w) => (filter === '' ? true : filter === 'none' ? w.lineId === null : w.lineId === filter));
+  });
+  protected readonly total = computed(() => this.filtered().length);
   protected readonly page = computed(() => Math.min(this.wantedPage(), Math.max(1, Math.ceil(this.total() / this.pageSize))));
 
   protected readonly rows = computed(() =>
-    this.store
-      .sorted()
+    this.filtered()
       .slice((this.page() - 1) * this.pageSize, this.page() * this.pageSize)
       .map((workstation) => ({
         workstation,
         department: this.departments.find(workstation.departmentId),
+        line: this.lineStore.find(workstation.lineId),
         operations: this.operationCounts()?.get(workstation.id),
       })),
   );
@@ -70,22 +84,38 @@ export class WorkstationsPage {
     this.wantedPage.set(page);
   }
 
+  protected setLineFilter(value: string): void {
+    this.lineFilter.set(value);
+    this.wantedPage.set(1);
+  }
+
+  // ---------- a station
+
   protected readonly form = this.fb.group({
-    code: ['', [Validators.required, Validators.maxLength(40)]],
-    name: ['', [Validators.required, Validators.maxLength(120)]],
+    code: ['', [Validators.required, Validators.maxLength(30)]],
+    name: ['', [Validators.required, Validators.maxLength(150)]],
     hourlyRate: [0, [Validators.required, Validators.min(0)]],
     departmentId: ['', Validators.required],
+    lineId: [''],
   });
 
   protected openCreate(): void {
     this.editingId.set(null);
-    this.form.reset({ code: '', name: '', hourlyRate: 0, departmentId: this.departments.all()[0]?.id ?? '' });
+    this.form.reset({ code: '', name: '', hourlyRate: 0, departmentId: this.departments.all()[0]?.id ?? '', lineId: '' });
+    this.form.controls.hourlyRate.enable();
     this.dialogOpen.set(true);
   }
 
   protected openEdit(workstation: Workstation): void {
     this.editingId.set(workstation.id);
-    this.form.reset({ code: workstation.code, name: workstation.name, hourlyRate: workstation.hourlyRate, departmentId: workstation.departmentId });
+    this.form.reset({
+      code: workstation.code,
+      name: workstation.name,
+      hourlyRate: workstation.hourlyRate,
+      departmentId: workstation.departmentId,
+      lineId: workstation.lineId ?? '',
+    });
+    this.form.controls.hourlyRate.disable(); // the price has its own history
     this.dialogOpen.set(true);
   }
 
@@ -95,12 +125,19 @@ export class WorkstationsPage {
       return;
     }
     const raw = this.form.getRawValue();
-    const value = { code: raw.code.trim(), name: raw.name.trim(), hourlyRate: Math.max(0, raw.hourlyRate || 0), departmentId: raw.departmentId };
+    const value = {
+      code: raw.code.trim(),
+      name: raw.name.trim(),
+      hourlyRate: Math.max(0, raw.hourlyRate || 0),
+      departmentId: raw.departmentId,
+      lineId: raw.lineId || null,
+    };
     const id = this.editingId();
     if (id) {
-      this.store.update(id, value);
+      this.store.update(id, { code: value.code, name: value.name, departmentId: value.departmentId, lineId: value.lineId });
       this.toast.success('تم تحديث محطة العمل');
       this.dialogOpen.set(false);
+      void this.refreshLines();
       return;
     }
     this.saving.set(true);
@@ -108,6 +145,7 @@ export class WorkstationsPage {
       await this.store.create(value);
       this.toast.success('تمت إضافة محطة العمل', value.name);
       this.dialogOpen.set(false);
+      void this.refreshLines();
     } catch (error) {
       this.toast.error('تعذّرت إضافة محطة العمل', error instanceof Error ? error.message : undefined);
     } finally {
@@ -123,6 +161,101 @@ export class WorkstationsPage {
       danger: true,
     });
     // A refusal from the server is shown by the store with the server's own message.
-    if (accepted && (await this.store.remove(workstation.id))) this.toast.info('تم حذف محطة العمل');
+    if (accepted && (await this.store.remove(workstation.id))) {
+      this.toast.info('تم حذف محطة العمل');
+      void this.refreshLines();
+    }
+  }
+
+  // ---------- price history (L2, L3)
+
+  protected readonly pricesOf = signal<EntityId | null>(null);
+  protected readonly priceDialogOpen = signal(false);
+  protected readonly priceStation = computed(() => this.store.find(this.pricesOf()));
+  protected readonly newRate = signal<number | null>(null);
+  protected readonly newRateDate = signal(todayIso());
+  protected readonly today = todayIso();
+
+  protected async openPrices(workstation: Workstation): Promise<void> {
+    this.pricesOf.set(workstation.id);
+    this.newRate.set(null);
+    this.newRateDate.set(todayIso());
+    this.priceDialogOpen.set(true);
+    await this.store.loadRates(workstation.id).catch((error: Error) => this.toast.error('تعذّر تحميل سجل الأسعار', error.message));
+  }
+
+  protected addRate(): void {
+    const id = this.pricesOf();
+    const rate = this.newRate();
+    if (!id || rate === null || rate < 0 || !this.newRateDate()) {
+      this.toast.warning('أدخل السعر وتاريخ سريانه');
+      return;
+    }
+    this.store.addRate(id, rate, this.newRateDate());
+    this.newRate.set(null);
+    this.toast.info('أُضيف السعر', 'العمليات الموجودة تحتفظ بسعرها');
+  }
+
+  protected removeRate(rateId: EntityId): void {
+    const id = this.pricesOf();
+    if (id) this.store.removeRate(id, rateId);
+  }
+
+  // ---------- production lines (L1)
+
+  protected readonly linesOpen = signal(false);
+  protected readonly editingLine = signal<EntityId | null>(null);
+  protected readonly lineForm = this.fb.group({
+    code: ['', [Validators.required, Validators.maxLength(30)]],
+    name: ['', [Validators.required, Validators.maxLength(150)]],
+  });
+
+  protected openLines(): void {
+    this.editingLine.set(null);
+    this.lineForm.reset({ code: '', name: '' });
+    this.linesOpen.set(true);
+  }
+
+  protected editLine(line: ProductionLine): void {
+    this.editingLine.set(line.id);
+    this.lineForm.reset({ code: line.code, name: line.name });
+  }
+
+  protected async saveLine(): Promise<void> {
+    if (this.lineForm.invalid) {
+      this.lineForm.markAllAsTouched();
+      return;
+    }
+    const raw = this.lineForm.getRawValue();
+    const value = { code: raw.code.trim(), name: raw.name.trim() };
+    const id = this.editingLine();
+    try {
+      if (id) this.lineStore.update(id, value);
+      else await this.lineStore.create(value);
+      this.toast.success(id ? 'تم تحديث الخط' : 'تمت إضافة الخط', value.name);
+      this.editingLine.set(null);
+      this.lineForm.reset({ code: '', name: '' });
+    } catch (error) {
+      this.toast.error('تعذّر حفظ الخط', error instanceof Error ? error.message : undefined);
+    }
+  }
+
+  protected async removeLine(line: ProductionLine): Promise<void> {
+    const accepted = await this.confirm.ask({
+      title: 'حذف خط الإنتاج',
+      message: `هل تريد حذف «${line.code} — ${line.name}»؟ لا يُحذف خط فيه محطات.`,
+      confirmLabel: 'حذف',
+      danger: true,
+    });
+    if (accepted && (await this.lineStore.remove(line.id))) {
+      this.toast.info('تم حذف الخط');
+      if (this.lineFilter() === line.id) this.setLineFilter('');
+    }
+  }
+
+  /** The number of stations under each line changes with the stations. */
+  private async refreshLines(): Promise<void> {
+    await this.store.settled();
+    await this.lineStore.load().catch(() => undefined);
   }
 }

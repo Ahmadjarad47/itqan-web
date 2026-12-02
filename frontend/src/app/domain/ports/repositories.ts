@@ -35,6 +35,10 @@ import {
   RequisitionStatus,
   Role,
   RoutingOperation,
+  OperationGroup,
+  ProductionLine,
+  LineDraft,
+  WorkstationDraft,
   SerialUnitStatus,
   Shelf,
   StockLocation,
@@ -212,14 +216,38 @@ export abstract class SupplierRepository extends RemoteRepository<Supplier> {
   /** The suppliers with these ids; unknown ids are left out. */
   abstract byIds(ids: readonly EntityId[]): Promise<Supplier[]>;
 }
-/** A standalone or supply request; component requests are opened by the server when a component is decided as «buy». */
-export type PurchaseDraft = Pick<PurchaseRequest, 'title' | 'quantity' | 'unit' | 'priority'> & Partial<Pick<PurchaseRequest, 'materialId' | 'warehouseId'>>;
+/**
+ * A standalone or supply request, or the request of a component decided «buy» (`nodeId`: the title, quantity and unit then come from the
+ * product tree). `note` is kept on the first stage.
+ */
+export type PurchaseDraft = Pick<PurchaseRequest, 'title' | 'quantity' | 'unit' | 'priority'> &
+  Partial<Pick<PurchaseRequest, 'materialId' | 'warehouseId' | 'nodeId'>> & { readonly note?: string };
+
+/** A quote and the quantity given to it. */
+export interface AwardLine {
+  readonly quoteId: EntityId;
+  readonly quantity: number;
+}
+
+/** A component of a project that is bought, with the request it already has. */
+export interface PurchasableComponent {
+  readonly nodeId: EntityId;
+  readonly code: string;
+  readonly name: string;
+  readonly productName: string;
+  readonly lotSize: number;
+  readonly unit: Unit;
+  readonly specificationFiles: number;
+  readonly requestId: EntityId | null;
+}
 
 export interface PurchaseStageChange {
   readonly done: boolean;
   readonly date?: IsoDate | null;
   readonly startDate?: IsoDate | null;
   readonly note?: string | null;
+  /** Completes the stage without its preconditions. */
+  readonly skip?: boolean;
 }
 
 export abstract class PurchaseRepository extends RemoteRepository<PurchaseRequest, PurchaseDraft> {
@@ -239,15 +267,37 @@ export abstract class PurchaseRepository extends RemoteRepository<PurchaseReques
   abstract addQuote(purchase: PurchaseRequest, quote: Omit<SupplierQuote, 'id'>): Promise<PurchaseRequest>;
   abstract updateQuote(purchase: PurchaseRequest, quoteId: EntityId, quote: Omit<SupplierQuote, 'id'>): Promise<PurchaseRequest>;
   abstract removeQuote(purchase: PurchaseRequest, quoteId: EntityId): Promise<PurchaseRequest>;
-  abstract chooseQuote(purchase: PurchaseRequest, quoteId: EntityId): Promise<PurchaseRequest>;
-  abstract addContact(purchase: PurchaseRequest, contact: Omit<SupplierContact, 'id'>): Promise<PurchaseRequest>;
-  abstract updateContact(purchase: PurchaseRequest, contactId: EntityId, contact: Omit<SupplierContact, 'id'>): Promise<PurchaseRequest>;
+  /** The whole list of awards; quotes left out lose theirs. */
+  abstract setAwards(purchase: PurchaseRequest, awards: readonly AwardLine[]): Promise<PurchaseRequest>;
+  abstract setOrder(purchase: PurchaseRequest, awardId: EntityId, date: IsoDate, note: string): Promise<PurchaseRequest>;
+  abstract setAwardEta(purchase: PurchaseRequest, awardId: EntityId, eta: IsoDate, revisedEta: IsoDate | null, reason: string): Promise<PurchaseRequest>;
+  abstract setArrival(purchase: PurchaseRequest, awardId: EntityId, date: IsoDate | null, note: string): Promise<PurchaseRequest>;
+  abstract setAwardQuality(
+    purchase: PurchaseRequest,
+    awardId: EntityId,
+    result: QualityResult | null,
+    date: IsoDate | null,
+    note: string,
+    correctiveAction: string,
+  ): Promise<PurchaseRequest>;
+  abstract receiveAward(purchase: PurchaseRequest, awardId: EntityId, date: IsoDate | null): Promise<PurchaseRequest>;
+  abstract purchasableComponents(projectId: EntityId): Promise<PurchasableComponent[]>;
+  abstract addContact(purchase: PurchaseRequest, contact: Omit<SupplierContact, 'id' | 'rfqNumber'>): Promise<PurchaseRequest>;
+  abstract updateContact(purchase: PurchaseRequest, contactId: EntityId, contact: Omit<SupplierContact, 'id' | 'rfqNumber'>): Promise<PurchaseRequest>;
   abstract removeContact(purchase: PurchaseRequest, contactId: EntityId): Promise<PurchaseRequest>;
 }
-export abstract class WorkstationRepository extends RemoteRepository<Workstation> {
+export type { LineDraft, WorkstationDraft } from '../models/routing';
+
+export abstract class WorkstationRepository extends RemoteRepository<Workstation, WorkstationDraft> {
   /** How many routing operations are planned on each workstation. */
   abstract operationCounts(): Promise<ReadonlyMap<EntityId, number>>;
+  /** Spec 12, L3: a new price from a date (a new row; the older ones stay). */
+  abstract addRate(station: Workstation, rate: number, effectiveFrom: IsoDate): Promise<Workstation>;
+  /** Spec 12, L3: only a price that has not come into force yet. */
+  abstract removeRate(station: Workstation, rateId: EntityId): Promise<Workstation>;
 }
+
+export abstract class LineRepository extends RemoteRepository<ProductionLine, LineDraft> {}
 export interface OperationDraft {
   /** The component whose route the operation joins; the server fills the rest with the new-operation defaults. */
   readonly nodeId: EntityId;
@@ -255,6 +305,11 @@ export interface OperationDraft {
 
 export abstract class OperationRepository extends RemoteRepository<RoutingOperation, OperationDraft> {
   abstract forNode(nodeId: EntityId): Promise<RoutingOperation[]>;
+  /** The component's route with its groups. */
+  abstract route(nodeId: EntityId): Promise<{ operations: RoutingOperation[]; groups: OperationGroup[] }>;
+  abstract createGroup(nodeId: EntityId, operationIds: readonly EntityId[], unitCost: number): Promise<OperationGroup>;
+  abstract updateGroup(group: OperationGroup, unitCost: number): Promise<OperationGroup>;
+  abstract deleteGroup(group: OperationGroup): Promise<void>;
   /** Saves only the fields in `changes`, on top of the server's current copy (planning, progress, completion and quality are separate endpoints). */
   abstract updateFields(op: RoutingOperation, changes: Partial<RoutingOperation>): Promise<RoutingOperation>;
 }
@@ -265,6 +320,8 @@ export abstract class EmployeeRepository extends RemoteRepository<Employee, Empl
   abstract list(filter: EmployeeFilter, page: number, pageSize: number): Promise<EmployeeListPage>;
   abstract setActive(employee: Employee, active: boolean): Promise<Employee>;
   abstract resetPassword(employee: Employee, newPassword: string): Promise<Employee>;
+  /** Lifts the sign-in block (too many wrong passwords) so the employee can try again at once. */
+  abstract removeLoginBlock(employee: Employee): Promise<void>;
 }
 export type TaskDraft = Pick<
   WorkTask,

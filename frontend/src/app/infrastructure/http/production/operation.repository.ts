@@ -1,10 +1,33 @@
 import { Injectable } from '@angular/core';
-import { ConsumableUsage, CustomFieldValue, EntityId, IsoDate, OperationInput, OperationInputKind, OperationLocation, ProgressMode, QcStatus, RoutingOperation } from '@domain/models';
+import {
+  ConsumableUsage,
+  CustomFieldValue,
+  EntityId,
+  IsoDate,
+  OperationCostMode,
+  OperationGroup,
+  OperationInput,
+  OperationInputKind,
+  OperationLocation,
+  ProgressMode,
+  QcStatus,
+  RoutingOperation,
+} from '@domain/models';
 import { OperationDraft, OperationRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 import { HttpRepository, ifMatch } from '../http-repository';
 
+
+interface GroupDto {
+  id: string;
+  nodeId: string;
+  unitCost: number;
+  operationIds: string[];
+  startDate: IsoDate;
+  finishDate: IsoDate;
+  version: number;
+}
 
 interface OperationDto {
   id: string;
@@ -16,6 +39,11 @@ interface OperationDto {
   workstationId: string | null;
   departmentId: string | null;
   companyHourlyRate: number;
+  costMode?: OperationCostMode;
+  lumpUnitCost?: number;
+  machineHourlyRate?: number;
+  workerHourlyRate?: number;
+  groupId?: string | null;
   subcontractor: string;
   externalUnitCost: number;
   earliestStart: IsoDate;
@@ -45,6 +73,7 @@ interface OperationDto {
 
 const PLANNING = [
   'sequence', 'name', 'description', 'location', 'workstationId', 'departmentId', 'companyHourlyRate', 'subcontractor', 'externalUnitCost',
+  'costMode', 'lumpUnitCost', 'machineHourlyRate', 'workerHourlyRate',
   'earliestStart', 'latestFinish', 'plannedHours', 'setupMinutes', 'runMinutesPerUnit', 'instructions', 'inputs', 'consumables',
 ] as const;
 const PROGRESS = ['progressMode', 'progressPercent', 'completedQuantity', 'actualHours', 'onTime', 'delayReason'] as const;
@@ -66,6 +95,11 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
       workstationId: dto.workstationId,
       departmentId: dto.departmentId,
       companyHourlyRate: dto.companyHourlyRate,
+      costMode: dto.costMode ?? 'hourly',
+      lumpUnitCost: dto.lumpUnitCost ?? 0,
+      machineHourlyRate: dto.machineHourlyRate ?? 0,
+      workerHourlyRate: dto.workerHourlyRate ?? 0,
+      groupId: dto.groupId ?? null,
       inputs: (dto.inputs ?? []).map((i): OperationInput => ({ kind: i.kind, refId: i.refId, quantity: i.quantity })),
       earliestStart: dto.earliestStart,
       latestFinish: dto.latestFinish,
@@ -95,7 +129,7 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
     return {};
   }
 
-  protected toUpdate(op: RoutingOperation): unknown {
+  protected toUpdate(op: RoutingOperation, newStation = false): unknown {
     return {
       sequence: op.sequence,
       name: op.name,
@@ -104,6 +138,11 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
       workstationId: op.workstationId,
       departmentId: op.departmentId,
       companyHourlyRate: op.companyHourlyRate,
+      costMode: op.costMode,
+      lumpUnitCost: op.costMode === 'lump' ? op.lumpUnitCost : null,
+      // Spec 12, L4: choosing another station without a price of our own takes that station's price of today (the server copies it).
+      machineHourlyRate: newStation ? null : op.machineHourlyRate,
+      workerHourlyRate: op.workerHourlyRate,
       subcontractor: op.subcontractor,
       externalUnitCost: op.externalUnitCost,
       earliestStart: op.earliestStart,
@@ -122,6 +161,27 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
     return route.operations.map((dto) => this.fromDto(dto));
   }
 
+  async route(nodeId: EntityId): Promise<{ operations: RoutingOperation[]; groups: OperationGroup[] }> {
+    const route = await firstValueFrom(this.http.get<{ operations: OperationDto[]; groups?: GroupDto[] }>(`${API_BASE}/nodes/${nodeId}/operations`));
+    return { operations: route.operations.map((dto) => this.fromDto(dto)), groups: (route.groups ?? []).map((g) => this.groupFromDto(g)) };
+  }
+
+  async createGroup(nodeId: EntityId, operationIds: readonly EntityId[], unitCost: number): Promise<OperationGroup> {
+    return this.groupFromDto(await firstValueFrom(this.http.post<GroupDto>(`${API_BASE}/nodes/${nodeId}/operation-groups`, { operationIds, unitCost })));
+  }
+
+  async updateGroup(group: OperationGroup, unitCost: number): Promise<OperationGroup> {
+    return this.groupFromDto(await firstValueFrom(this.http.put<GroupDto>(`${API_BASE}/operation-groups/${group.id}`, { unitCost }, { headers: ifMatch(group.version) })));
+  }
+
+  async deleteGroup(group: OperationGroup): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${API_BASE}/operation-groups/${group.id}`, { headers: ifMatch(group.version) }));
+  }
+
+  private groupFromDto(dto: GroupDto): OperationGroup {
+    return { id: dto.id, nodeId: dto.nodeId, unitCost: dto.unitCost, operationIds: dto.operationIds, startDate: dto.startDate, finishDate: dto.finishDate, version: dto.version };
+  }
+
   override async create(draft: OperationDraft): Promise<RoutingOperation> {
     return this.fromDto(await firstValueFrom(this.http.post<OperationDto>(`${API_BASE}/nodes/${draft.nodeId}/operations`, this.toCreate(draft))));
   }
@@ -136,7 +196,9 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
     const merged = (keys: readonly (keyof RoutingOperation)[]) => ({ ...saved, ...Object.fromEntries(keys.filter((key) => key in changes).map((key) => [key, changes[key]])) }) as RoutingOperation;
 
     if (touches(PLANNING)) {
-      saved = this.fromDto(await firstValueFrom(this.http.put<OperationDto>(this.url(`/${op.id}`), this.toUpdate(merged(PLANNING)), { headers: ifMatch(saved.version) })));
+      const next = merged(PLANNING);
+      const newStation = 'workstationId' in changes && !('machineHourlyRate' in changes) && next.workstationId !== saved.workstationId;
+      saved = this.fromDto(await firstValueFrom(this.http.put<OperationDto>(this.url(`/${op.id}`), this.toUpdate(next, newStation), { headers: ifMatch(saved.version) })));
     }
     if (touches(PROGRESS)) {
       const next = merged(PROGRESS);

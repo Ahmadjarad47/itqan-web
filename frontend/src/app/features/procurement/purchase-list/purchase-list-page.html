@@ -5,7 +5,7 @@
   icon="cart"
 >
   <a class="btn" routerLink="/procurement/suppliers"><app-icon name="truck" [size]="17" /> قائمة الموردين</a>
-  <button *appCan="'procurement.manage'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> شراء مستقل</button>
+  <button *appCan="'procurement.manage'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> طلب شراء جديد</button>
 </app-page-header>
 
 @let t = summary();
@@ -114,7 +114,7 @@
         } @empty {
           @if (list.answered()) {
             <tr>
-              <td colspan="9"><app-empty-state icon="cart" title="لا توجد طلبات مطابقة" text="غيّر المرشحات أو افتح سجل شراء مستقل." /></td>
+              <td colspan="9"><app-empty-state icon="cart" title="لا توجد طلبات مطابقة" text="غيّر المرشحات أو افتح طلب شراء جديد." /></td>
             </tr>
           }
         }
@@ -124,10 +124,49 @@
   <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
-<app-modal [(open)]="creating" title="سجل شراء مستقل" subtitle="شراء مباشر غير مرتبط بأي مشروع" width="520px">
+<app-modal [(open)]="creating" title="طلب شراء جديد" subtitle="لمشروع (تُملأ البيانات من شجرة المنتج) أو شراء مستقل" width="560px">
+  <div class="segmented create-mode">
+    <button type="button" [class.active]="mode() === 'project'" (click)="mode.set('project')"><app-icon name="layers" [size]="14" /> لمشروع</button>
+    <button type="button" [class.active]="mode() === 'standalone'" (click)="mode.set('standalone')"><app-icon name="cart" [size]="14" /> مستقل</button>
+  </div>
+  @if (mode() === 'project') {
+    <form class="form-grid" id="standalone-form" (ngSubmit)="create()">
+      <label class="field span-full">
+        <span class="field__label">المشروع *</span>
+        <select class="select" (change)="pickProject($any($event.target).value)">
+          <option value="">اختر المشروع...</option>
+          @for (p of projects.sorted(); track p.id) {
+            <option [value]="p.id" [selected]="p.id === newProjectId()">{{ p.code }} — {{ p.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="field span-full">
+        <span class="field__label">العنصر المراد شراؤه *</span>
+        <select class="select" [disabled]="!newProjectId()" (change)="newNodeId.set($any($event.target).value)">
+          <option value="">{{ newProjectId() && !components().length ? 'لا عناصر مقررة للشراء في هذا المشروع' : 'اختر العنصر...' }}</option>
+          @for (c of components(); track c.nodeId) {
+            <option [value]="c.nodeId" [selected]="c.nodeId === newNodeId()">{{ componentLabel(c) }}</option>
+          }
+        </select>
+        <small class="field__hint">يُملأ الكود والاسم واسم المنتج والكمية والوحدة وملف المواصفات من شجرة المنتج.</small>
+      </label>
+      <label class="field span-full">
+        <span class="field__label">الأولوية</span>
+        <select class="select" (change)="newPriority.set($any($event.target).value)">
+          @for (p of priorities; track p) {
+            <option [value]="p" [selected]="p === newPriority()">{{ priorityLabels[p] }}</option>
+          }
+        </select>
+      </label>
+      <label class="field span-full">
+        <span class="field__label">ملاحظة</span>
+        <input class="input" [value]="newNote()" (input)="newNote.set($any($event.target).value)" />
+      </label>
+    </form>
+  } @else {
   <form class="form-grid" [formGroup]="form" (ngSubmit)="create()" id="standalone-form" [appDraft]="'purchase:standalone'" [draftActive]="creating()">
     <label class="field span-full">
-      <span class="field__label">البند المطلوب *</span>
+      <span class="field__label">اسم المادة / البند المطلوب *</span>
       <input class="input" formControlName="title" placeholder="مثال: زيت هيدروليك ISO VG46" />
     </label>
     <label class="field">
@@ -150,9 +189,14 @@
         }
       </select>
     </label>
+    <label class="field span-full">
+      <span class="field__label">ملاحظة</span>
+      <input class="input" [value]="newNote()" (input)="newNote.set($any($event.target).value)" />
+    </label>
   </form>
+  }
   <ng-container modal-actions>
     <button type="button" class="btn" (click)="creating.set(false)">إلغاء</button>
-    <button type="submit" class="btn btn--primary" form="standalone-form"><app-icon name="check" [size]="16" /> فتح السجل</button>
+    <button type="submit" class="btn btn--primary" form="standalone-form"><app-icon name="check" [size]="16" /> {{ mode() === 'project' ? 'فتح الطلب' : 'فتح السجل' }}</button>
   </ng-container>
 </app-modal>

@@ -3,7 +3,7 @@ import { SupplierStore } from '@application/state/supplier.store';
 import { PurchaseWorkflowUseCase } from '@application/use-cases/purchase-workflow.use-case';
 import { ToastService } from '@core/feedback/toast.service';
 import { CONTACT_CHANNEL_LABELS, EntityId, PurchaseRequest } from '@domain/models';
-import { quoteTotal, researchDays, todayIso } from '@domain/rules';
+import { awardedQuantity, quoteTotal, researchDays, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 
@@ -42,6 +42,7 @@ import { Icon } from '@shared/ui/icon/icon';
                 <th>#</th>
                 <th>المورد</th>
                 <th>سعر الوحدة</th>
+                <th>الكمية الممكنة</th>
                 <th>الإجمالي</th>
                 <th>التوريد</th>
                 <th>الدفع / الضمان</th>
@@ -51,19 +52,21 @@ import { Icon } from '@shared/ui/icon/icon';
             </thead>
             <tbody>
               @for (row of rows(); track row.id; let i = $index) {
-                <tr [class.selected]="row.supplierId === request().supplierId">
+                <tr [class.selected]="row.awarded">
                   <td class="num">{{ i + 1 }}</td>
                   <td><strong>{{ row.name }}</strong></td>
                   <td class="num">{{ row.unitPrice | money }}</td>
+                  <td class="num">{{ row.offered | num }}</td>
                   <td class="num"><strong>{{ row.total | money }}</strong></td>
                   <td class="num">{{ row.lead | num }} يوم</td>
                   <td><small>{{ row.terms || '—' }} · {{ row.warranty || '—' }}</small></td>
                   <td><small>{{ row.channel }}{{ row.receivedAt ? ' · ' : '' }}{{ row.receivedAt | arDate: 'short' }}</small></td>
                   <td>
-                    @if (row.supplierId === request().supplierId) {
-                      <span class="badge badge--success"><app-icon name="check" [size]="12" /> المعتمد</span>
+                    @if (row.awarded) {
+                      <span class="badge badge--success"><app-icon name="check" [size]="12" /> مرسّى {{ row.awardedQuantity | num }}</span>
+                      <button type="button" class="btn btn--sm btn--ghost" (click)="approve(row.id)">إلغاء</button>
                     } @else {
-                      <button type="button" class="btn btn--sm" (click)="approve(row.id)">اعتماد</button>
+                      <button type="button" class="btn btn--sm" (click)="approve(row.id)">ترسية</button>
                     }
                   </td>
                 </tr>
@@ -71,7 +74,7 @@ import { Icon } from '@shared/ui/icon/icon';
             </tbody>
           </table>
         </div>
-        <p class="foot subtle">العروض مرتبة حسب التكلفة الإجمالية (السعر × الكمية + الشحن).</p>
+        <p class="foot subtle">العروض مرتبة حسب التكلفة الإجمالية (السعر × الكمية الممكنة + الشحن).</p>
       </div>
     } @else {
       <p class="subtle">أدخل عروض الأسعار في مرحلة «تقديم الخيارات» لإصدار التقرير.</p>
@@ -136,7 +139,10 @@ export class OptionsReport {
         supplierId: q.supplierId,
         name: this.suppliers.find(q.supplierId)?.name ?? '—',
         unitPrice: q.unitPrice,
-        total: quoteTotal(q, this.request().quantity),
+        total: quoteTotal(q),
+        offered: q.offeredQuantity,
+        awarded: this.request().awards.some((a) => a.quoteId === q.id),
+        awardedQuantity: awardedQuantity(this.request(), q.id),
         lead: q.leadTimeDays,
         terms: q.paymentTerms,
         warranty: q.warranty,
@@ -152,9 +158,9 @@ export class OptionsReport {
   });
 
   protected approve(quoteId: EntityId): void {
-    this.workflow.selectQuote(this.request().id, quoteId);
+    this.workflow.toggleAward(this.request().id, quoteId);
     const quote = this.request().quotes.find((q) => q.id === quoteId);
-    this.toast.success('تم اعتماد المورد', this.suppliers.find(quote?.supplierId)?.name);
+    this.toast.success('تم تحديث الترسية', this.suppliers.find(quote?.supplierId)?.name);
   }
 
   protected print(): void {

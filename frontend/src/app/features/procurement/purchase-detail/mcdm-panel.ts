@@ -32,6 +32,10 @@ export class McdmPanel {
     return new Map(scores.map((s) => [s.quoteId, s]));
   });
 
+  protected awarded(quoteId: EntityId): boolean {
+    return this.request().awards.some((a) => a.quoteId === quoteId);
+  }
+
   protected score(quoteId: EntityId, criterionId: EntityId): number {
     return this.request().mcdm.scores[quoteId]?.[criterionId] ?? 0;
   }
@@ -48,8 +52,8 @@ export class McdmPanel {
   }
 
   protected approve(quoteId: EntityId): void {
-    this.workflow.selectQuote(this.request().id, quoteId);
+    this.workflow.toggleAward(this.request().id, quoteId);
     const quote = this.request().quotes.find((q) => q.id === quoteId);
-    this.toast.success('تم اعتماد المورد', this.suppliers.find(quote?.supplierId)?.name);
+    this.toast.success('تم تحديث الترسية', this.suppliers.find(quote?.supplierId)?.name);
   }
 }

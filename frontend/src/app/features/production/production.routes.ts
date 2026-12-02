@@ -18,7 +18,7 @@ export default [
   {
     path: 'workstations',
     title: 'محطات العمل',
-    resolve: { data: needs('departments', 'workstations') },
+    resolve: { data: needs('departments', 'workstations', 'lines') },
     loadComponent: () => import('./workstations/workstations-page').then((m) => m.WorkstationsPage),
   },
   {

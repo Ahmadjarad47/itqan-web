@@ -11,6 +11,7 @@ import {
 } from '@domain/models';
 import { addDays, isContactOverdue, todayIso } from '@domain/rules';
 import { Icon } from '@shared/ui/icon/icon';
+import { SubFiles } from '../shared/sub-files';
 import { SupplierPicker } from '../shared/supplier-picker';
 
 /**
@@ -19,7 +20,7 @@ import { SupplierPicker } from '../shared/supplier-picker';
  */
 @Component({
   selector: 'app-contacts-panel',
-  imports: [Icon, SupplierPicker],
+  imports: [Icon, SupplierPicker, SubFiles],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="summary">
@@ -35,12 +36,14 @@ import { SupplierPicker } from '../shared/supplier-picker';
       <table class="table">
         <thead>
           <tr>
+            <th>رقم الطلب</th>
             <th>المورد</th>
             <th>تاريخ التواصل</th>
             <th>آلية التواصل</th>
             <th>الرد المتوقع بالتسعير</th>
             <th>ملاحظات</th>
             <th>الحالة</th>
+            <th>مستندات المورد</th>
             <th></th>
           </tr>
         </thead>
@@ -48,6 +51,7 @@ import { SupplierPicker } from '../shared/supplier-picker';
           @for (c of request().contacts; track c.id) {
             @let late = overdue(c.id);
             <tr [class.late]="late">
+              <td class="num nowrap"><span class="badge ltr">{{ c.rfqNumber || '—' }}</span></td>
               <td><strong>{{ suppliers.find(c.supplierId)?.name ?? '—' }}</strong></td>
               <td class="num nowrap">
                 <input class="input input--sm" type="date" [value]="c.contactedAt" (change)="update(c.id, { contactedAt: $any($event.target).value || today })" />
@@ -72,6 +76,7 @@ import { SupplierPicker } from '../shared/supplier-picker';
                   </button>
                 }
               </td>
+              <td><app-sub-files [requestId]="request().id" stage="rfqSent" [subId]="c.id" label="ملفات هذا المورد" /></td>
               <td>
                 <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="removeContact(c.id)">
                   <app-icon name="trash" [size]="15" />
@@ -79,7 +84,7 @@ import { SupplierPicker } from '../shared/supplier-picker';
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="7" class="subtle">لم يُسجَّل أي تواصل مع الموردين بعد</td></tr>
+            <tr><td colspan="9" class="subtle">لم يُسجَّل أي تواصل مع الموردين بعد</td></tr>
           }
         </tbody>
       </table>

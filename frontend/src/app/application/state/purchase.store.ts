@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import {
   Attachment,
   EntityId,
+  IsoDate,
   McdmCriterion,
   PurchaseRequest,
   PurchaseStage,
@@ -11,7 +12,7 @@ import {
   SupplierQuote,
 } from '@domain/models';
 import { PurchaseListFilter, PurchaseListPage, PurchaseSummary } from '@domain/ports/purchase-list';
-import { PurchaseDraft, PurchaseRepository } from '@domain/ports/repositories';
+import { AwardLine, PurchasableComponent, PurchaseDraft, PurchaseRepository } from '@domain/ports/repositories';
 import { AttachmentStore } from './attachment.store';
 import { RemoteEntityStore } from './entity-store';
 
@@ -80,19 +81,25 @@ export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDr
     return this.add(data);
   }
 
-  /** Planning fields only (title, quantity, unit, priority, warehouse, ETA); the winner and the quality have their own commands. */
-  update(id: EntityId, changes: Partial<Pick<PurchaseRequest, 'title' | 'quantity' | 'unit' | 'priority' | 'warehouseId' | 'eta' | 'revisedEta'>>): void {
+  /** Planning fields only (title, quantity, unit, priority, warehouse, ETA of a request without awards); awards have their own commands. */
+  update(id: EntityId, changes: Partial<Pick<PurchaseRequest, 'title' | 'quantity' | 'unit' | 'priority' | 'warehouseId' | 'eta'>>): void {
     this.edit(id, changes);
   }
 
   /** Closes or reopens a stage. The warehouse receipt also posts the stock on the server. */
-  updateStage(id: EntityId, key: PurchaseStageKey, changes: Partial<Omit<PurchaseStage, 'key' | 'attachments'>> & { done?: boolean }): void {
+  updateStage(
+    id: EntityId,
+    key: PurchaseStageKey,
+    changes: Partial<Omit<PurchaseStage, 'key' | 'attachments' | 'skipped'>> & { done?: boolean },
+    skip = false,
+  ): void {
     this.command(
       id,
-      (request) => ({ ...request, stages: request.stages.map((stage) => (stage.key === key ? { ...stage, ...changes } : stage)) }),
+      (request) => ({ ...request, stages: request.stages.map((stage) => (stage.key === key ? { ...stage, ...changes, skipped: skip && !!changes.done } : stage)) }),
       (latest) => {
         const stage = latest.stages.find((s) => s.key === key)!;
         return this.repository.setStage(latest, key, {
+          skip,
           done: changes.done ?? stage.done,
           date: changes.date !== undefined ? changes.date : stage.date,
           startDate: changes.startDate !== undefined ? changes.startDate : stage.startDate,
@@ -111,7 +118,8 @@ export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDr
         ...full,
         stages: full.stages.map((stage) => ({
           ...stage,
-          attachments: all ? all.filter((a) => a.stage === stage.key) : (current?.stages.find((s) => s.key === stage.key)?.attachments ?? []),
+          // The files of a contact, quote or award (they have a subId) are shown with them, not with the stage.
+          attachments: all ? all.filter((a) => a.stage === stage.key && !a.subId) : (current?.stages.find((s) => s.key === stage.key)?.attachments ?? []),
         })),
       };
       this.adopt(this.normalize(withFiles));
@@ -171,22 +179,47 @@ export class PurchaseStore extends RemoteEntityStore<PurchaseRequest, PurchaseDr
     );
   }
 
-  /** Approves a quote as the winner: the supplier and the price follow it. */
-  chooseQuote(id: EntityId, quoteId: EntityId): void {
-    const quote = this.find(id)?.quotes.find((q) => q.id === quoteId);
-    if (!quote) return;
-    this.command(id, { supplierId: quote.supplierId, unitPrice: quote.unitPrice }, (latest) => this.repository.chooseQuote(latest, quoteId));
+  /** Gives the request to these quotes, each with its quantity (the whole list; quotes left out lose their share). */
+  setAwards(id: EntityId, awards: readonly AwardLine[]): void {
+    this.command(id, null, (latest) => this.repository.setAwards(latest, awards));
+  }
+
+  /** The purchase order of one supplier; the first save gives its PO number. */
+  setOrder(id: EntityId, awardId: EntityId, date: IsoDate, note: string): void {
+    this.command(id, null, (latest) => this.repository.setOrder(latest, awardId, date, note));
+  }
+
+  setAwardEta(id: EntityId, awardId: EntityId, eta: IsoDate, revisedEta: IsoDate | null, reason: string): void {
+    this.command(id, null, (latest) => this.repository.setAwardEta(latest, awardId, eta, revisedEta, reason));
+  }
+
+  setArrival(id: EntityId, awardId: EntityId, date: IsoDate | null, note: string): void {
+    this.command(id, null, (latest) => this.repository.setArrival(latest, awardId, date, note));
+  }
+
+  setAwardQuality(id: EntityId, awardId: EntityId, result: QualityResult | null, date: IsoDate | null, note: string, correctiveAction: string): void {
+    this.command(id, null, (latest) => this.repository.setAwardQuality(latest, awardId, result, date, note, correctiveAction));
+  }
+
+  /** Transfers one supplier's goods into the warehouse; the server posts the stock. */
+  receiveAward(id: EntityId, awardId: EntityId, date: IsoDate | null): void {
+    this.command(id, null, (latest) => this.repository.receiveAward(latest, awardId, date));
+  }
+
+  /** The bought components of a project, with the request each already has. */
+  purchasableComponents(projectId: EntityId): Promise<PurchasableComponent[]> {
+    return (this.repository as PurchaseRepository).purchasableComponents(projectId);
   }
 
   setQuality(id: EntityId, result: QualityResult | null, correctiveAction = ''): void {
     this.command(id, { qualityResult: result, correctiveAction }, (latest) => this.repository.setQuality(latest, result, correctiveAction));
   }
 
-  addContact(id: EntityId, contact: Omit<SupplierContact, 'id'>): void {
+  addContact(id: EntityId, contact: Omit<SupplierContact, 'id' | 'rfqNumber'>): void {
     this.command(id, null, (latest) => this.repository.addContact(latest, contact));
   }
 
-  updateContact(id: EntityId, contactId: EntityId, changes: Partial<Omit<SupplierContact, 'id'>>): void {
+  updateContact(id: EntityId, contactId: EntityId, changes: Partial<Omit<SupplierContact, 'id' | 'rfqNumber'>>): void {
     const contact = this.find(id)?.contacts.find((c) => c.id === contactId);
     if (!contact) return;
     const { id: _id, ...rest } = contact;

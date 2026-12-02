@@ -15,6 +15,8 @@ export interface Attachment {
   readonly version?: number;
   /** The purchase stage a purchase request's file belongs to. */
   readonly stage?: string;
+  /** The contact, quote or award of a purchase request the file belongs to (spec 11); absent for the stage itself. */
+  readonly subId?: string;
 }
 
 export interface AttachmentRule {

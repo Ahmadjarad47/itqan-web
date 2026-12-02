@@ -15,6 +15,7 @@ import { HttpDepartmentRepository } from './http/people/department.repository';
 import { HttpEmployeeRepository } from './http/people/employee.repository';
 import { HttpBomNodeRepository } from './http/bom/bom-node.repository';
 import { HttpOperationRepository } from './http/production/operation.repository';
+import { HttpLineRepository } from './http/production/line.repository';
 import { HttpWorkstationRepository } from './http/production/workstation.repository';
 import { ProductionReportsGateway } from '@domain/ports/production-reports.gateway';
 import { HttpProductionReportsGateway } from './http/production/production-reports.gateway';
@@ -41,6 +42,7 @@ import {
   CustomFieldRepository,
   DepartmentRepository,
   EmployeeRepository,
+  LineRepository,
   MaterialRepository,
   OperationRepository,
   ProgramRepository,
@@ -74,6 +76,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: SupplierRepository, useExisting: HttpSupplierRepository },
     { provide: PurchaseRepository, useExisting: HttpPurchaseRepository },
     { provide: WorkstationRepository, useExisting: HttpWorkstationRepository },
+    { provide: LineRepository, useExisting: HttpLineRepository },
     { provide: OperationRepository, useExisting: HttpOperationRepository },
     { provide: DepartmentRepository, useExisting: HttpDepartmentRepository },
     { provide: EmployeeRepository, useExisting: HttpEmployeeRepository },

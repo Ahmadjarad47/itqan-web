@@ -84,4 +84,17 @@ export class EmployeeStore extends RemoteEntityStore<Employee, EmployeeDraft> {
       return false;
     }
   }
+
+  /** Lifts the sign-in block from the employee's account. */
+  async removeLoginBlock(id: EntityId): Promise<boolean> {
+    const current = this.find(id);
+    if (!current) return false;
+    try {
+      await this.repository.removeLoginBlock(current);
+      return true;
+    } catch (error) {
+      await this.recover(error, [id]);
+      return false;
+    }
+  }
 }

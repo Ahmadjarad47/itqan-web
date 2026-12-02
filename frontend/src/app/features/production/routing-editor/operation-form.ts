@@ -7,8 +7,10 @@ import { RoutingStore, WorkstationStore } from '@application/state/routing.store
 import { ProductionUseCase } from '@application/use-cases/production.use-case';
 import { ToastService } from '@core/feedback/toast.service';
 import {
+  COST_MODE_LABELS,
   EntityId,
   INPUT_KIND_LABELS,
+  OperationCostMode,
   OperationInputKind,
   OPERATION_LOCATION_KEYS,
   OPERATION_LOCATIONS,
@@ -55,6 +57,8 @@ export class OperationForm {
   protected readonly locations = OPERATION_LOCATIONS;
   protected readonly locationKeys = OPERATION_LOCATION_KEYS;
   protected readonly externalDays = computed(() => diffDays(this.operation().earliestStart, this.operation().latestFinish) + 1);
+  protected readonly costModes = Object.keys(COST_MODE_LABELS) as OperationCostMode[];
+  protected readonly costModeLabels = COST_MODE_LABELS;
   protected readonly inputKinds = Object.keys(INPUT_KIND_LABELS) as OperationInputKind[];
   protected readonly inputKindLabels = INPUT_KIND_LABELS;
   protected readonly newInputKind = signal<OperationInputKind>('component');
@@ -93,7 +97,7 @@ export class OperationForm {
   }
 
   /** Invalid input keeps the stored value; the field always shows what was saved. */
-  protected setNumber(field: 'sequence' | 'plannedHours' | 'actualHours' | 'setupMinutes' | 'runMinutesPerUnit' | 'externalUnitCost' | 'companyHourlyRate' | 'completedQuantity', input: HTMLInputElement): void {
+  protected setNumber(field: 'sequence' | 'plannedHours' | 'actualHours' | 'setupMinutes' | 'runMinutesPerUnit' | 'externalUnitCost' | 'companyHourlyRate' | 'completedQuantity' | 'lumpUnitCost' | 'machineHourlyRate' | 'workerHourlyRate', input: HTMLInputElement): void {
     const rules: NumberRules = field === 'sequence' ? { min: 1, integer: true } : field === 'completedQuantity' ? { max: this.lot() } : {};
     const value = parseNumber(input.value, rules);
     if (value !== null) this.update({ [field]: value });
@@ -103,6 +107,17 @@ export class OperationForm {
   protected setLocation(location: OperationLocation): void {
     this.update({ location });
   }
+
+  /** Spec 12, L7: by the hour, or one amount per unit. */
+  protected setCostMode(costMode: OperationCostMode): void {
+    this.update({ costMode });
+  }
+
+  /** Spec 12, L9: part 04 company work priced by hours keeps that price until a cost per unit is entered. */
+  protected readonly legacyCompanyCost = computed(() => {
+    const op = this.operation();
+    return op.location === 'company' && op.externalUnitCost === 0 && op.companyHourlyRate > 0 ? op.companyHourlyRate : null;
+  });
 
   protected setWorkstation(id: string): void {
     this.update({ workstationId: id || null });
@@ -125,7 +140,7 @@ export class OperationForm {
   }
 
   protected inputLabel(kind: OperationInputKind, refId: EntityId): string {
-    return this.inputOptions()[kind].find((o) => o.id === refId)?.label ?? refId;
+    return this.inputOptions()[kind]?.find((o) => o.id === refId)?.label ?? refId; // a raw-material input (part 05b) is not offered here, so it shows its id
   }
 
   protected addInput(): void {

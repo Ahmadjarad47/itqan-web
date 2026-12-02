@@ -350,6 +350,10 @@
   }
 }
 
+.print-only {
+  display: none;
+}
+
 @media print {
   .back,
   .head__ring,
@@ -357,5 +361,26 @@
   .docs,
   .stage__grid {
     display: none !important;
+  }
+
+  .print-only {
+    display: flex;
+  }
+
+  .print-head {
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #000;
+  }
+
+  .timeline.print-one .stage:not(.stage--printing) {
+    display: none !important;
+  }
+
+  .timeline.print-one + *,
+  .custom {
+    display: none;
   }
 }

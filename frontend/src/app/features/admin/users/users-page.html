@@ -87,6 +87,7 @@
             <td>
               <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل" (click)="openEdit(row.user)"><app-icon name="edit" [size]="15" /></button>
               <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعيين كلمة سر" title="تعيين كلمة سر جديدة" (click)="openReset(row.user)"><app-icon name="shield" [size]="15" /></button>
+              <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="رفع حظر الدخول" title="رفع حظر الدخول (بعد محاولات خاطئة كثيرة)" (click)="unblock(row.user)"><app-icon name="refresh" [size]="15" /></button>
             </td>
           </tr>
         } @empty {

@@ -172,6 +172,12 @@ export class UsersPage {
     }
     this.dialogOpen.set(false);
   }
+  protected async unblock(user: Employee): Promise<void> {
+    if (await this.employees.removeLoginBlock(user.id)) {
+      this.toast.success('تم رفع حظر الدخول', user.name);
+    }
+  }
+
   protected openReset(user: Employee): void {
     this.resetting.set(user);
     this.newPassword.set('');

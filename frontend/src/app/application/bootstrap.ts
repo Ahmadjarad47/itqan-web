@@ -11,7 +11,7 @@ import { ProgramStore, ProjectModelStore } from './state/program.store';
 import { ProjectStore } from './state/project.store';
 import { PurchaseStore } from './state/purchase.store';
 import { RoleStore } from './state/role.store';
-import { RoutingStore, WorkstationStore } from './state/routing.store';
+import { LineStore, RoutingStore, WorkstationStore } from './state/routing.store';
 import { SessionStore } from './state/session.store';
 import { LiveUpdates } from './state/live-updates';
 import { SupplierStore } from './state/supplier.store';
@@ -36,6 +36,7 @@ export type DataKey =
   | 'materials'
   | 'suppliers'
   | 'workstations'
+  | 'lines'
   | 'customFields'
   | 'warehouses'
   | 'catalog'
@@ -62,6 +63,7 @@ export class ApplicationState {
     materials: [inject(InventoryStore), ['inventory.view']],
     suppliers: [inject(SupplierStore), ['procurement.view', 'inventory.view']],
     workstations: [inject(WorkstationStore), ['production.view']],
+    lines: [inject(LineStore), ['production.view']],
     customFields: [inject(CustomFieldStore)],
     warehouses: [inject(WarehouseStore), ['inventory.view']],
     catalog: [inject(CatalogOptionStore), ['inventory.view']],
