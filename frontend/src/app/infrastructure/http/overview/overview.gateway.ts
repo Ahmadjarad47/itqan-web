@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { EntityId } from '@domain/models';
-import { DashboardFigures, MaterialPrice, NotificationList, OverviewGateway, ProjectCosting } from '@domain/ports/overview.gateway';
+import { AnalyticsRange, DashboardAnalytics, MaterialPrice, NotificationList, OverviewGateway, ProjectCosting } from '@domain/ports/overview.gateway';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
 
@@ -10,8 +10,8 @@ import { API_BASE } from '../api-error';
 export class HttpOverviewGateway extends OverviewGateway {
   private readonly http = inject(HttpClient);
 
-  dashboard(): Promise<DashboardFigures> {
-    return firstValueFrom(this.http.get<DashboardFigures>(`${API_BASE}/dashboard`));
+  analytics(range: AnalyticsRange): Promise<DashboardAnalytics> {
+    return firstValueFrom(this.http.get<DashboardAnalytics>(`${API_BASE}/dashboard/analytics`, { params: { range } }));
   }
 
   notifications(): Promise<NotificationList> {

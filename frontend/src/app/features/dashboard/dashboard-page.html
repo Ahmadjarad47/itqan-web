@@ -1,30 +1,57 @@
 @let figures = dashboard.figures();
 @let failed = !figures && !!dashboard.report.error();
 @let wait = failed ? '—' : '…';
+@let period = dashboard.periodLabel();
 
 <section class="hero enter-fade-up">
   <div class="hero__text">
-    <span class="hero__eyebrow">منظومة تخطيط موارد المؤسسات الصناعية</span>
+    <span class="hero__eyebrow">لوحة التحليلات · {{ period }}</span>
     <h1>أهلاً بك، {{ session.displayName() }}</h1>
     @if (figures) {
       <p>
         @if (figures.projects; as p) {
-          <strong>{{ p.active }}</strong> مشاريع قيد التنفيذ ·
+          <strong class="num">{{ p.active }}</strong> مشاريع قيد التنفيذ ·
         }
         @if (figures.operations; as o) {
-          <strong>{{ o.running }}</strong> عملية إنتاجية جارية ·
+          <strong class="num">{{ o.running }}</strong> عملية جارية ·
         }
         @if (figures.purchases; as r) {
-          <strong>{{ r.open }}</strong> طلب شراء مفتوح
+          <strong class="num">{{ r.open }}</strong> طلب شراء مفتوح ·
+        }
+        @if (dashboard.attentionCount(); as attention) {
+          <strong class="num">{{ attention }}</strong> عنصراً يحتاج متابعة
+        } @else {
+          لا شيء متأخر
         }
       </p>
     }
     <div class="hero__actions">
-      <a *appCan="'projects.view'" class="btn btn--accent" routerLink="/projects"><app-icon name="tree" [size]="17" /> استعراض شجرة المنتج</a>
+      <a *appCan="'projects.view'" class="btn btn--accent" routerLink="/projects"><app-icon name="tree" [size]="17" /> شجرة المنتج</a>
       <a *appCan="'production.view'" class="btn hero__ghost" routerLink="/production/gantt"><app-icon name="gantt" [size]="17" /> مخطط جانت</a>
     </div>
   </div>
-  <app-logo class="hero__logo" variant="light" [size]="190" />
+  <div class="hero__side">
+    <span class="hero__label" id="range-label">الفترة</span>
+    <div class="segmented hero__range" role="radiogroup" aria-labelledby="range-label">
+      @for (range of dashboard.ranges; track range) {
+        <button
+          type="button"
+          role="radio"
+          [attr.data-range]="range"
+          [class.active]="dashboard.range() === range"
+          [attr.aria-checked]="dashboard.range() === range"
+          [attr.tabindex]="dashboard.range() === range ? 0 : -1"
+          (click)="dashboard.setRange(range)"
+          (keydown)="onRangeKey($event, range)"
+        >
+          {{ rangeNames[range] }}
+        </button>
+      }
+    </div>
+    @if (figures) {
+      <span class="hero__stamp">آخر تحديث {{ figures.generatedAt | arDate: 'datetime' }}</span>
+    }
+  </div>
 </section>
 
 @if (failed) {
@@ -34,46 +61,313 @@
   </p>
 }
 
-<section class="kpis">
-  <!-- A section the employee may not see is left out; "…" is on its way and "—" could not be read. -->
-  @if (!figures || figures.projects) {
-    <app-stat-card label="المشاريع النشطة" [value]="figures?.projects?.active ?? wait" [hint]="figures?.projects ? 'من أصل ' + figures!.projects!.total + ' مشاريع' : ''" icon="tree" />
-  }
-  @if (!figures || figures.components) {
-    <app-stat-card label="مكونات شجرة المنتج" [value]="figures?.components?.total ?? wait" [hint]="figures?.components ? 'عبر جميع المستويات' : ''" icon="layers" tone="accent" />
-  }
-  @if (!figures || figures.purchases) {
+<!-- A section the employee may not see is left out; "…" is on its way and "—" could not be read. -->
+<section class="kpis" aria-label="المؤشرات الرئيسية" [attr.aria-busy]="loading()">
+  @if (!figures || figures.tasks) {
     <app-stat-card
-      label="طلبات الشراء المفتوحة"
-      [value]="figures?.purchases?.open ?? wait"
-      [hint]="figures?.purchases ? figures!.purchases!.late + ' طلبات متأخرة عن موعد التوريد' : ''"
-      icon="cart"
-      [tone]="figures?.purchases?.late ? 'danger' : 'info'"
+      label="مهام منجزة"
+      icon="check-circle"
+      tone="success"
+      [value]="kpi('tasks.completed')?.value ?? wait"
+      [delta]="kpi('tasks.completed')?.deltaPercent"
+      [trend]="kpi('tasks.completed')?.series ?? []"
+      [hint]="figures?.tasks ? figures!.tasks!.overdue + ' مهمة متأخرة عن موعدها' : ''"
     />
   }
   @if (!figures || figures.operations) {
     <app-stat-card
-      label="العمليات الجارية"
-      [value]="figures?.operations?.running ?? wait"
-      [hint]="figures?.operations ? figures!.operations!.late + ' عمليات متأخرة' : ''"
+      label="عمليات منجزة"
       icon="factory"
+      [value]="kpi('operations.completed')?.value ?? wait"
+      [delta]="kpi('operations.completed')?.deltaPercent"
+      [trend]="kpi('operations.completed')?.series ?? []"
+      [hint]="figures?.operations ? figures!.operations!.running + ' جارية · ' + figures!.operations!.late + ' متأخرة' : ''"
       [tone]="figures?.operations?.late ? 'warning' : 'primary'"
     />
   }
-  @if (!figures || figures.tasks) {
-    <app-stat-card label="المهام النشطة" [value]="figures?.tasks?.active ?? wait" [hint]="figures?.tasks ? figures!.tasks!.pending + ' بانتظار قبول الموظف' : ''" icon="clipboard" tone="success" />
+  @if (!figures || figures.purchases) {
+    <app-stat-card
+      label="طلبات شراء مستلمة"
+      icon="cart"
+      tone="info"
+      [value]="kpi('purchases.received')?.value ?? wait"
+      [delta]="kpi('purchases.received')?.deltaPercent"
+      [trend]="kpi('purchases.received')?.series ?? []"
+      [hint]="figures?.purchases ? figures!.purchases!.open + ' مفتوح · ' + figures!.purchases!.late + ' متأخر' : ''"
+    />
+  }
+  @if (kpi('purchases.spend'); as spend) {
+    <app-stat-card
+      label="قيمة أوامر الشراء"
+      icon="coins"
+      tone="accent"
+      [value]="spend.value | money: true"
+      [delta]="spend.deltaPercent"
+      [trend]="spend.series"
+      [hint]="'السابق ' + (spend.previous | money: true)"
+    />
+  }
+  @if (!figures || figures.projects) {
+    <app-stat-card
+      label="المشاريع النشطة"
+      icon="tree"
+      [value]="figures?.projects?.active ?? wait"
+      [hint]="figures?.projects ? 'من أصل ' + figures!.projects!.total + ' مشروع · ' + (figures!.components?.total ?? 0) + ' مكون' : ''"
+    />
+  }
+  @if (figures?.stock; as stock) {
+    <app-stat-card
+      label="قيمة المخزون"
+      icon="warehouse"
+      [tone]="stock.low + stock.empty ? 'warning' : 'success'"
+      [value]="stock.value | money: true"
+      [hint]="stock.low + stock.empty + ' بطاقة تحت الحد الأدنى أو فارغة'"
+    />
   }
 </section>
 
-<section class="layout">
-  <div class="card projects">
-    <div class="card__header">
+@if (loading()) {
+  <section class="grid grid--charts" aria-hidden="true">
+    <app-skeleton-card /><app-skeleton-card /><app-skeleton-card /><app-skeleton-card />
+  </section>
+} @else if (figures) {
+  <section class="grid grid--charts">
+    @if (dashboard.taskSeries(); as series) {
+      <article class="card">
+        <header class="card__header">
+          <div>
+            <h2 class="card__title"><app-icon name="clipboard" [size]="18" /> إنتاجية المهام</h2>
+            <p class="card__subtitle">المهام الجديدة مقابل المنجزة · {{ period }}</p>
+          </div>
+          <span class="total num">{{ figures.tasks!.completed.total }} / {{ figures.tasks!.created.total }}</span>
+        </header>
+        <div class="card__body">
+          <app-time-chart [series]="series" [labels]="dashboard.labels()" summary="المهام الجديدة والمنجزة خلال الفترة" />
+        </div>
+      </article>
+    }
+    @if (dashboard.purchaseSeries(); as series) {
+      <article class="card">
+        <header class="card__header">
+          <div>
+            <h2 class="card__title"><app-icon name="cart" [size]="18" /> حركة المشتريات</h2>
+            <p class="card__subtitle">طلبات جديدة مقابل المستلمة في المستودع · {{ period }}</p>
+          </div>
+          <a class="btn btn--sm" routerLink="/procurement/requests">الطلبات</a>
+        </header>
+        <div class="card__body">
+          <app-time-chart kind="bar" [series]="series" [labels]="dashboard.labels()" summary="طلبات الشراء الجديدة والمستلمة خلال الفترة" />
+        </div>
+      </article>
+    }
+    @if (dashboard.spendSeries(); as series) {
+      <article class="card">
+        <header class="card__header">
+          <div>
+            <h2 class="card__title"><app-icon name="coins" [size]="18" /> قيمة أوامر الشراء</h2>
+            <p class="card__subtitle">السعر × الكمية لكل أمر شراء صدر · {{ period }}</p>
+          </div>
+          <span class="total num">{{ figures.purchases!.spend!.total | money: true }}</span>
+        </header>
+        <div class="card__body">
+          <app-time-chart [series]="series" [labels]="dashboard.labels()" [format]="dashboard.formatMoney" summary="قيمة أوامر الشراء خلال الفترة" />
+        </div>
+      </article>
+    }
+    @if (dashboard.operationSeries(); as series) {
+      <article class="card">
+        <header class="card__header">
+          <div>
+            <h2 class="card__title"><app-icon name="factory" [size]="18" /> العمليات المنجزة</h2>
+            <p class="card__subtitle">حسب تاريخ الإنجاز الفعلي · {{ period }}</p>
+          </div>
+          <a class="btn btn--sm" routerLink="/production/gantt">جانت</a>
+        </header>
+        <div class="card__body">
+          <app-time-chart kind="bar" [series]="series" [labels]="dashboard.labels()" summary="العمليات المنجزة خلال الفترة" />
+        </div>
+      </article>
+    }
+  </section>
+
+  <section class="grid grid--split">
+    @if (dashboard.sourcingSlices(); as slices) {
+      <article class="card">
+        <header class="card__header">
+          <h2 class="card__title"><app-icon name="git-merge" [size]="18" /> قرار التصنيع أو الشراء</h2>
+        </header>
+        <div class="card__body"><app-donut-chart [slices]="slices" caption="مكون" summary="توزيع المكونات بين التصنيع والشراء" /></div>
+      </article>
+    }
+    @if (dashboard.projectSlices(); as slices) {
+      <article class="card">
+        <header class="card__header">
+          <h2 class="card__title"><app-icon name="target" [size]="18" /> حالة المشاريع</h2>
+        </header>
+        <div class="card__body"><app-donut-chart [slices]="slices" caption="مشروع" summary="توزيع المشاريع حسب الحالة" /></div>
+      </article>
+    }
+    @if (dashboard.taskSlices(); as slices) {
+      <article class="card">
+        <header class="card__header">
+          <h2 class="card__title"><app-icon name="clipboard" [size]="18" /> حالة المهام</h2>
+        </header>
+        <div class="card__body"><app-donut-chart [slices]="slices" caption="مهمة" summary="توزيع المهام الحالية حسب الحالة" /></div>
+      </article>
+    }
+    @if (dashboard.locationSlices(); as slices) {
+      <article class="card">
+        <header class="card__header">
+          <h2 class="card__title"><app-icon name="building" [size]="18" /> العمليات المفتوحة حسب المكان</h2>
+        </header>
+        <div class="card__body"><app-donut-chart [slices]="slices" caption="عملية" summary="العمليات غير المنجزة حسب مكان التنفيذ" /></div>
+      </article>
+    }
+  </section>
+
+  @if (dashboard.purchaseFunnel(); as funnel) {
+    <article class="card funnel-card">
+      <header class="card__header">
+        <div>
+          <h2 class="card__title"><app-icon name="filter" [size]="18" /> مراحل تدفق الشراء</h2>
+          <p class="card__subtitle">كل طلب في أول مرحلة لم تُنجز بعد</p>
+        </div>
+      </header>
+      <div class="card__body funnel">
+        @for (stage of funnel; track stage.label) {
+          <div class="funnel__row">
+            <span class="funnel__label" [title]="stage.label">{{ stage.label }}</span>
+            <span class="funnel__bar" role="presentation"><span [style.width.%]="stage.ratio * 100"></span></span>
+            <strong class="num">{{ stage.count }}</strong>
+          </div>
+        }
+      </div>
+    </article>
+  }
+
+  <section class="grid grid--attention" aria-label="ما يحتاج متابعة">
+    @if (figures.purchases; as purchases) {
+      <article class="card attention">
+        <header class="card__header">
+          <h2 class="card__title"><app-icon name="truck" [size]="18" /> مشتريات متأخرة <span class="badge badge--danger num">{{ purchases.late }}</span></h2>
+        </header>
+        <ul class="attention__list">
+          @for (row of purchases.mostLate; track row.id) {
+            <li>
+              <a [routerLink]="['/procurement/requests', row.id]">
+                <span class="code">{{ row.number }}</span>
+                <span class="attention__title">{{ row.title }}<small>{{ row.supplier ?? 'بلا مورد' }} · الموعد {{ row.eta | arDate: 'short' }}</small></span>
+                <span class="late num">{{ row.daysLate }} يوم</span>
+              </a>
+            </li>
+          } @empty {
+            <li><app-empty-state icon="check-circle" title="لا مشتريات متأخرة" /></li>
+          }
+        </ul>
+      </article>
+    }
+    @if (figures.operations; as operations) {
+      <article class="card attention">
+        <header class="card__header">
+          <h2 class="card__title"><app-icon name="clock" [size]="18" /> عمليات متأخرة <span class="badge badge--danger num">{{ operations.late }}</span></h2>
+        </header>
+        <ul class="attention__list">
+          @for (row of operations.mostLate; track row.operationId) {
+            <li>
+              <a [routerLink]="['/production/routing', row.nodeId]">
+                <span class="code">{{ row.sequence }}</span>
+                <span class="attention__title">{{ row.name }}<small>{{ row.nodeName }} · الانتهاء {{ row.latestFinish | arDate: 'short' }}</small></span>
+                <app-progress-bar class="attention__progress" [value]="row.progressPercent" />
+              </a>
+            </li>
+          } @empty {
+            <li><app-empty-state icon="check-circle" title="لا عمليات متأخرة" /></li>
+          }
+        </ul>
+      </article>
+    }
+    @if (figures.tasks; as tasks) {
+      <article class="card attention">
+        <header class="card__header">
+          <h2 class="card__title"><app-icon name="alert" [size]="18" /> مهام متأخرة <span class="badge badge--danger num">{{ tasks.overdue }}</span></h2>
+          <a class="btn btn--sm" routerLink="/tasks/manage">إدارة المهام</a>
+        </header>
+        <ul class="attention__list">
+          @for (row of tasks.mostOverdue; track row.id) {
+            <li>
+              <a routerLink="/tasks/manage">
+                <span class="code">{{ row.number }}</span>
+                <span class="attention__title">{{ row.title }}<small>{{ taskStatusLabels[row.status] }} · الموعد {{ row.endDate | arDate: 'short' }}</small></span>
+                <span class="late num">{{ row.daysLate }} يوم</span>
+              </a>
+            </li>
+          } @empty {
+            <li><app-empty-state icon="check-circle" title="لا مهام متأخرة" /></li>
+          }
+        </ul>
+      </article>
+    }
+  </section>
+
+  @if (figures.operations; as operations) {
+    <article class="card upcoming">
+      <header class="card__header">
+        <div>
+          <h2 class="card__title"><app-icon name="calendar" [size]="18" /> العمليات خلال الأيام السبعة القادمة</h2>
+          <p class="card__subtitle">مرتبة حسب آخر تاريخ انتهاء</p>
+        </div>
+        <a class="btn btn--sm" routerLink="/production/gantt">عرض جانت</a>
+      </header>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">العملية</th>
+              <th scope="col">المكون</th>
+              <th scope="col">الفترة</th>
+              <th scope="col">التقدم</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of operations.upcoming; track row.operationId) {
+              <tr class="clickable" [routerLink]="['/production/routing', row.nodeId]">
+                <td>
+                  <div class="row">
+                    <span class="code">{{ row.sequence }}</span>
+                    <strong>{{ row.name }}</strong>
+                    @if (row.late) {
+                      <span class="badge badge--danger">متأخرة</span>
+                    }
+                    @if (row.location === 'external') {
+                      <span class="badge badge--info">خارجية</span>
+                    } @else if (row.location === 'company') {
+                      <span class="badge badge--accent">داخل الشركة</span>
+                    }
+                  </div>
+                </td>
+                <td class="muted">{{ row.nodeName }}</td>
+                <td class="muted num">{{ row.earliestStart | arDate: 'short' }} ← {{ row.latestFinish | arDate: 'short' }}</td>
+                <td style="width: 160px"><app-progress-bar [value]="row.progressPercent" /></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="subtle">لا عمليات مجدولة خلال الأسبوع</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+  }
+}
+
+@if (figures?.projects) {
+  <article class="card projects">
+    <header class="card__header">
       <div>
         <h2 class="card__title"><app-icon name="target" [size]="18" /> تقدم المشاريع</h2>
         <p class="card__subtitle">نسبة الإنجاز التراكمية من أدنى مكون حتى المنتج النهائي</p>
       </div>
       <a class="btn btn--sm" routerLink="/projects">كل المشاريع</a>
-    </div>
+    </header>
     <div class="card__body project-list">
       @if (dashboard.cardsReport.error(); as message) {
         <p class="subtle" role="alert">تعذّر تحميل المشاريع: {{ message }}</p>
@@ -106,93 +400,5 @@
         </a>
       }
     </div>
-  </div>
-
-  <div class="card">
-    <div class="card__header">
-      <div>
-        <h2 class="card__title"><app-icon name="git-merge" [size]="18" /> قرار التصنيع أو الشراء</h2>
-        <p class="card__subtitle">توزيع المكونات على أحواض الإنتاج والشراء</p>
-      </div>
-    </div>
-    <div class="card__body">
-      @if (figures?.components; as split) {
-      <div class="split-bar">
-        <span class="split-bar__make" [style.flex]="split.make"></span>
-        <span class="split-bar__buy" [style.flex]="split.buy"></span>
-        <span class="split-bar__none" [style.flex]="split.undecided"></span>
-      </div>
-      <div class="split-legend">
-        <div><i class="dot make"></i> تصنيع (MAKE) <strong class="num">{{ split.make }}</strong></div>
-        <div><i class="dot buy"></i> شراء (BUY) <strong class="num">{{ split.buy }}</strong></div>
-        <div><i class="dot none"></i> بانتظار القرار <strong class="num">{{ split.undecided }}</strong></div>
-      </div>
-      } @else {
-      <p class="subtle">{{ figures ? 'لا تملك صلاحية عرض المشاريع' : wait }}</p>
-      }
-
-      <div class="divider"></div>
-      <h3 class="section-title">مراحل تدفق الشراء</h3>
-      <div class="funnel">
-        @if (dashboard.purchaseFunnel() === null) {
-          <p class="subtle">{{ figures ? 'لا تملك صلاحية عرض طلبات الشراء' : wait }}</p>
-        }
-        @for (stage of dashboard.purchaseFunnel() ?? []; track stage.label) {
-          <div class="funnel__row">
-            <span class="funnel__label">{{ stage.label }}</span>
-            <span class="funnel__bar"><span [style.width.%]="stage.ratio * 100"></span></span>
-            <strong class="num">{{ stage.count }}</strong>
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-
-  <div class="card upcoming">
-    <div class="card__header">
-      <div>
-        <h2 class="card__title"><app-icon name="clock" [size]="18" /> العمليات خلال الأيام السبعة القادمة</h2>
-        <p class="card__subtitle">مرتبة حسب آخر تاريخ انتهاء</p>
-      </div>
-      <a class="btn btn--sm" routerLink="/production/gantt">عرض جانت</a>
-    </div>
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>العملية</th>
-            <th>المكون</th>
-            <th>الفترة</th>
-            <th>التقدم</th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (!figures?.operations) {
-            <tr><td colspan="4" class="subtle">{{ figures ? 'لا تملك صلاحية عرض الإنتاج' : wait }}</td></tr>
-          }
-          @for (row of figures?.operations?.upcoming ?? []; track row.operationId) {
-            <tr class="clickable" [routerLink]="['/production/routing', row.nodeId]">
-              <td>
-                <div class="row">
-                  <span class="code">{{ row.sequence }}</span>
-                  <strong>{{ row.name }}</strong>
-                  @if (row.late) {
-                    <span class="badge badge--danger">متأخرة</span>
-                  }
-                  @if (row.location === 'external') {
-                    <span class="badge badge--info">خارجية</span>
-                  } @else if (row.location === 'company') {
-                    <span class="badge badge--accent">داخل الشركة</span>
-                  }
-                </div>
-              </td>
-              <td class="muted">{{ row.nodeName }}</td>
-              <td class="muted num">{{ row.earliestStart | arDate: 'short' }} ← {{ row.latestFinish | arDate: 'short' }}</td>
-              <td style="width: 160px"><app-progress-bar [value]="row.progressPercent" /></td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </div>
-</section>
+  </article>
+}

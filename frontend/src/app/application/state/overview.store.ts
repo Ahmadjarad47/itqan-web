@@ -1,7 +1,7 @@
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId } from '@domain/models';
-import { DashboardFigures, MaterialPrice, NotificationList, OverviewGateway, ProjectCosting } from '@domain/ports/overview.gateway';
+import { AnalyticsRange, DashboardAnalytics, MaterialPrice, NotificationList, OverviewGateway, ProjectCosting } from '@domain/ports/overview.gateway';
 import { InventoryStore } from './inventory.store';
 import { REPORT_REFRESH_DELAY_MS, Report } from './inventory-reports.store';
 import { PurchaseStore } from './purchase.store';
@@ -22,7 +22,8 @@ export class OverviewStore {
   private readonly gateway = inject(OverviewGateway);
   private readonly toast = inject(ToastService);
 
-  readonly dashboard = new Report<void, DashboardFigures>(() => this.gateway.dashboard(), this.failure('تعذّر تحميل لوحة القيادة'));
+  /** The analytics dashboard; another range is another answer, so the previous one is not shown while it is read. */
+  readonly dashboard = new Report<AnalyticsRange, DashboardAnalytics>((range) => this.gateway.analytics(range), this.failure('تعذّر تحميل لوحة القيادة'));
   /** Read in the background: a failure is shown inside the bell, not as a message on whatever screen is open. */
   readonly notifications = new Report<void, NotificationList>(() => this.gateway.notifications(), () => undefined);
   /** The open project's saved cost and progress, shared by its screens. */

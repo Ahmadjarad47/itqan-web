@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Sparkline } from '../charts/sparkline';
 import { Icon } from '../icon/icon';
 
 export type Tone = 'primary' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
 
 @Component({
   selector: 'app-stat-card',
-  imports: [Icon],
+  imports: [Icon, Sparkline],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': '"tone-" + tone()' },
   template: `
@@ -14,8 +15,20 @@ export type Tone = 'primary' | 'accent' | 'success' | 'warning' | 'danger' | 'in
       <span class="icon"><app-icon [name]="icon()" [size]="18" /></span>
     </div>
     <div class="value num">{{ value() }}</div>
+    @if (delta() !== null && delta() !== undefined) {
+      @let change = delta()!;
+      <div class="delta" [class.good]="good()" [class.bad]="!good() && change !== 0">
+        <span aria-hidden="true">{{ change > 0 ? '▲' : change < 0 ? '▼' : '●' }}</span>
+        <span class="num" dir="ltr">{{ change > 0 ? '+' : '' }}{{ change }}%</span>
+        <span class="sr-only">{{ change >= 0 ? 'زيادة' : 'انخفاض' }}</span>
+        <span class="vs">{{ deltaLabel() }}</span>
+      </div>
+    }
     @if (hint()) {
       <div class="hint">{{ hint() }}</div>
+    }
+    @if (trend().length > 1) {
+      <app-sparkline class="spark" [values]="trend()" />
     }
   `,
   styles: `
@@ -78,6 +91,20 @@ export type Tone = 'primary' | 'accent' | 'success' | 'warning' | 'danger' | 'in
       margin-top: 6px;
       letter-spacing: -0.02em;
     }
+    .delta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .delta.good { color: var(--success); }
+    .delta.bad { color: var(--danger); }
+    .delta .vs { font-weight: 400; color: var(--text-subtle); }
+    .spark { --spark: var(--tone); margin-top: 10px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
     .hint {
       font-size: 12px;
       color: var(--text-subtle);
@@ -91,4 +118,16 @@ export class StatCard {
   readonly icon = input('box');
   readonly hint = input<string>();
   readonly tone = input<Tone>('primary');
+  /** Change against the previous period, in percent; null or absent when there is nothing to compare with. */
+  readonly delta = input<number | null>();
+  readonly deltaLabel = input('عن الفترة السابقة');
+  /** True when a fall is the good direction (late, overdue…). */
+  readonly invert = input(false);
+  /** A small trend line under the figure. */
+  readonly trend = input<readonly number[]>([]);
+
+  protected readonly good = computed(() => {
+    const delta = this.delta() ?? 0;
+    return this.invert() ? delta < 0 : delta > 0;
+  });
 }
