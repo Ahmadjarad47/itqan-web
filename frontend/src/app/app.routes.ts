@@ -57,6 +57,11 @@ export const routes: Routes = [
         canActivate: [requirePermission('production.view')],
         loadChildren: () => import('@features/production/production.routes'),
       },
+      {
+        path: 'configuration',
+        canActivate: [requirePermission('projects.view')],
+        loadChildren: () => import('@features/configuration/configuration.routes'),
+      },
       { path: 'tasks', loadChildren: () => import('@features/tasks/tasks.routes') },
       { path: 'admin', loadChildren: () => import('@features/admin/admin.routes') },
       {

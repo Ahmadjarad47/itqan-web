@@ -46,6 +46,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       { label: 'حوض التصنيع والمسارات', icon: 'factory', link: '/production/pool', permission: 'production.view' },
       { label: 'محطات العمل', icon: 'cog', link: '/production/workstations', permission: 'production.view' },
       { label: 'مخطط جانت', icon: 'gantt', link: '/production/gantt', permission: 'production.view' },
+      { label: 'أوامر الإنتاج والحجز', icon: 'package', link: '/configuration/orders', permission: 'projects.view' },
     ],
   },
   {

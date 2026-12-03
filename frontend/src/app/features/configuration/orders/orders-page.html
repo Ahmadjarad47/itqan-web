@@ -1,0 +1,93 @@
+<app-page-header
+  title="أوامر الإنتاج والمنتجات قيد الإنتاج"
+  subtitle="العقود الموقعة مع المواد المحجوزة لها، والوحدات التسلسلية اللي انعملت منها"
+  eyebrow="الإنتاج"
+  icon="factory"
+/>
+
+<section class="card">
+  <div class="filters">
+    <div class="segmented">
+      <button type="button" [class.active]="tab() === 'orders'" (click)="setTab('orders')">أوامر الإنتاج</button>
+      <button type="button" [class.active]="tab() === 'units'" (click)="setTab('units')">المنتجات قيد الإنتاج</button>
+    </div>
+    @if (tab() === 'orders') {
+      <select class="select input--sm" (change)="setStatus($any($event.target).value)">
+        <option value="">كل الحالات</option>
+        @for (s of statuses; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
+      </select>
+      <input class="input input--sm" type="search" placeholder="رقم الأمر أو العقد أو المشروع" [value]="search()" (change)="setSearch($any($event.target).value)" />
+    }
+  </div>
+
+  @if (tab() === 'orders') {
+    @if (orders(); as page) {
+      @if (page.items.length) {
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>رقم الأمر</th><th>المشروع</th><th>الموديل</th><th>الكمية</th><th>العقد</th><th>الحالة</th><th>النقص</th><th></th></tr></thead>
+            <tbody>
+              @for (o of page.items; track o.id) {
+                <tr>
+                  <td><span class="code">{{ o.number }}</span></td>
+                  <td>{{ o.projectCode }}</td>
+                  <td>{{ o.modelCode }}</td>
+                  <td class="num">{{ o.quantity | num }}</td>
+                  <td>{{ o.contractRef }} <span class="subtle num">{{ o.contractDate | arDate: 'short' }}</span></td>
+                  <td><span class="badge" [class.badge--primary]="o.status === 'in-production'">{{ statusLabels[o.status] }}</span></td>
+                  <td>@if (o.shortageCount > 0) { <span class="badge badge--danger">{{ o.shortageCount }} بطاقة</span> } @else { — }</td>
+                  <td><a class="btn btn--ghost btn--sm" [routerLink]="['/configuration/orders', o.id]">فتح</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager [page]="page.page" [pageSize]="page.pageSize" [total]="page.total" (pageChange)="goTo($event)" />
+      } @else {
+        <app-empty-state icon="factory" title="لا أوامر إنتاج" text="وقّع عقداً من صفحة عناصر المشروع" />
+      }
+    }
+  } @else {
+    @if (units(); as page) {
+      @if (page.items.length) {
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>الرقم التسلسلي</th><th>المشروع</th><th>الموديل</th><th>الحالة</th><th>أمر الإنتاج</th><th></th></tr></thead>
+            <tbody>
+              @for (u of page.items; track u.id) {
+                <tr>
+                  <td><span class="code">{{ u.serial }}</span></td>
+                  <td>{{ u.projectCode }}</td>
+                  <td>{{ u.modelCode }} <span class="subtle">{{ u.modelName }}</span></td>
+                  <td><span class="badge">{{ u.status }}</span></td>
+                  <td>{{ u.orderNumber ?? '—' }}</td>
+                  <td><button type="button" class="btn btn--ghost btn--sm" (click)="showParts(u)">القطع بأكوادها</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager [page]="page.page" [pageSize]="page.pageSize" [total]="page.total" (pageChange)="goTo($event)" />
+      } @else {
+        <app-empty-state icon="factory" title="لا وحدات بعد" text="الوحدات بتنعمل عند الانتقال للإنتاج" />
+      }
+    }
+  }
+</section>
+
+<app-modal [(open)]="partsOpen" title="قطع المنظومة" [subtitle]="partsFor()?.serial" width="640px">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>القطعة</th><th>كودها بالوحدة</th><th>الكمية</th></tr></thead>
+      <tbody>
+        @for (p of parts(); track p.partCode) {
+          <tr>
+            <td><span class="code">{{ p.code }}</span> {{ p.name }}</td>
+            <td><span class="code">{{ p.partCode }}</span></td>
+            <td class="num">{{ p.quantity | num }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</app-modal>

@@ -13,3 +13,4 @@ export * from './rbac';
 export * from './session';
 export * from './custom-field';
 export * from './program';
+export * from './configuration';

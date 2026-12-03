@@ -9,6 +9,7 @@
         <button type="button" (click)="drill(crumb.id)"><span class="crumbs__lvl num">L{{ i }}</span> {{ crumb.name }}</button>
       }
     }
+    <a class="btn btn--sm" style="margin-inline-start: auto" [routerLink]="['/configuration', projectId()]"><app-icon name="layers" [size]="14" /> الإصدارات والمواءمة</a>
   </nav>
 
   @for (key of [node.id]; track key) {

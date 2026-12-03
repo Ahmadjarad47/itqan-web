@@ -1,0 +1,67 @@
+@if (order(); as o) {
+  <app-page-header [title]="'أمر الإنتاج ' + o.number" [subtitle]="o.projectCode + ' — ' + o.modelCode + ' ' + o.modelName" eyebrow="العقد" icon="factory">
+    <a class="btn" routerLink="/configuration/orders"><app-icon name="arrow-right" [size]="17" /> كل الأوامر</a>
+    <ng-container *appCan="'projects.manage'">
+      @if (o.status !== 'cancelled') {
+        @if (o.shortages.length) {
+          <button type="button" class="btn" [disabled]="busy()" (click)="reserveAgain()"><app-icon name="refresh" [size]="16" /> إعادة الحجز</button>
+        }
+        @if (o.status === 'reserved') {
+          <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="start()"><app-icon name="play" [size]="16" /> الانتقال للإنتاج</button>
+        }
+        <button type="button" class="btn" [disabled]="busy()" (click)="release()">تحرير الباقي</button>
+        <button type="button" class="btn btn--danger" [disabled]="busy()" (click)="cancel()">إلغاء الأمر</button>
+      }
+    </ng-container>
+  </app-page-header>
+
+  <section class="card">
+    <div class="card__body row wrap" style="gap: 24px">
+      <div><span class="subtle">الحالة</span><div><span class="badge" [class.badge--primary]="o.status === 'in-production'">{{ statusLabels[o.status] }}</span></div></div>
+      <div><span class="subtle">الكمية</span><div class="num">{{ o.quantity | num }}</div></div>
+      <div><span class="subtle">العقد</span><div>{{ o.contractRef }} <span class="num subtle">{{ o.contractDate | arDate: 'short' }}</span></div></div>
+      @if (o.serials.length) {
+        <div><span class="subtle">الأرقام التسلسلية</span><div>@for (s of o.serials; track s) { <span class="code">{{ s }}</span>&nbsp; }</div></div>
+      }
+    </div>
+  </section>
+
+  @if (o.shortages.length) {
+    <section class="card">
+      <div class="card__body">
+        <strong><app-icon name="alert" [size]="16" /> نقص بالمواد المحجوزة</strong>
+        <ul class="plain-list">
+          @for (s of o.shortages; track s.materialId) {
+            <li><span class="code">{{ s.code }}</span> {{ s.name }}: المطلوب {{ s.required | num }}، المحجوز {{ s.reserved | num }}، الناقص <strong>{{ s.missing | num }}</strong></li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+  @for (w of o.warnings; track w.materialId) {
+    <p class="field__hint"><app-icon name="alert" [size]="13" /> {{ w.code }} {{ w.name }}: المتاح {{ w.available | num }} تحت الحد الأدنى {{ w.minStock | num }}</p>
+  }
+
+  <section class="card">
+    <div class="card__header"><h2 class="card__title">المواد المحجوزة</h2></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>البطاقة</th><th>المطلوب</th><th>المحجوز</th><th>المصروف</th><th>المحرَّر</th><th>المحجوز الآن</th><th>الرصيد</th><th>المتاح</th></tr></thead>
+        <tbody>
+          @for (r of o.reservations; track r.materialId) {
+            <tr [class.late]="r.missing > 0">
+              <td><span class="code">{{ r.code }}</span> {{ r.name }}</td>
+              <td class="num">{{ r.required | num }}</td>
+              <td class="num">{{ r.reserved | num }}</td>
+              <td class="num">{{ r.consumed | num }}</td>
+              <td class="num">{{ r.released | num }}</td>
+              <td class="num"><strong>{{ r.hold | num }}</strong></td>
+              <td class="num">{{ r.stock | num }}</td>
+              <td class="num">{{ r.available | num }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

@@ -17,7 +17,9 @@ import { HttpBomNodeRepository } from './http/bom/bom-node.repository';
 import { HttpOperationRepository } from './http/production/operation.repository';
 import { HttpLineRepository } from './http/production/line.repository';
 import { HttpWorkstationRepository } from './http/production/workstation.repository';
+import { ConfigurationGateway } from '@domain/ports/configuration.gateway';
 import { ProductionReportsGateway } from '@domain/ports/production-reports.gateway';
+import { HttpConfigurationGateway } from './http/production/configuration.gateway';
 import { HttpProductionReportsGateway } from './http/production/production-reports.gateway';
 import { HttpCatalogOptionRepository } from './http/inventory/catalog-option.repository';
 import { HttpMaterialRepository } from './http/inventory/material.repository';
@@ -65,6 +67,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: AuthGateway, useExisting: HttpAuthGateway },
     { provide: LiveGateway, useExisting: SignalRLiveGateway },
     { provide: ProductionReportsGateway, useExisting: HttpProductionReportsGateway },
+    { provide: ConfigurationGateway, useExisting: HttpConfigurationGateway },
     { provide: InventoryReportsGateway, useExisting: HttpInventoryReportsGateway },
     { provide: OverviewGateway, useExisting: HttpOverviewGateway },
     { provide: AttachmentGateway, useExisting: HttpAttachmentGateway },

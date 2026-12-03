@@ -1,0 +1,238 @@
+<app-page-header
+  title="عناصر المشروع: الإصدارات والمواءمة"
+  subtitle="صنّف كل مكوّن (ثابت أو متغير، مؤثر أو متأثر)، وأضف إصدارات للمتغير، واربط المؤثر بالمتأثر مع جدول المواءمة"
+  eyebrow="الإصدارات"
+  icon="layers"
+>
+  <a class="btn" [routerLink]="['/projects', projectId]"><app-icon name="tree" [size]="17" /> شجرة المنتج</a>
+  <a class="btn btn--primary" [routerLink]="['/configuration', projectId, 'contract']"><app-icon name="file" [size]="17" /> توقيع عقد</a>
+</app-page-header>
+
+<section class="card">
+  <div class="filters">
+    <div class="chips">
+      @for (f of filters; track f.key) {
+        <button type="button" class="chip" [class.active]="filter() === f.key" (click)="filter.set(f.key)">{{ f.label }}</button>
+      }
+    </div>
+    <input class="input input--sm" type="search" placeholder="بحث بالرمز أو الاسم" [value]="search()" (input)="search.set($any($event.target).value)" />
+  </div>
+
+  @if (rows().length) {
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>الرمز</th><th>الاسم</th><th>الثبات</th><th>الدور</th><th>الإصدارات</th><th>العلاقات</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (item of rows(); track item.nodeId) {
+            <tr>
+              <td><span class="code" [style.padding-inline-start.px]="item.level * 12">{{ item.code }}</span></td>
+              <td><strong>{{ item.name }}</strong></td>
+              <td>
+                @if (item.variability; as v) {
+                  <span class="badge" [class.badge--primary]="v === 'variable'">{{ variabilityLabels[v] }}</span>
+                } @else {
+                  <span class="subtle">—</span>
+                }
+              </td>
+              <td>
+                @if (item.influenceRole; as r) {
+                  <span class="badge badge--accent">{{ roleLabels[r] }}</span>
+                } @else {
+                  <span class="subtle">—</span>
+                }
+              </td>
+              <td>
+                @for (code of item.versions; track code) {
+                  <span class="code">{{ code }}</span>&nbsp;
+                } @empty {
+                  <span class="subtle">—</span>
+                }
+              </td>
+              <td class="num">{{ item.impactCount }}</td>
+              <td>
+                <button *appCan="'bom.edit'" type="button" class="btn btn--ghost btn--sm" (click)="openEditor(item)"><app-icon name="edit" [size]="14" /> تصنيف وإصدارات</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!loading()) {
+    <app-empty-state icon="layers" title="لا عناصر مطابقة" text="غيّر التصفية أو أضف مكوّنات لشجرة المشروع" />
+  }
+</section>
+
+<section class="card">
+  <div class="card__header">
+    <div>
+      <h2 class="card__title"><app-icon name="git-merge" [size]="18" /> علاقات التأثير ومصفوفة المواءمة</h2>
+      <p class="card__subtitle">المؤثر بيحدد المتاح من المتأثر. زوج الإصدارات اللي مو مذكور = غير متوافق</p>
+    </div>
+    <button *appCan="'bom.edit'" type="button" class="btn btn--primary btn--sm" (click)="openRelation()"><app-icon name="plus" [size]="15" /> علاقة جديدة</button>
+  </div>
+  @if (impacts().length) {
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>المؤثر</th><th>المتأثر</th><th>الوصف</th><th>الأزواج المتوافقة</th><th></th></tr></thead>
+        <tbody>
+          @for (impact of impacts(); track impact.id) {
+            <tr>
+              <td><span class="code">{{ impact.influencer.code }}</span> {{ impact.influencer.name }}</td>
+              <td><span class="code">{{ impact.affected.code }}</span> {{ impact.affected.name }}</td>
+              <td>{{ impact.description }}</td>
+              <td class="num">{{ impact.pairs.length }}</td>
+              <td>
+                <div class="row" *appCan="'bom.edit'">
+                  @if (impact.influencer.variability === 'variable' && impact.affected.variability === 'variable') {
+                    <button type="button" class="btn btn--ghost btn--sm" (click)="openMatrix(impact)"><app-icon name="grid" [size]="14" /> المصفوفة</button>
+                  }
+                  <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="removeImpact(impact)"><app-icon name="trash" [size]="15" /></button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <app-empty-state icon="git-merge" title="ما في علاقات بعد" text="صنّف مكوّناً كمؤثر وآخر كمتأثر ثم اربطهما" />
+  }
+</section>
+
+<!-- classification, versions and the compatibility of a new version -->
+<app-modal [(open)]="editorOpen" mode="drawer" width="560px" [title]="editing()?.code ?? ''" [subtitle]="editing()?.name">
+  @if (editing(); as item) {
+    <div class="stack">
+      <h3 class="section-title">التصنيف</h3>
+      <div class="field">
+        <span class="field__label">الثبات</span>
+        <div class="segmented">
+          <button type="button" [class.active]="variability() === null" (click)="variability.set(null)">غير مصنّف</button>
+          <button type="button" [class.active]="variability() === 'fixed'" (click)="variability.set('fixed')">ثابت</button>
+          <button type="button" [class.active]="variability() === 'variable'" (click)="variability.set('variable')">متغير</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field__label">الدور (واحد فقط)</span>
+        <div class="segmented">
+          <button type="button" [class.active]="role() === null" (click)="role.set(null)">بدون</button>
+          <button type="button" [class.active]="role() === 'influencer'" (click)="role.set('influencer')">مؤثر</button>
+          <button type="button" [class.active]="role() === 'affected'" (click)="role.set('affected')">متأثر</button>
+        </div>
+        <span class="field__hint">ما بيتغيّر الدور وللمكوّن علاقات تأثير</span>
+      </div>
+      <div class="field">
+        <span class="field__label">المعايير</span>
+        @for (c of criteria; track c) {
+          <label class="check"><input type="checkbox" [checked]="chosenCriteria().has(c)" (change)="toggleCriterion(c, $any($event.target).checked)" /> {{ criterionLabels[c] }}</label>
+        }
+      </div>
+      <label class="field">
+        <span class="field__label">ملاحظة</span>
+        <input class="input" [value]="note()" (input)="note.set($any($event.target).value)" />
+      </label>
+
+      @if (variability() === 'variable' && item.variability !== 'variable' && relatedNodes().length) {
+        <p class="field__hint">المكوّن مرتبط بمكوّنات متغيرة: اختر مع أي من إصداراتها بيتوافق الإصدار v1.</p>
+        @for (other of relatedNodes(); track other.id) {
+          <fieldset class="field">
+            <legend class="field__label">{{ other.label }}</legend>
+            @for (v of relatedVersions().get(other.id) ?? []; track v.id) {
+              <label class="check"><input type="checkbox" [checked]="isCompatible(other.id, v.id)" (change)="toggleCompatible(other.id, v.id, $any($event.target).checked)" /> {{ v.code }}</label>
+            }
+          </fieldset>
+        }
+      }
+      <button type="button" class="btn btn--primary" [disabled]="saving()" (click)="saveClassification()">حفظ التصنيف</button>
+
+      @if (item.variability === 'variable') {
+        <h3 class="section-title">الإصدارات</h3>
+        <ul class="plain-list">
+          @for (v of versions(); track v.id) {
+            <li class="row">
+              <span class="code">{{ v.code }}</span>
+              @if (v.retired) { <span class="badge">مسحوب</span> }
+              @if (v.used) { <span class="badge badge--accent">مستعمل</span> }
+              <span class="subtle grow">{{ v.description }}</span>
+              <button type="button" class="btn btn--ghost btn--sm" (click)="toggleRetired(v)">{{ v.retired ? 'استرجاع' : 'سحب' }}</button>
+              <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" [disabled]="v.used" (click)="removeVersion(v)"><app-icon name="trash" [size]="15" /></button>
+            </li>
+          }
+        </ul>
+
+        <h3 class="section-title">إصدار جديد</h3>
+        <label class="field">
+          <span class="field__label">الوصف</span>
+          <input class="input" [value]="newVersionNote()" (input)="newVersionNote.set($any($event.target).value)" />
+        </label>
+        @if (relatedNodes().length) {
+          <p class="field__hint">لازم يتوافق مع إصدار واحد عالأقل من كل مكوّن مرتبط، وبينحفظوا سوا.</p>
+          @for (other of relatedNodes(); track other.id) {
+            <fieldset class="field">
+              <legend class="field__label">{{ other.label }}</legend>
+              @for (v of relatedVersions().get(other.id) ?? []; track v.id) {
+                <label class="check"><input type="checkbox" [checked]="isCompatible(other.id, v.id)" (change)="toggleCompatible(other.id, v.id, $any($event.target).checked)" /> {{ v.code }}</label>
+              }
+            </fieldset>
+          }
+        }
+        <button type="button" class="btn" [disabled]="saving()" (click)="addVersion()"><app-icon name="plus" [size]="15" /> إضافة إصدار</button>
+      }
+    </div>
+  }
+</app-modal>
+
+<!-- a new relation -->
+<app-modal [(open)]="relationOpen" title="علاقة تأثير جديدة" subtitle="المؤثر بيحدد المتاح من المتأثر">
+  <div class="stack">
+    <label class="field">
+      <span class="field__label">المؤثر</span>
+      <select class="select" (change)="newInfluencer.set($any($event.target).value)">
+        <option value="">— اختر —</option>
+        @for (i of influencers(); track i.nodeId) { <option [value]="i.nodeId" [selected]="i.nodeId === newInfluencer()">{{ i.code }} — {{ i.name }}</option> }
+      </select>
+    </label>
+    <label class="field">
+      <span class="field__label">المتأثر</span>
+      <select class="select" (change)="newAffected.set($any($event.target).value)">
+        <option value="">— اختر —</option>
+        @for (a of affecteds(); track a.nodeId) { <option [value]="a.nodeId" [selected]="a.nodeId === newAffected()">{{ a.code }} — {{ a.name }}</option> }
+      </select>
+    </label>
+    <label class="field">
+      <span class="field__label">وصف التأثير</span>
+      <input class="input" [value]="newDescription()" (input)="newDescription.set($any($event.target).value)" />
+    </label>
+    @if (newRelationNeedsMatrix()) {
+      <p class="field__hint">الاتنين متغيرين: بتحتاج جدول المواءمة قبل الحفظ.</p>
+    }
+    <button type="button" class="btn btn--primary" [disabled]="saving()" (click)="createRelation()">{{ newRelationNeedsMatrix() ? 'التالي: جدول المواءمة' : 'إضافة العلاقة' }}</button>
+  </div>
+</app-modal>
+
+<!-- the compatibility matrix: rows are the influencer's versions, columns the affected's -->
+<app-modal [(open)]="matrixOpen" title="جدول المواءمة" subtitle="كل إصدار فعّال لازم يتوافق مع إصدار واحد عالأقل من الطرف الثاني" width="720px">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th></th>
+          @for (a of matrixAffectedVersions(); track a.id) { <th><span class="code">{{ a.code }}</span></th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for (i of matrixInfluencerVersions(); track i.id) {
+          <tr>
+            <th><span class="code">{{ i.code }}</span></th>
+            @for (a of matrixAffectedVersions(); track a.id) {
+              <td><input type="checkbox" [checked]="cell(i.id, a.id)" (change)="toggleCell(i.id, a.id, $any($event.target).checked)" [attr.aria-label]="i.code + ' مع ' + a.code" /></td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <button type="button" class="btn btn--primary" [disabled]="saving()" (click)="saveMatrix()">حفظ</button>
+</app-modal>

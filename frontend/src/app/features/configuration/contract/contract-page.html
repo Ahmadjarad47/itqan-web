@@ -1,0 +1,126 @@
+<app-page-header
+  title="توقيع عقد: اختيار التهيئة وحجز المواد"
+  subtitle="اختر إصدارات المكوّنات المؤثرة، والنظام بيحدد المتوافق للمتأثرة. وقت التوقيع بتنحجز المواد من المخزون"
+  eyebrow="العقد"
+  icon="file"
+>
+  <a class="btn" [routerLink]="['/configuration', projectId]"><app-icon name="layers" [size]="17" /> عناصر المشروع</a>
+</app-page-header>
+
+<section class="card">
+  <div class="card__header">
+    <div>
+      <h2 class="card__title">١. إصدارات المكوّنات</h2>
+      <p class="card__subtitle">المؤثرة أولاً، والمتأثرة بتتحدد حسب اختيارك</p>
+    </div>
+  </div>
+  @if (components().length) {
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>المكوّن</th><th>الدور</th><th>الإصدار</th><th>الحالة</th></tr></thead>
+        <tbody>
+          @for (c of components(); track c.nodeId) {
+            <tr [class.late]="c.status === 'conflict' || c.status === 'invalid'">
+              <td><span class="code">{{ c.code }}</span> <strong>{{ c.name }}</strong></td>
+              <td>{{ c.influenceRole === 'influencer' ? 'مؤثر' : c.influenceRole === 'affected' ? 'متأثر' : '—' }}</td>
+              <td>
+                <select class="select input--sm" [disabled]="c.status === 'waiting'" (change)="pick(c, $any($event.target).value)">
+                  <option value="">{{ c.automatic ? 'تلقائي' : '— اختر —' }}</option>
+                  @for (v of c.versions; track v.id) {
+                    <option [value]="v.id" [disabled]="!v.available" [selected]="v.id === c.selectedVersionId && !c.automatic">
+                      {{ v.code }}{{ v.id === c.suggestedVersionId ? ' (المقترح)' : '' }}{{ v.description ? ' — ' + v.description : '' }}
+                    </option>
+                  }
+                </select>
+                @if (c.automatic && c.selectedVersionId) {
+                  <span class="badge badge--primary">{{ c.versions.find(v => v.id === c.selectedVersionId)?.code }}</span>
+                }
+              </td>
+              <td>
+                <span class="badge" [class.badge--primary]="c.status === 'selected'">{{ statusLabel(c) }}</span>
+                @if (c.status === 'conflict') {
+                  <div class="subtle">بسبب: @for (b of c.blockers; track b.id) { {{ b.code }}&nbsp; }</div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!loading()) {
+    <app-empty-state icon="layers" title="ما في مكوّنات متغيرة" text="صنّف مكوّنات كمتغيرة وأضف لها إصدارات أولاً، أو وقّع العقد مباشرة" />
+  }
+</section>
+
+@if (preview(); as p) {
+  @if (p.complete) {
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title">٢. المواد المطلوبة والمتاح</h2>
+          <p class="card__subtitle">المتاح = الرصيد − المحجوز لأوامر أخرى. النقص ما بيمنع العقد</p>
+        </div>
+      </div>
+      @if (p.requirements.length) {
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>البطاقة</th><th>المطلوب</th><th>الرصيد</th><th>المتاح</th><th>بينحجز</th><th>الناقص</th></tr></thead>
+            <tbody>
+              @for (r of p.requirements; track r.materialId) {
+                <tr [class.late]="r.missing > 0">
+                  <td><span class="code">{{ r.code }}</span> {{ r.name }}</td>
+                  <td class="num">{{ r.required | num }}</td>
+                  <td class="num">{{ r.stock | num }}</td>
+                  <td class="num">{{ r.available | num }}</td>
+                  <td class="num">{{ r.reservable | num }}</td>
+                  <td class="num">@if (r.missing > 0) { <strong>{{ r.missing | num }}</strong> } @else { — }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="subtle" style="padding: 12px 16px">ما في قطع مربوطة ببطاقات منتجات، فما في شي ينحجز.</p>
+      }
+      @if (p.unchecked.length) {
+        <p class="field__hint" style="padding: 0 16px">قطع بلا بطاقة (غير مفحوصة): @for (u of p.unchecked; track u.nodeId) { {{ u.code }}&nbsp; }</p>
+      }
+      @for (w of p.warnings; track w.materialId) {
+        <p class="field__hint" style="padding: 0 16px"><app-icon name="alert" [size]="13" /> {{ w.code }}: المتاح بعد الحجز {{ w.available | num }} تحت الحد الأدنى {{ w.minStock | num }}</p>
+      }
+    </section>
+  }
+
+  <section class="card">
+    <div class="card__header">
+      <div>
+        <h2 class="card__title">٣. الكمية والعقد</h2>
+        @if (shortageCount() > 0) {
+          <p class="card__subtitle">تنبيه: {{ shortageCount() }} بطاقة ما رح تنحجز بالكامل. بتقدر توقّع وتكمّل الحجز لاحقاً</p>
+        }
+      </div>
+    </div>
+    <div class="card__body row wrap" style="gap: 12px; align-items: end">
+      <label class="field" style="max-width: 120px">
+        <span class="field__label">الكمية (1–50)</span>
+        <input class="input" type="number" min="1" max="50" [value]="quantity()" (change)="setQuantity($any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span class="field__label">اسم الموديل (اختياري)</span>
+        <input class="input" [value]="modelName()" (input)="modelName.set($any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span class="field__label">رقم أو مرجع العقد</span>
+        <input class="input" [value]="contractRef()" (input)="contractRef.set($any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span class="field__label">تاريخ العقد</span>
+        <input class="input" type="date" [value]="contractDate()" (input)="contractDate.set($any($event.target).value)" />
+      </label>
+      <button type="button" class="btn btn--primary" [disabled]="!canSign()" (click)="sign()"><app-icon name="check" [size]="16" /> توقيع العقد وحجز المواد</button>
+    </div>
+    @if (!p.complete) {
+      <p class="field__hint" style="padding: 0 16px 12px">أكمل اختيار كل المكوّنات المتغيرة لتفعيل التوقيع.</p>
+    }
+  </section>
+}
