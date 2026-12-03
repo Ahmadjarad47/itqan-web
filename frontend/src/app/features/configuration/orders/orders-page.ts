@@ -12,7 +12,6 @@ import {
 import { ConfigurationGateway } from '@domain/ports/configuration.gateway';
 import { ArDatePipe, NumPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
-import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { Pager } from '@shared/ui/pager/pager';
@@ -22,7 +21,7 @@ type Tab = 'orders' | 'units';
 /** Spec 13: production orders (signed contracts) and the serial units they made ("products in production"). */
 @Component({
   selector: 'app-orders-page',
-  imports: [RouterLink, PageHeader, Icon, Modal, EmptyState, Pager, NumPipe, ArDatePipe],
+  imports: [RouterLink, PageHeader, Modal, EmptyState, Pager, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders-page.html',
 })
