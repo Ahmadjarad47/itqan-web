@@ -10,6 +10,28 @@ body {
   height: 100%;
 }
 
+/* Smooth scrolling everywhere: links to #anchors, "back to top", keyboard paging and scrollIntoView glide instead of jumping. */
+html,
+* {
+  scroll-behavior: smooth;
+}
+
+/* Firefox has no ::-webkit-scrollbar; Chrome would drop its styled scrollbar if these were set there too. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+/* Scrolling a panel to its end stops there instead of dragging the whole page along. */
+.nav,
+.dropdown__list,
+.modal,
+.table-wrap {
+  overscroll-behavior: contain;
+}
+
 body {
   font-family: var(--font);
   font-size: 14px;
@@ -71,6 +93,15 @@ img {
   border-radius: 10px;
   border: 2px solid transparent;
   background-clip: content-box;
+  transition: background-color 0.2s;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-subtle);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .ltr {
@@ -136,5 +167,6 @@ img {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
