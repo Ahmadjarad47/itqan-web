@@ -1,0 +1,113 @@
+@if (visible()) {
+  <div
+    #panel
+    class="ctx"
+    role="menu"
+    aria-label="قائمة الإجراءات"
+    animate.enter="ctx-enter"
+    [style.left.px]="position().x"
+    [style.top.px]="position().y"
+    (mousedown)="$event.preventDefault()"
+    (contextmenu)="$event.preventDefault(); $event.stopPropagation()"
+    (keydown)="onKey($event)"
+  >
+    <!-- quick row: navigation -->
+    <div class="ctx__quick">
+      <button type="button" class="ctx__tile" role="menuitem" title="رجوع (Alt+←)" (click)="back()">
+        <app-icon name="arrow-right" [size]="18" />
+        <span>رجوع</span>
+      </button>
+      <button type="button" class="ctx__tile" role="menuitem" title="تقدّم (Alt+→)" (click)="forward()">
+        <app-icon name="arrow-left" [size]="18" />
+        <span>تقدّم</span>
+      </button>
+      <button type="button" class="ctx__tile" role="menuitem" title="تحديث (Ctrl+R)" (click)="reload()">
+        <app-icon name="refresh" [size]="18" />
+        <span>تحديث</span>
+      </button>
+      <button type="button" class="ctx__tile" role="menuitem" title="لوحة التحكم" (click)="home()">
+        <app-icon name="home" [size]="18" />
+        <span>الرئيسية</span>
+      </button>
+    </div>
+
+    <!-- what is under the pointer -->
+    @if (ctx().editable) {
+      <div class="ctx__group">
+        <span class="ctx__label">الحقل</span>
+        <button type="button" class="ctx__item" role="menuitem" [disabled]="!ctx().selection" (click)="cut()">
+          <app-icon name="scissors" [size]="17" /><span>قص</span><kbd>Ctrl+X</kbd>
+        </button>
+        <button type="button" class="ctx__item" role="menuitem" [disabled]="!ctx().selection" (click)="copySelection()">
+          <app-icon name="copy" [size]="17" /><span>نسخ</span><kbd>Ctrl+C</kbd>
+        </button>
+        <button type="button" class="ctx__item" role="menuitem" (click)="paste()">
+          <app-icon name="paste" [size]="17" /><span>لصق</span><kbd>Ctrl+V</kbd>
+        </button>
+        <button type="button" class="ctx__item" role="menuitem" (click)="selectAll()">
+          <app-icon name="select-all" [size]="17" /><span>تحديد الكل</span><kbd>Ctrl+A</kbd>
+        </button>
+      </div>
+    } @else if (ctx().selection) {
+      <div class="ctx__group">
+        <span class="ctx__label">النص المحدد</span>
+        <button type="button" class="ctx__item ctx__item--accent" role="menuitem" (click)="copySelection()">
+          <app-icon name="copy" [size]="17" />
+          <span class="ctx__clip">نسخ «{{ ctx().selection }}»</span>
+          <kbd>Ctrl+C</kbd>
+        </button>
+      </div>
+    }
+
+    @if (ctx().link) {
+      <div class="ctx__group">
+        <span class="ctx__label">الرابط</span>
+        <button type="button" class="ctx__item" role="menuitem" (click)="openLinkInTab()">
+          <app-icon name="external" [size]="17" /><span>فتح في تبويب جديد</span>
+        </button>
+        <button type="button" class="ctx__item" role="menuitem" (click)="copyLink()">
+          <app-icon name="link" [size]="17" /><span>نسخ الرابط</span>
+        </button>
+      </div>
+    }
+
+    @if (ctx().cell) {
+      <div class="ctx__group">
+        <span class="ctx__label">الجدول</span>
+        <button type="button" class="ctx__item" role="menuitem" (click)="copyCell()">
+          <app-icon name="copy" [size]="17" /><span>نسخ قيمة الخلية</span>
+        </button>
+        <button type="button" class="ctx__item" role="menuitem" (click)="copyRow()">
+          <app-icon name="list" [size]="17" /><span>نسخ الصف كاملاً</span>
+        </button>
+        <button type="button" class="ctx__item" role="menuitem" (click)="copyTable()">
+          <app-icon name="table" [size]="17" /><span>نسخ الجدول إلى Excel</span>
+        </button>
+      </div>
+    }
+
+    <!-- page -->
+    <div class="ctx__group">
+      <span class="ctx__label">الصفحة</span>
+      <button type="button" class="ctx__item" role="menuitem" (click)="copyPageLink()">
+        <app-icon name="link" [size]="17" /><span>نسخ رابط الصفحة</span>
+      </button>
+      <button type="button" class="ctx__item" role="menuitem" (click)="print()">
+        <app-icon name="printer" [size]="17" /><span>طباعة</span><kbd>Ctrl+P</kbd>
+      </button>
+      <button type="button" class="ctx__item" role="menuitem" (click)="scrollTop()">
+        <app-icon name="arrow-up" [size]="17" /><span>العودة لأعلى الصفحة</span>
+      </button>
+      <button type="button" class="ctx__item" role="menuitem" (click)="toggleTheme()">
+        <app-icon [name]="session.theme() === 'light' ? 'moon' : 'sun'" [size]="17" />
+        <span>{{ session.theme() === 'light' ? 'الوضع الداكن' : 'الوضع الفاتح' }}</span>
+      </button>
+      <button type="button" class="ctx__item" role="menuitem" (click)="toggleFullscreen()">
+        <app-icon name="maximize" [size]="17" />
+        <span>{{ fullscreen() ? 'إنهاء ملء الشاشة' : 'ملء الشاشة' }}</span><kbd>F11</kbd>
+      </button>
+    </div>
+
+    <div class="ctx__foot"><kbd>Shift</kbd> + زر يمين لقائمة المتصفح</div>
+  </div>
+}
