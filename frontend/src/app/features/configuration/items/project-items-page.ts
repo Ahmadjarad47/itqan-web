@@ -4,6 +4,8 @@ import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
 import {
+  canBeAffected,
+  canInfluence,
   CRITERION_LABELS,
   EntityId,
   InfluenceRole,
@@ -21,7 +23,7 @@ import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 
-type Filter = 'all' | 'fixed' | 'variable' | 'influencer' | 'affected' | 'unclassified';
+type Filter = 'all' | 'fixed' | 'variable' | 'influencer' | 'affected' | 'both' | 'unclassified';
 
 /**
  * Spec 13: the project's components as a flat table with their classification (fixed or variable, influencer or affected), the versions of
@@ -50,6 +52,7 @@ export class ProjectItemsPage {
     { key: 'fixed', label: 'ثابت' },
     { key: 'influencer', label: 'مؤثر' },
     { key: 'affected', label: 'متأثر' },
+    { key: 'both', label: 'مؤثر ومتأثر' },
     { key: 'unclassified', label: 'غير مصنّف' },
   ];
 
@@ -63,9 +66,16 @@ export class ProjectItemsPage {
     const filter = this.filter();
     const term = this.search().trim().toLowerCase();
     return this.items().filter((item) => {
+      // "influencer" and "affected" also list the components that are both, since they act on that side too.
       const matches =
         filter === 'all' ||
-        (filter === 'unclassified' ? item.variability === null && item.influenceRole === null : item.variability === filter || item.influenceRole === filter);
+        (filter === 'unclassified'
+          ? item.variability === null && item.influenceRole === null
+          : filter === 'influencer'
+            ? canInfluence(item.influenceRole)
+            : filter === 'affected'
+              ? canBeAffected(item.influenceRole)
+              : item.variability === filter || item.influenceRole === filter);
       return matches && (!term || item.code.toLowerCase().includes(term) || item.name.toLowerCase().includes(term));
     });
   });
@@ -104,8 +114,9 @@ export class ProjectItemsPage {
   // ---------- relations
 
   protected readonly relationOpen = signal(false);
-  protected readonly influencers = computed(() => this.items().filter((i) => i.influenceRole === 'influencer'));
-  protected readonly affecteds = computed(() => this.items().filter((i) => i.influenceRole === 'affected'));
+  // A component that is both shows on each side; the one already picked on the other side is left out (a relation needs two components).
+  protected readonly influencers = computed(() => this.items().filter((i) => canInfluence(i.influenceRole) && i.nodeId !== this.newAffected()));
+  protected readonly affecteds = computed(() => this.items().filter((i) => canBeAffected(i.influenceRole) && i.nodeId !== this.newInfluencer()));
   protected readonly newInfluencer = signal<EntityId>('');
   protected readonly newAffected = signal<EntityId>('');
   protected readonly newDescription = signal('');

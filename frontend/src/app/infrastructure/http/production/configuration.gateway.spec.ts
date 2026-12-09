@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { canBeAffected, canInfluence } from '@domain/models';
 import { HttpConfigurationGateway } from './configuration.gateway';
 
 describe('Configuration gateway (spec 13)', () => {
@@ -23,6 +24,21 @@ describe('Configuration gateway (spec 13)', () => {
     expect(put.request.body).toMatchObject({ variability: 'variable', influenceRole: 'influencer', compatibility: [{ nodeId: 'n2', versionIds: ['v1'] }] });
     put.flush({});
     await done;
+  });
+
+  it('sends a component that is both influencer and affected as "both" (C4)', async () => {
+    const done = gateway.classify('n1', 2, { variability: 'fixed', criteria: [], note: '', influenceRole: 'both' });
+    const put = backend.expectOne('/api/v1/nodes/n1/classification');
+    expect(put.request.body).toMatchObject({ influenceRole: 'both' });
+    put.flush({});
+    await done;
+  });
+
+  it('lets a component that is both sit on either end of a relation (C4)', () => {
+    expect([canInfluence('both'), canBeAffected('both')]).toEqual([true, true]);
+    expect([canInfluence('influencer'), canBeAffected('influencer')]).toEqual([true, false]);
+    expect([canInfluence('affected'), canBeAffected('affected')]).toEqual([false, true]);
+    expect([canInfluence(null), canBeAffected(null)]).toEqual([false, false]);
   });
 
   it('sends the whole matrix of a relation under the relation version', async () => {

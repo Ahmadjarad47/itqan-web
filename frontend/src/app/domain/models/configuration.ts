@@ -2,12 +2,17 @@ import { EntityId, IsoDate } from './common';
 
 /** Spec 13: a component is fixed (one design) or variable (it has versions). */
 export type Variability = 'fixed' | 'variable';
-/** One role only: it drives the choice of others, or is driven by them. */
-export type InfluenceRole = 'influencer' | 'affected';
+/** It drives the choice of others, is driven by them, or both at once (C4): the camera is driven by the sensor and drives the mount. */
+export type InfluenceRole = 'influencer' | 'affected' | 'both';
 export type VariabilityCriterion = 'market-availability' | 'development' | 'manufacturability' | 'supply' | 'other';
 
 export const VARIABILITY_LABELS: Record<Variability, string> = { fixed: 'ثابت', variable: 'متغير' };
-export const ROLE_LABELS: Record<InfluenceRole, string> = { influencer: 'مؤثر', affected: 'متأثر' };
+export const ROLE_LABELS: Record<InfluenceRole, string> = { influencer: 'مؤثر', affected: 'متأثر', both: 'مؤثر ومتأثر' };
+
+/** C4: the component can be the influencer end of a relation. */
+export const canInfluence = (role: InfluenceRole | null): boolean => role === 'influencer' || role === 'both';
+/** C4: the component can be the affected end of a relation. */
+export const canBeAffected = (role: InfluenceRole | null): boolean => role === 'affected' || role === 'both';
 export const CRITERION_LABELS: Record<VariabilityCriterion, string> = {
   'market-availability': 'التوفر بالسوق',
   development: 'إمكانية التطوير وإضافة خصائص',

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastService } from '@core/feedback/toast.service';
-import { ConfigurationPreview, ConfigurationSelection, EntityId, ResolvedComponent } from '@domain/models';
+import { ConfigurationPreview, ConfigurationSelection, EntityId, ResolvedComponent, ROLE_LABELS } from '@domain/models';
 import { ConfigurationGateway } from '@domain/ports/configuration.gateway';
 import { todayIso } from '@domain/rules';
 import { NumPipe } from '@shared/pipes/format.pipes';
@@ -25,6 +25,7 @@ export class ContractPage {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly projectId: EntityId = inject(ActivatedRoute).snapshot.paramMap.get('projectId') ?? '';
+  protected readonly roleLabels = ROLE_LABELS;
 
   /** The versions the user picked, by component. The system's own picks are never sent: the server works them out again. */
   private readonly picks = signal<ReadonlyMap<EntityId, EntityId>>(new Map());

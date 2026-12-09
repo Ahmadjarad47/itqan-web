@@ -22,7 +22,7 @@
           @for (c of components(); track c.nodeId) {
             <tr [class.late]="c.status === 'conflict' || c.status === 'invalid'">
               <td><span class="code">{{ c.code }}</span> <strong>{{ c.name }}</strong></td>
-              <td>{{ c.influenceRole === 'influencer' ? 'مؤثر' : c.influenceRole === 'affected' ? 'متأثر' : '—' }}</td>
+              <td>{{ c.influenceRole ? roleLabels[c.influenceRole] : '—' }}</td>
               <td>
                 <select class="select input--sm" [disabled]="c.status === 'waiting'" (change)="pick(c, $any($event.target).value)">
                   <option value="">{{ c.automatic ? 'تلقائي' : '— اختر —' }}</option>

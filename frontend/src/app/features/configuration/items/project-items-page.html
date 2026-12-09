@@ -1,6 +1,6 @@
 <app-page-header
   title="عناصر المشروع: الإصدارات والمواءمة"
-  subtitle="صنّف كل مكوّن (ثابت أو متغير، مؤثر أو متأثر)، وأضف إصدارات للمتغير، واربط المؤثر بالمتأثر مع جدول المواءمة"
+  subtitle="صنّف كل مكوّن (ثابت أو متغير، مؤثر أو متأثر أو الاثنين)، وأضف إصدارات للمتغير، واربط المؤثر بالمتأثر مع جدول المواءمة"
   eyebrow="الإصدارات"
   icon="layers"
 >
@@ -97,7 +97,7 @@
       </table>
     </div>
   } @else {
-    <app-empty-state icon="git-merge" title="ما في علاقات بعد" text="صنّف مكوّناً كمؤثر وآخر كمتأثر ثم اربطهما" />
+    <app-empty-state icon="git-merge" title="ما في علاقات بعد" text="صنّف مكوّناً كمؤثر وآخر كمتأثر (أو مؤثر ومتأثر) ثم اربطهما" />
   }
 </section>
 
@@ -115,13 +115,14 @@
         </div>
       </div>
       <div class="field">
-        <span class="field__label">الدور (واحد فقط)</span>
+        <span class="field__label">الدور</span>
         <div class="segmented">
           <button type="button" [class.active]="role() === null" (click)="role.set(null)">بدون</button>
           <button type="button" [class.active]="role() === 'influencer'" (click)="role.set('influencer')">مؤثر</button>
           <button type="button" [class.active]="role() === 'affected'" (click)="role.set('affected')">متأثر</button>
+          <button type="button" [class.active]="role() === 'both'" (click)="role.set('both')">مؤثر ومتأثر</button>
         </div>
-        <span class="field__hint">ما بيتغيّر الدور وللمكوّن علاقات تأثير</span>
+        <span class="field__hint">«مؤثر ومتأثر»: بيتأثر بمكوّن وبيأثر على غيره بنفس الوقت. تغيير الدور مسموح طالما بيناسب علاقات المكوّن الحالية</span>
       </div>
       <div class="field">
         <span class="field__label">المعايير</span>
