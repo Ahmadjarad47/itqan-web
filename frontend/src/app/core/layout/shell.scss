@@ -182,9 +182,8 @@
 
 .content {
   padding: 28px;
-  max-width: 1560px;
   width: 100%;
-  margin: 0 auto;
+  min-width: 0;
 }
 
 // ---------- Menus ----------
