@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { BomStore } from '@application/state/bom.store';
 import { PurchaseStore } from '@application/state/purchase.store';
 import { NodeTaskCounts } from '@application/state/node-task-counts';
+import { BranchReports } from '@application/state/branch-reports';
 import { BomNode, EntityId } from '@domain/models';
 import { Icon } from '@shared/ui/icon/icon';
 
@@ -37,6 +38,16 @@ interface RouteAction {
       @if (taskCount(); as n) {
         <b class="count num">{{ n }}</b>
       }
+    </button>
+    @let building = reports.busy().has(node().id);
+    <button
+      type="button"
+      class="action"
+      [disabled]="building"
+      title="ملف Excel: ملخص الفرع، ورقة لكل فرع مباشر، المهام والمشتريات — ما أُنجز وما تبقّى"
+      (click)="reports.download(node().id)"
+    >
+      <app-icon name="download" [size]="15" /> <span>{{ building ? 'جارٍ تجهيز التقرير…' : 'تقرير Excel' }}</span>
     </button>
   `,
   styles: `
@@ -82,6 +93,10 @@ interface RouteAction {
         background: var(--primary-soft);
         color: var(--primary);
       }
+      &:disabled {
+        opacity: 0.65;
+        cursor: progress;
+      }
       &--disabled {
         color: var(--text-subtle);
         cursor: not-allowed;
@@ -107,6 +122,7 @@ export class NodeActions {
   private readonly bom = inject(BomStore);
   private readonly purchases = inject(PurchaseStore);
   private readonly openTasks = inject(NodeTaskCounts);
+  protected readonly reports = inject(BranchReports);
 
   readonly node = input.required<BomNode>();
   readonly variant = input<'menu' | 'strip'>('menu');

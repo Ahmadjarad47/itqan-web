@@ -9,6 +9,8 @@ import { LiveGateway } from '@domain/ports/live.gateway';
 import { HttpInventoryReportsGateway } from './http/inventory/inventory-reports.gateway';
 import { SignalRLiveGateway } from './live/signalr-live.gateway';
 import { HttpAttachmentGateway } from './http/files/attachment.gateway';
+import { HttpBranchReportGateway } from './http/bom/branch-report.gateway';
+import { BranchReportGateway } from '@domain/ports/branch-report.gateway';
 import { apiInterceptor } from './http/api.interceptor';
 import { HttpAuthGateway } from './http/http-auth.gateway';
 import { HttpDepartmentRepository } from './http/people/department.repository';
@@ -71,6 +73,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: InventoryReportsGateway, useExisting: HttpInventoryReportsGateway },
     { provide: OverviewGateway, useExisting: HttpOverviewGateway },
     { provide: AttachmentGateway, useExisting: HttpAttachmentGateway },
+    { provide: BranchReportGateway, useExisting: HttpBranchReportGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },
     { provide: BomNodeRepository, useExisting: HttpBomNodeRepository },
