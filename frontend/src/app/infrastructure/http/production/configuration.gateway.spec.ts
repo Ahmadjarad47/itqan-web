@@ -84,3 +84,44 @@ describe('Configuration gateway (spec 13)', () => {
     expect((await done).total).toBe(0);
   });
 });
+
+describe('Configuration gateway, current version (part 19)', () => {
+  let backend: HttpTestingController;
+  let gateway: HttpConfigurationGateway;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    backend = TestBed.inject(HttpTestingController);
+    gateway = TestBed.inject(HttpConfigurationGateway);
+  });
+
+  afterEach(() => backend.verify());
+
+  it('sets the current version with the component version as the ETag', async () => {
+    const done = gateway.setCurrentVersion('n1', 4, 'v2');
+    const put = backend.expectOne('/api/v1/nodes/n1/current-version');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.headers.get('If-Match')).toBe('"4"');
+    expect(put.request.body).toEqual({ versionId: 'v2' });
+    put.flush({ id: 'n1' });
+    await done;
+  });
+
+  it('reads which version is current, and treats an answer without the flag as not current', async () => {
+    const done = gateway.versions('n1');
+    backend.expectOne('/api/v1/nodes/n1/versions').flush([
+      { id: 'v1', nodeId: 'n1', number: 1, code: 'A_v1', description: '', materialId: null, retired: false, used: false, current: true, version: 1 },
+      { id: 'v2', nodeId: 'n1', number: 2, code: 'A_v2', description: '', materialId: null, retired: false, used: false, version: 1 },
+    ]);
+    expect((await done).map((v) => v.current)).toEqual([true, false]);
+  });
+
+  it('reads the current version code of each item', async () => {
+    const done = gateway.items('p1');
+    backend.expectOne('/api/v1/projects/p1/items').flush([
+      { nodeId: 'n1', code: 'A', name: 'a', level: 1, variability: 'variable', influenceRole: null, criteria: [], versions: ['A_v1', 'A_v2'], currentVersion: 'A_v2', impactCount: 0, version: 1 },
+      { nodeId: 'n2', code: 'B', name: 'b', level: 1, variability: 'fixed', influenceRole: null, criteria: [], versions: [], impactCount: 0, version: 1 },
+    ]);
+    expect((await done).map((i) => i.currentVersion)).toEqual(['A_v2', null]);
+  });
+});

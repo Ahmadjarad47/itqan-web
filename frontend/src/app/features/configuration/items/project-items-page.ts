@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ProjectStore } from '@application/state/project.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
@@ -40,9 +41,12 @@ type Filter = 'all' | 'fixed' | 'variable' | 'influencer' | 'affected' | 'both' 
 export class ProjectItemsPage {
   private readonly gateway = inject(ConfigurationGateway);
   private readonly toast = inject(ToastService);
+  private readonly projects = inject(ProjectStore);
   private readonly confirm = inject(ConfirmService);
   protected readonly projectId: EntityId = inject(ActivatedRoute).snapshot.paramMap.get('projectId') ?? '';
 
+  /** Part 19 (T9): contracts are signed on production copies only. */
+  protected readonly project = computed(() => this.projects.find(this.projectId));
   protected readonly variabilityLabels = VARIABILITY_LABELS;
   protected readonly roleLabels = ROLE_LABELS;
   protected readonly criterionLabels = CRITERION_LABELS;

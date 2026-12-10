@@ -40,7 +40,9 @@ import { ProductVisual } from '@shared/ui/product-visual/product-visual';
 import { ProgressBar, ProgressRing } from '@shared/ui/progress/progress';
 import { AddComponentDialog } from '../shared/add-component-dialog';
 import { DecisionBadge } from '../shared/decision-badge';
+import { VersionsBadge } from '../shared/versions-badge';
 import { FolderBrowser } from './files/folder-browser';
+import { NodeVersionsCard } from './node-versions-card';
 
 @Component({
   selector: 'app-item-detail-page',
@@ -52,6 +54,8 @@ import { FolderBrowser } from './files/folder-browser';
     ProgressRing,
     ProgressBar,
     DecisionBadge,
+    VersionsBadge,
+    NodeVersionsCard,
     FolderBrowser,
     EmptyState,
     AddComponentDialog,
@@ -109,6 +113,7 @@ export class ItemDetailPage {
   });
   protected readonly missing = computed(() => missingRequiredFields(this.customFields(), this.node()?.customFields));
   protected readonly project = computed(() => this.projects.find(this.projectId()));
+  protected readonly listLink = computed(() => (this.project()?.kind === 'production' ? '/production-projects' : '/projects'));
   protected readonly path = computed(() => this.bom.tree().path(this.nodeId()));
   protected readonly level = computed(() => Math.max(0, this.path().length - 1));
   protected readonly levelTitle = computed(() => levelTitle(this.level()));

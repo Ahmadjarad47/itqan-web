@@ -1,5 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
-import { EntityId, Project } from '@domain/models';
+import { EntityId, ProductionCopyDraft, ProductionCopyPreview, ProductionCopyResult, Project } from '@domain/models';
 import { ProjectCardFilter, ProjectCardPage } from '@domain/ports/project-cards';
 import { ProjectDraft, ProjectRepository } from '@domain/ports/repositories';
 import { RemoteEntityStore } from './entity-store';
@@ -18,6 +18,18 @@ export class ProjectStore extends RemoteEntityStore<Project, ProjectDraft> {
   /** One page of cards with the figures the server computes from each product tree. */
   cards(filter: ProjectCardFilter, page: number, pageSize: number): Promise<ProjectCardPage> {
     return (this.repository as ProjectRepository).cards(filter, page, pageSize);
+  }
+
+  /** Part 19: what sending the template to production would copy, and which codes are taken. Saves nothing. */
+  previewProductionCopy(templateId: EntityId, code: string): Promise<ProductionCopyPreview> {
+    return (this.repository as ProjectRepository).previewProductionCopy(templateId, code);
+  }
+
+  /** Part 19: copies a template into a new production project and brings the copy in, so its page can open at once. */
+  async createProductionCopy(templateId: EntityId, draft: ProductionCopyDraft): Promise<ProductionCopyResult> {
+    const result = await (this.repository as ProjectRepository).createProductionCopy(templateId, draft);
+    await this.ensure(result.id);
+    return result;
   }
 
   /** The server also creates the project's level 0 node; its id comes back as `rootNodeId`. */

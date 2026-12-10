@@ -5,11 +5,12 @@ import { BomNode, DISCIPLINES, EntityId } from '@domain/models';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { NodeActions } from '../shared/node-actions';
+import { VersionsBadge } from '../shared/versions-badge';
 
 /** One node of the BOM diagram; renders its own subtree recursively. */
 @Component({
   selector: 'app-bom-diagram-node',
-  imports: [Icon, MoneyPipe, NumPipe, NodeActions, BomDiagramNode],
+  imports: [Icon, MoneyPipe, NumPipe, NodeActions, BomDiagramNode, VersionsBadge],
   host: { '(document:click)': 'closeOnOutsideClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './bom-diagram-node.html',

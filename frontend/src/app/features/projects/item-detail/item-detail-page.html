@@ -1,6 +1,6 @@
 @if (node(); as item) {
   <nav class="crumbs" aria-label="مسار التنقل">
-    <a routerLink="/projects"><app-icon name="home" [size]="15" /> المشاريع</a>
+    <a [routerLink]="listLink()"><app-icon name="home" [size]="15" /> {{ project()?.kind === 'production' ? 'قيد الإنتاج' : 'المشاريع' }}</a>
     @for (crumb of path(); track crumb.id; let i = $index; let last = $last) {
       <app-icon name="chevron-left" [size]="14" />
       @if (last) {
@@ -27,6 +27,7 @@
         <span class="level-pill">LEVEL {{ level() }} · {{ levelTitle() }}</span>
         <span class="code">{{ item.code }}</span>
         <app-decision-badge [decision]="item.decision" />
+        <app-versions-badge [variability]="item.variability" [count]="item.activeVersionCount" [current]="item.currentVersionCode" />
       </div>
       <h1>{{ item.name }}</h1>
       <p class="muted">{{ project()?.name }} · {{ project()?.customer }}</p>
@@ -303,6 +304,8 @@
         </div>
       </section>
       </fieldset>
+
+      <app-node-versions-card [node]="item" [projectId]="projectId()" />
     </div>
 
     <aside class="stack side">
@@ -341,6 +344,7 @@
                 <small><span class="ltr">{{ child.code }}</span> · × {{ child.quantity | num }}</small>
               </span>
               <app-decision-badge [decision]="child.decision" />
+              <app-versions-badge [variability]="child.variability" [count]="child.activeVersionCount" [current]="child.currentVersionCode" />
             </a>
           } @empty {
             <app-empty-state icon="layers" title="مكون في أدنى مستوى" text="عادةً مادة خام أو منتج غير معالج." />
@@ -353,6 +357,6 @@
   <app-add-component-dialog [(open)]="adding" [parentId]="item.id" />
 } @else {
   <app-empty-state icon="box" title="المكون غير موجود" text="ربما تم حذف المكون.">
-    <a class="btn btn--primary btn--sm" routerLink="/projects">العودة إلى المشاريع</a>
+    <a class="btn btn--primary btn--sm" [routerLink]="listLink()">العودة إلى المشاريع</a>
   </app-empty-state>
 }

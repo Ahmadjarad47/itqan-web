@@ -32,6 +32,8 @@ export abstract class ConfigurationGateway {
   ): Promise<NodeVersion>;
   abstract updateVersion(version: NodeVersion, description: string, materialId: EntityId | null, retired: boolean): Promise<NodeVersion>;
   abstract removeVersion(version: NodeVersion): Promise<void>;
+  /** Part 19 (K1): the component's current version, one of its active versions. The component's version is the ETag. */
+  abstract setCurrentVersion(nodeId: EntityId, nodeVersion: number, versionId: EntityId): Promise<void>;
 
   abstract impacts(projectId: EntityId): Promise<NodeImpact[]>;
   abstract addImpact(

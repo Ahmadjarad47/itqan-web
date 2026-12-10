@@ -21,6 +21,7 @@ export const NAVIGATION: readonly NavGroup[] = [
     title: 'الهندسة والتخطيط',
     items: [
       { label: 'المشاريع وشجرة المنتج', icon: 'tree', link: '/projects', permission: 'projects.view' },
+      { label: 'قيد الإنتاج', icon: 'factory', link: '/production-projects', permission: 'projects.view' },
       { label: 'التكلفة التراكمية', icon: 'coins', link: '/costing', permission: 'costing.view' },
     ],
   },

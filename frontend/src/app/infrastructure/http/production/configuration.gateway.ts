@@ -38,8 +38,9 @@ type OrderDto = Partial<ProductionOrder> & { id: string; version: number };
 export class HttpConfigurationGateway extends ConfigurationGateway {
   private readonly http = inject(HttpClient);
 
-  items(projectId: EntityId): Promise<ProjectItem[]> {
-    return firstValueFrom(this.http.get<ProjectItem[]>(`${API_BASE}/projects/${projectId}/items`));
+  async items(projectId: EntityId): Promise<ProjectItem[]> {
+    const items = await firstValueFrom(this.http.get<(Omit<ProjectItem, 'currentVersion'> & { currentVersion?: string | null })[]>(`${API_BASE}/projects/${projectId}/items`));
+    return items.map((item) => ({ ...item, currentVersion: item.currentVersion ?? null }));
   }
 
   async classify(nodeId: EntityId, nodeVersion: number, draft: ClassificationDraft): Promise<void> {
@@ -58,8 +59,9 @@ export class HttpConfigurationGateway extends ConfigurationGateway {
     );
   }
 
-  versions(nodeId: EntityId): Promise<NodeVersion[]> {
-    return firstValueFrom(this.http.get<NodeVersion[]>(`${API_BASE}/nodes/${nodeId}/versions`));
+  async versions(nodeId: EntityId): Promise<NodeVersion[]> {
+    const versions = await firstValueFrom(this.http.get<(Omit<NodeVersion, 'current'> & { current?: boolean })[]>(`${API_BASE}/nodes/${nodeId}/versions`));
+    return versions.map((version) => ({ ...version, current: version.current ?? false }));
   }
 
   addVersion(nodeId: EntityId, description: string, materialId: EntityId | null, compatibility: readonly RelatedCompatibility[]): Promise<NodeVersion> {
@@ -74,6 +76,10 @@ export class HttpConfigurationGateway extends ConfigurationGateway {
 
   async removeVersion(version: NodeVersion): Promise<void> {
     await firstValueFrom(this.http.delete(`${API_BASE}/versions/${version.id}`, { headers: ifMatch(version.version) }));
+  }
+
+  async setCurrentVersion(nodeId: EntityId, nodeVersion: number, versionId: EntityId): Promise<void> {
+    await firstValueFrom(this.http.put(`${API_BASE}/nodes/${nodeId}/current-version`, { versionId }, { headers: ifMatch(nodeVersion) }));
   }
 
   impacts(projectId: EntityId): Promise<NodeImpact[]> {

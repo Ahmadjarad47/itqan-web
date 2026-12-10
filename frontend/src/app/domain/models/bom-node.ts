@@ -2,6 +2,7 @@ import { HasCustomFields } from './custom-field';
 import { Attachment } from './attachment';
 import { Entity, EntityId, IsoDate, Unit } from './common';
 import { Discipline } from './discipline';
+import type { Variability } from './configuration';
 
 export type SourcingDecision = 'make' | 'buy';
 
@@ -44,6 +45,13 @@ export interface BomNode extends Entity, HasCustomFields {
   readonly attachments: readonly Attachment[];
   readonly materials: readonly MaterialAssignment[];
   readonly createdAt: IsoDate;
+  /** Spec 13 classification: null while unclassified. Part 19 carries it on the tree and on the component. */
+  readonly variability?: Variability | null;
+  /** Versions that are not retired. */
+  readonly activeVersionCount?: number;
+  /** The component's current version (variable components only). */
+  readonly currentVersionId?: EntityId | null;
+  readonly currentVersionCode?: string | null;
 }
 
 export const LEVEL_TITLES = ['المنتج النهائي', 'المكونات الرئيسية', 'المكونات الفرعية'] as const;

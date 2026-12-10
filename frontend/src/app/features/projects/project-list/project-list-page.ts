@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
 import { BomStore } from '@application/state/bom.store';
 import { PagedQuery } from '@application/state/paged-query';
@@ -12,7 +12,7 @@ import { HierarchyChart } from '../hierarchy/hierarchy-chart';
 import { ProjectSetupUseCase } from '@application/use-cases/project-setup.use-case';
 import { CanDirective } from '@core/auth/can.directive';
 import { ToastService } from '@core/feedback/toast.service';
-import { Discipline, DISCIPLINES, DISCIPLINE_KEYS, EntityId, PROJECT_STATUS_LABELS } from '@domain/models';
+import { Discipline, DISCIPLINES, DISCIPLINE_KEYS, EntityId, PROJECT_STATUS_LABELS, ProjectKind } from '@domain/models';
 import { ProjectCard, ProjectCardCounts, ProjectCardFilter } from '@domain/ports/project-cards';
 import { addDays, todayIso } from '@domain/rules';
 import { ArDatePipe, MoneyPipe } from '@shared/pipes/format.pipes';
@@ -43,6 +43,10 @@ export class ProjectListPage {
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly programs = inject(ProgramStore);
 
+  /** Part 19: `/projects` lists templates, `/production-projects` (route data `kind`) the production copies. */
+  protected readonly kind: ProjectKind = inject(ActivatedRoute).snapshot.data['kind'] === 'production' ? 'production' : 'template';
+  protected readonly production = this.kind === 'production';
+
   private readonly auth = inject(AuthorizationService);
   protected readonly canManage = computed(() => this.auth.can('projects.manage'));
   protected readonly statusLabels = PROJECT_STATUS_LABELS;
@@ -67,7 +71,7 @@ export class ProjectListPage {
   });
 
   /** One page of cards by code. Each card's cost and progress come from the server, which reads its whole tree. */
-  protected readonly list = new PagedQuery<ProjectCardFilter, ProjectCard>({ program: '' }, 12, async (filter, page, size) => {
+  protected readonly list = new PagedQuery<ProjectCardFilter, ProjectCard>({ program: '', kind: this.kind }, 12, async (filter, page, size) => {
     const result = await this.projects.cards(filter, page, size);
     this.counts.set(result.counts);
     return result;

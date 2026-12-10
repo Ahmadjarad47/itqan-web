@@ -19,6 +19,7 @@
       <span class="lvl num">L{{ level() }}</span>
       <span class="code">{{ item.code }}</span>
       <span class="spacer"></span>
+      <app-versions-badge [ball]="true" [variability]="item.variability" [count]="item.activeVersionCount" [current]="item.currentVersionCode" />
       <span class="icon" [title]="discipline()"><app-icon [name]="icon()" [size]="14" /></span>
     </div>
     <strong class="card__name">{{ item.name }}</strong>

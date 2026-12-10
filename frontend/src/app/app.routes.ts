@@ -35,6 +35,14 @@ export const routes: Routes = [
         loadChildren: () => import('@features/projects/projects.routes'),
       },
       {
+        path: 'production-projects',
+        title: 'قيد الإنتاج',
+        canActivate: [requirePermission('projects.view')],
+        data: { kind: 'production' },
+        resolve: { data: needs('projects', 'programs') },
+        loadComponent: () => import('@features/projects/project-list/project-list-page').then((m) => m.ProjectListPage),
+      },
+      {
         path: 'costing',
         title: 'التكلفة التراكمية',
         canActivate: [requirePermission('costing.view')],

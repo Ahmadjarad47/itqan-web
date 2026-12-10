@@ -23,6 +23,9 @@ import {
   MaterialAssignment,
   McdmMatrix,
   Program,
+  ProductionCopyDraft,
+  ProductionCopyPreview,
+  ProductionCopyResult,
   Project,
   ProjectModel,
   PurchaseRequest,
@@ -76,6 +79,10 @@ export type ProjectDraft = Pick<Project, 'code' | 'name' | 'customer' | 'program
 export abstract class ProjectRepository extends RemoteRepository<Project, ProjectDraft> {
   /** One page of project cards by code, with their tree's figures and the counts per program. */
   abstract cards(filter: ProjectCardFilter, page: number, pageSize: number): Promise<ProjectCardPage>;
+  /** Part 19: dry run of sending a template to production. Saves nothing. */
+  abstract previewProductionCopy(templateId: EntityId, code: string): Promise<ProductionCopyPreview>;
+  /** Part 19: copies the whole template into a new production project. */
+  abstract createProductionCopy(templateId: EntityId, draft: ProductionCopyDraft): Promise<ProductionCopyResult>;
 }
 export interface BomNodeDraft {
   readonly parentId: EntityId;

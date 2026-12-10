@@ -31,6 +31,8 @@ export interface NodeVersion {
   readonly materialId: EntityId | null;
   readonly retired: boolean;
   readonly used: boolean;
+  /** Part 19 (K1): the component's current version; exactly one on a variable component. */
+  readonly current: boolean;
   readonly version: number;
 }
 
@@ -44,6 +46,8 @@ export interface ProjectItem {
   readonly influenceRole: InfluenceRole | null;
   readonly criteria: readonly VariabilityCriterion[];
   readonly versions: readonly string[];
+  /** Part 19: the code of the current version (one of `versions`), or null. */
+  readonly currentVersion: string | null;
   readonly impactCount: number;
   readonly version: number;
 }

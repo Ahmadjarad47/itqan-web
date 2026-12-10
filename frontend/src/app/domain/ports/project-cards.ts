@@ -1,8 +1,10 @@
-import { Discipline, EntityId, IsoDate, ProjectStatus } from '../models';
+import { Discipline, EntityId, IsoDate, ProjectKind, ProjectStatus } from '../models';
 
 /** Which projects the cards show: '' all of them, 'none' those under no program, else one program. */
 export interface ProjectCardFilter {
   readonly program: EntityId | 'none' | '';
+  /** Templates (the default) or production copies. */
+  readonly kind?: ProjectKind;
 }
 
 /** One project card with the figures of its product tree, computed by the server. */
@@ -14,6 +16,9 @@ export interface ProjectCard {
   readonly programId: EntityId | null;
   readonly status: ProjectStatus;
   readonly dueDate: IsoDate;
+  /** Part 19: set on production copies. */
+  readonly sourceCode?: string | null;
+  readonly copyNumber?: number | null;
   readonly productionQuantity: number;
   readonly rootNodeId: EntityId | null;
   readonly levels: number;

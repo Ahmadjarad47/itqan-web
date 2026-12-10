@@ -53,11 +53,15 @@ export abstract class HttpRepository<T extends Entity, TDto, TDraft = Omit<T, 'i
   }
 
   async getAll(): Promise<T[]> {
-    const first = await this.page(1);
-    const resource = this.path.slice(1);
+    return this.readAll(this.listQuery(), this.path.slice(1));
+  }
+
+  /** Reads one list (all its pages up to the limit) under the given query string; `resource` names it in the coverage report. */
+  protected async readAll(query: string, resource: string): Promise<T[]> {
+    const first = await this.page(1, query);
     const items = Array.isArray(first)
       ? first
-      : await readPages(this.coverage, resource, MAX_PAGES_FOR[resource] ?? MAX_PAGES, async (n) => (n === 1 ? first : ((await this.page(n)) as PagedDto<TDto>)));
+      : await readPages(this.coverage, resource, MAX_PAGES_FOR[this.path.slice(1)] ?? MAX_PAGES, async (n) => (n === 1 ? first : ((await this.page(n, query)) as PagedDto<TDto>)));
     return items.map((dto) => this.fromDto(dto));
   }
 
@@ -83,8 +87,7 @@ export abstract class HttpRepository<T extends Entity, TDto, TDraft = Omit<T, 'i
     return this.fromDto(await firstValueFrom(this.http.get<TDto>(this.url(`/${id}`))));
   }
 
-  private async page(page: number): Promise<TDto[] | PagedDto<TDto>> {
-    const query = this.listQuery();
+  private async page(page: number, query: string): Promise<TDto[] | PagedDto<TDto>> {
     const separator = query ? '&' : '';
     const response = await firstValueFrom(this.http.get<TDto[] | PagedDto<TDto> | { page: PagedDto<TDto> }>(this.url(`?${query}${separator}page=${page}&pageSize=200`)));
     // Some lists carry counters next to the page: { counts, page: { items, ... } }.

@@ -14,6 +14,8 @@ import { ProductVisual } from '@shared/ui/product-visual/product-visual';
 import { ProgressBar, ProgressRing } from '@shared/ui/progress/progress';
 import { AddComponentDialog } from '../shared/add-component-dialog';
 import { DecisionBadge } from '../shared/decision-badge';
+import { ProductionCopyDialog } from '../shared/production-copy-dialog';
+import { VersionsBadge } from '../shared/versions-badge';
 import { BomDiagram } from '../bom-diagram/bom-diagram';
 import { NodeActions } from '../shared/node-actions';
 import { ProjectModelsPanel } from '../hierarchy/project-models-panel';
@@ -31,6 +33,8 @@ const CLICK_DELAY_MS = 230;
     ProgressBar,
     ProgressRing,
     DecisionBadge,
+    VersionsBadge,
+    ProductionCopyDialog,
     EmptyState,
     AddComponentDialog,
     BomDiagram,
@@ -60,11 +64,14 @@ export class BomExplorerPage {
   protected readonly view = signal<'diagram' | 'cards'>('diagram');
   protected readonly adding = signal(false);
   protected readonly filter = signal('');
+  protected readonly copying = signal(false);
   protected readonly tasksOpen = signal(false);
   protected readonly tasksNodeId = signal<EntityId | null>(null);
   private clickTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly project = computed(() => this.projects.find(this.projectId()));
+  /** Part 19: where the list of this project's kind lives. */
+  protected readonly listLink = computed(() => (this.project()?.kind === 'production' ? '/production-projects' : '/projects'));
   protected readonly currentId = computed(() => this.node() ?? this.project()?.rootNodeId ?? '');
   /** Undefined when `?node=` points outside the project in the route. */
   protected readonly current = computed(() => {
@@ -133,7 +140,7 @@ export class BomExplorerPage {
   protected goUp(): void {
     const parent = this.current()?.parentId;
     if (parent) this.drill(parent);
-    else void this.router.navigate(['/projects']);
+    else void this.router.navigate([this.listLink()]);
   }
 
   protected showTasks(nodeId: EntityId): void {

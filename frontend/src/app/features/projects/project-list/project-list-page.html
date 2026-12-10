@@ -1,11 +1,13 @@
 <app-page-header
-  title="المشاريع وشجرة المنتج"
-  subtitle="اختر المنتج النهائي (المستوى 0) وحدد عدد الوحدات المراد إنتاجها، ثم انقر للتعمق في مكوناته"
-  eyebrow="نمذجة شجرة المنتج المرئية — Visual BOM"
-  icon="tree"
+  [title]="production ? 'قيد الإنتاج' : 'المشاريع وشجرة المنتج'"
+  [subtitle]="production ? 'نسخ الإنتاج المأخوذة من القوالب: كل نسخة مستقلة عن قالبها، وفيها يُختار الإصدار الحالي لكل مكوّن' : 'اختر المنتج النهائي (المستوى 0) وحدد عدد الوحدات المراد إنتاجها، ثم انقر للتعمق في مكوناته'"
+  [eyebrow]="production ? 'نسخ الإنتاج' : 'نمذجة شجرة المنتج المرئية — Visual BOM'"
+  [icon]="production ? 'factory' : 'tree'"
 >
-  <button *appCan="'projects.manage'" type="button" class="btn" (click)="openProgram()"><app-icon name="layers" [size]="17" /> برنامج جديد</button>
-  <button *appCan="'projects.manage'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> مشروع جديد</button>
+  @if (!production) {
+    <button *appCan="'projects.manage'" type="button" class="btn" (click)="openProgram()"><app-icon name="layers" [size]="17" /> برنامج جديد</button>
+    <button *appCan="'projects.manage'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> مشروع جديد</button>
+  }
 </app-page-header>
 
 <div class="list-bar">
@@ -59,6 +61,11 @@
           @if (card.program; as prog) {
             <span class="badge badge--primary" [title]="prog.name">برنامج <span class="ltr">{{ prog.code }}</span></span>
           }
+          @if (production) {
+            <span class="badge badge--accent" title="القالب الذي أُخذت منه النسخة ورقمها">
+              القالب <span class="ltr">{{ card.project.sourceCode ?? '—' }}</span> · نسخة <span class="num">#{{ card.project.copyNumber ?? '—' }}</span>
+            </span>
+          }
         </div>
         <h2>{{ card.project.name }}</h2>
         <p class="muted">{{ card.project.customer }}</p>
@@ -103,7 +110,7 @@
     </article>
   } @empty {
     @if (list.answered()) {
-      <p class="subtle">لا توجد مشاريع ضمن هذا البرنامج بعد.</p>
+      <p class="subtle">{{ production ? 'لا توجد نسخ إنتاج بعد: افتح قالباً واضغط «إرسال للإنتاج».' : 'لا توجد مشاريع ضمن هذا البرنامج بعد.' }}</p>
     } @else {
       <p class="subtle" role="status">جارٍ تحميل المشاريع…</p>
     }

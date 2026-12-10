@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BomNode, CustomFieldValue, Discipline, EntityId, MaterialAssignment, SourcingDecision, Unit } from '@domain/models';
+import { BomNode, CustomFieldValue, Discipline, EntityId, MaterialAssignment, SourcingDecision, Unit, Variability } from '@domain/models';
 import { BomNodeDraft, BomNodeRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api-error';
@@ -25,6 +25,10 @@ interface NodeDto {
   imageId?: string | null;
   customFields?: Record<string, CustomFieldValue> | null;
   createdAt?: string;
+  variability?: Variability | null;
+  activeVersionCount?: number;
+  currentVersionId?: string | null;
+  currentVersionCode?: string | null;
   version: number;
 }
 
@@ -59,6 +63,10 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
       materials: (dto.materials ?? []).map((m): MaterialAssignment => ({ materialId: m.materialId, quantity: m.quantity })),
       customFields: dto.customFields ?? {},
       createdAt: (dto.createdAt ?? '').slice(0, 10),
+      variability: dto.variability ?? null,
+      activeVersionCount: dto.activeVersionCount ?? 0,
+      currentVersionId: dto.currentVersionId ?? null,
+      currentVersionCode: dto.currentVersionCode ?? null,
       version: dto.version,
     };
   }
