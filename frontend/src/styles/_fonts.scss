@@ -1,0 +1,18 @@
+// ITF Qomra Arabic, served from public/fonts/qomra (no third-party request). 600 (semi-bold) uses the bold file.
+$qomra-weights: (
+  300: 'light',
+  400: 'regular',
+  500: 'medium',
+  700: 'bold',
+  900: 'black',
+);
+
+@each $weight, $file in $qomra-weights {
+  @font-face {
+    font-family: 'ITF Qomra Arabic';
+    font-style: normal;
+    font-weight: $weight;
+    font-display: swap;
+    src: url('/fonts/qomra/qomra-#{$file}.ttf') format('truetype');
+  }
+}
