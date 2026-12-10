@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { Attachment, AttachmentKind, ATTACHMENT_RULES, fileExtension } from '@domain/models';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { Attachment, AttachmentKind, fileExtension } from '@domain/models';
 import { nowIso } from '@domain/rules';
+import { FileTypeStore } from '@application/state/file-type.store';
 import { Icon } from '../icon/icon';
 
 export interface RejectedFile {
@@ -87,9 +88,14 @@ export class FileDrop {
   readonly added = output<Attachment[]>();
   readonly rejected = output<RejectedFile[]>();
 
+  private readonly fileTypes = inject(FileTypeStore);
   protected readonly dragging = signal(false);
-  protected readonly extensions = computed(() => ATTACHMENT_RULES[this.kind()].extensions);
+  protected readonly extensions = computed(() => this.fileTypes.extensionsFor(this.kind()));
   protected readonly accept = computed(() => this.extensions().map((ext) => `.${ext}`).join(','));
+
+  constructor() {
+    void this.fileTypes.load();
+  }
 
   protected onDragOver(event: DragEvent): void {
     event.preventDefault();

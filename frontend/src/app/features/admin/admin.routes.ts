@@ -32,4 +32,10 @@ export default [
     canActivate: [requirePermission('admin.fields')],
     loadComponent: () => import('./custom-fields/custom-fields-page').then((m) => m.CustomFieldsPage),
   },
+  {
+    path: 'file-types',
+    title: 'أنواع الملفات',
+    canActivate: [requirePermission('admin.fields')],
+    loadComponent: () => import('./file-types/file-types-page').then((m) => m.FileTypesPage),
+  },
 ] satisfies Routes;

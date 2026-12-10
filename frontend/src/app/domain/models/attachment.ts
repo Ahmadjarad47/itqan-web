@@ -35,3 +35,19 @@ export function fileExtension(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
 }
+
+/** The allowed extensions of one attachment kind, as an administrator set them. */
+export interface FileTypeRule {
+  readonly kind: AttachmentKind;
+  readonly label: string;
+  readonly extensions: readonly string[];
+  /** Server version, sent as If-Match when the list is saved. */
+  readonly version: number;
+}
+
+export const EXTENSION_PATTERN = /^[a-z0-9]{1,15}$/;
+
+/** An extension as the server stores it: trimmed, lower case, without a leading dot. */
+export function normalizeExtension(raw: string): string {
+  return raw.trim().toLowerCase().replace(/^\.+/, '');
+}

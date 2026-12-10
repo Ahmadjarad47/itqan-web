@@ -1,0 +1,61 @@
+<app-page-header
+  title="أنواع الملفات"
+  subtitle="الصيغ المسموح برفعها لكل نوع مرفق؛ تتبعها صناديق الرفع في كل الشاشات فور الحفظ"
+  eyebrow="إدارة النظام"
+  icon="file"
+/>
+
+<p class="intro">
+  أضف امتداد الملف دون نقطة (مثل <span class="ltr">sldasm</span>) ثم اضغط Enter أو الفاصلة. الملفات المرفوعة سابقاً تبقى كما هي حتى لو أُزيل امتدادها.
+</p>
+
+@if (loadFailed()) {
+  <section class="card"><div class="state">تعذّر تحميل القوائم. <button type="button" class="btn btn--ghost btn--sm" (click)="load()">إعادة المحاولة</button></div></section>
+} @else if (loading() && !cards().length) {
+  <section class="card"><div class="state">جارٍ التحميل…</div></section>
+}
+
+<div class="grid">
+  @for (card of cards(); track card.rule.kind) {
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title">{{ card.rule.label }}</h2>
+          <p class="card__subtitle">{{ card.extensions.length }} امتداد</p>
+        </div>
+      </div>
+      <div class="body">
+        <div class="chips">
+          @for (ext of card.extensions; track ext) {
+            <span class="chip ltr">
+              {{ ext }}
+              <button type="button" [attr.aria-label]="'إزالة ' + ext" (click)="remove(card.rule, ext)"><app-icon name="x" [size]="12" /></button>
+            </span>
+          } @empty {
+            <span class="subtle">لا توجد امتدادات: أضف واحداً على الأقل.</span>
+          }
+        </div>
+        <label class="field">
+          <span class="field__label">إضافة امتداد</span>
+          <input
+            class="input ltr"
+            dir="ltr"
+            autocomplete="off"
+            placeholder="sldasm"
+            maxlength="40"
+            [value]="card.input"
+            (input)="onInput(card.rule, $event)"
+            (keydown.enter)="onEnter(card.rule, $event)"
+          />
+        </label>
+        @if (card.error) {
+          <p class="error" role="alert">{{ card.error }}</p>
+        }
+        <div class="actions">
+          <button type="button" class="btn btn--primary btn--sm" [disabled]="!card.changed || !card.extensions.length || saving() === card.rule.kind" (click)="save(card.rule)">حفظ</button>
+          <button type="button" class="btn btn--ghost btn--sm" [disabled]="!card.changed || saving() === card.rule.kind" (click)="reset(card.rule)">تراجع</button>
+        </div>
+      </div>
+    </section>
+  }
+</div>

@@ -63,6 +63,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       { label: 'المستخدمون', icon: 'users', link: '/admin/users', permission: 'admin.users' },
       { label: 'الأقسام', icon: 'building', link: '/admin/departments', permission: 'admin.users' },
       { label: 'الحقول المخصصة', icon: 'layers', link: '/admin/fields', permission: 'admin.fields' },
+      { label: 'أنواع الملفات', icon: 'file', link: '/admin/file-types', permission: 'admin.fields' },
     ],
   },
 ];
