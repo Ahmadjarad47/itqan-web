@@ -25,7 +25,7 @@
           <tr><th>الرمز</th><th>الاسم</th><th>الثبات</th><th>الدور</th><th>الإصدارات</th><th>العلاقات</th><th></th></tr>
         </thead>
         <tbody>
-          @for (item of rows(); track item.nodeId) {
+          @for (item of rowsShown(); track item.nodeId) {
             <tr>
               <td><span class="code" [style.padding-inline-start.px]="item.level * 12">{{ item.code }}</span></td>
               <td><strong>{{ item.name }}</strong></td>
@@ -59,6 +59,7 @@
         </tbody>
       </table>
     </div>
+    <app-pager [page]="itemPage()" [pageSize]="itemPageSize" [total]="rows().length" (pageChange)="wantedItemPage.set($event)" />
   } @else if (!loading()) {
     <app-empty-state icon="layers" title="لا عناصر مطابقة" text="غيّر التصفية أو أضف مكوّنات لشجرة المشروع" />
   }
@@ -77,7 +78,7 @@
       <table class="table">
         <thead><tr><th>المؤثر</th><th>المتأثر</th><th>الوصف</th><th>الأزواج المتوافقة</th><th></th></tr></thead>
         <tbody>
-          @for (impact of impacts(); track impact.id) {
+          @for (impact of impactsShown(); track impact.id) {
             <tr>
               <td><span class="code">{{ impact.influencer.code }}</span> {{ impact.influencer.name }}</td>
               <td><span class="code">{{ impact.affected.code }}</span> {{ impact.affected.name }}</td>
@@ -96,6 +97,9 @@
         </tbody>
       </table>
     </div>
+    @if (impacts().length > impactPageSize) {
+      <app-pager [page]="impactPage()" [pageSize]="impactPageSize" [total]="impacts().length" (pageChange)="wantedImpactPage.set($event)" />
+    }
   } @else {
     <app-empty-state icon="git-merge" title="ما في علاقات بعد" text="صنّف مكوّناً كمؤثر وآخر كمتأثر (أو مؤثر ومتأثر) ثم اربطهما" />
   }

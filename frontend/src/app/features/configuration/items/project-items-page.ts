@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
@@ -22,6 +22,7 @@ import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
+import { Pager } from '@shared/ui/pager/pager';
 
 type Filter = 'all' | 'fixed' | 'variable' | 'influencer' | 'affected' | 'both' | 'unclassified';
 
@@ -32,7 +33,7 @@ type Filter = 'all' | 'fixed' | 'variable' | 'influencer' | 'affected' | 'both' 
  */
 @Component({
   selector: 'app-project-items-page',
-  imports: [RouterLink, CanDirective, PageHeader, Icon, Modal, EmptyState],
+  imports: [RouterLink, CanDirective, PageHeader, Icon, Modal, EmptyState, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './project-items-page.html',
 })
@@ -79,6 +80,19 @@ export class ProjectItemsPage {
       return matches && (!term || item.code.toLowerCase().includes(term) || item.name.toLowerCase().includes(term));
     });
   });
+
+  // The whole list comes at once, so it is paged here; a new filter or search goes back to the first page.
+  protected readonly itemPageSize = 20;
+  protected readonly wantedItemPage = linkedSignal({ source: () => `${this.filter()}|${this.search()}`, computation: () => 1 });
+  protected readonly itemPage = computed(() => Math.min(this.wantedItemPage(), Math.max(1, Math.ceil(this.rows().length / this.itemPageSize))));
+  protected readonly rowsShown = computed(() => this.rows().slice((this.itemPage() - 1) * this.itemPageSize, this.itemPage() * this.itemPageSize));
+
+  protected readonly impactPageSize = 10;
+  protected readonly wantedImpactPage = signal(1);
+  protected readonly impactPage = computed(() => Math.min(this.wantedImpactPage(), Math.max(1, Math.ceil(this.impacts().length / this.impactPageSize))));
+  protected readonly impactsShown = computed(() =>
+    this.impacts().slice((this.impactPage() - 1) * this.impactPageSize, this.impactPage() * this.impactPageSize),
+  );
 
   // ---------- the component being edited
 
