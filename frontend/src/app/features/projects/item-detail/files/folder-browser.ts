@@ -400,7 +400,7 @@ export class FolderBrowser {
   }
 
   private async uploadDropped(files: File[], folderId: EntityId | null): Promise<void> {
-    await this.fileTypes.load();
+    await this.fileTypes.load(true);
     const allowed = this.fileTypes.allExtensions();
     const accepted = files.filter((f) => allowed.includes(fileExtension(f.name)));
     const refused = files.filter((f) => !accepted.includes(f));

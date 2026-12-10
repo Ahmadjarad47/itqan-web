@@ -96,7 +96,8 @@ export class FileDrop {
   protected readonly accept = computed(() => this.extensions().map((ext) => `.${ext}`).join(','));
 
   constructor() {
-    void this.fileTypes.load();
+    // Fresh on every screen: an administrator may have changed the lists since this tab first read them.
+    void this.fileTypes.load(true);
   }
 
   protected onDragOver(event: DragEvent): void {
@@ -107,16 +108,19 @@ export class FileDrop {
   protected onDrop(event: DragEvent): void {
     event.preventDefault();
     this.dragging.set(false);
-    this.handle(Array.from(event.dataTransfer?.files ?? []));
+    void this.handle(Array.from(event.dataTransfer?.files ?? []));
   }
 
   protected onSelect(event: Event): void {
     const inputEl = event.target as HTMLInputElement;
-    this.handle(Array.from(inputEl.files ?? []));
+    const files = Array.from(inputEl.files ?? []);
     inputEl.value = '';
+    void this.handle(files);
   }
 
-  private handle(files: File[]): void {
+  private async handle(files: File[]): Promise<void> {
+    // Read the lists again before judging the files, so an extension added in another tab is accepted.
+    await this.fileTypes.load(true);
     const allowed = this.extensions();
     const accepted: Attachment[] = [];
     const rejected: RejectedFile[] = [];
