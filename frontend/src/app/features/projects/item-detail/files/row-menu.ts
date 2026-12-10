@@ -16,8 +16,9 @@ export interface RowMenuItem {
   host: {
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'open.set(false)',
-    '(window:resize)': 'open.set(false)',
-    '(window:scroll)': 'open.set(false)',
+    // A scroll still gliding when the button is clicked (smooth scrolling) must not close the list: it follows the button instead.
+    '(window:resize)': 'follow()',
+    '(window:scroll)': 'follow()',
   },
   template: `
     <button type="button" class="btn btn--ghost btn--icon btn--sm trigger" aria-haspopup="menu" [attr.aria-expanded]="open()" [attr.aria-label]="label()" (click)="toggle()">
@@ -97,6 +98,22 @@ export class RowMenu {
       this.open.set(false);
       return;
     }
+    this.placeUnderButton();
+    this.open.set(true);
+  }
+
+  /** Keeps an open list next to its button while the page scrolls or resizes; closes it once the button is out of sight. */
+  protected follow(): void {
+    if (!this.open()) return;
+    const button = this.host.nativeElement.getBoundingClientRect();
+    if (button.bottom < 0 || button.top > window.innerHeight) {
+      this.open.set(false);
+      return;
+    }
+    this.placeUnderButton();
+  }
+
+  private placeUnderButton(): void {
     const button = this.host.nativeElement.getBoundingClientRect();
     const width = 180;
     const height = this.items().length * 36 + 14;
@@ -107,7 +124,6 @@ export class RowMenu {
     const below = button.bottom + 4;
     const top = below + height > window.innerHeight - margin ? Math.max(margin, button.top - height - 4) : below;
     this.place.set({ top, left });
-    this.open.set(true);
   }
 
   protected choose(key: string): void {
