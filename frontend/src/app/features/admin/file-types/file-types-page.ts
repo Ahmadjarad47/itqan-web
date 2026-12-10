@@ -33,7 +33,11 @@ export class FileTypesPage {
     this.store.items().map((rule) => {
       const draft = this.drafts()[rule.kind];
       const extensions = draft?.extensions ?? rule.extensions;
-      return { rule, extensions, input: draft?.input ?? '', error: draft?.error ?? '', changed: !sameList(extensions, rule.extensions) };
+      const input = draft?.input ?? '';
+      const changed = !sameList(extensions, rule.extensions);
+      // What is still typed in the box counts: Save adds it first.
+      const canSave = (changed || !!input.trim()) && (extensions.length > 0 || !!input.trim());
+      return { rule, extensions, input, error: draft?.error ?? '', changed, canSave };
     }),
   );
 
@@ -69,9 +73,24 @@ export class FileTypesPage {
     this.patch(rule, { input: el.value, error: '' });
   }
 
-  protected onEnter(rule: FileTypeRule, event: Event): void {
+  /**
+   * Enter adds what is typed. With an input method or Windows' "text suggestions" on, the Enter keydown arrives
+   * as key "Process" (keyCode 229) while a word is being composed, so keyup below catches that case.
+   */
+  protected onKeydown(rule: FileTypeRule, event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();
     this.commit(rule, event.target as HTMLInputElement);
+  }
+
+  protected onKeyup(rule: FileTypeRule, event: KeyboardEvent): void {
+    const el = event.target as HTMLInputElement;
+    if (event.key === 'Enter' && el.value.trim()) this.commit(rule, el);
+  }
+
+  protected add(rule: FileTypeRule, el: HTMLInputElement): void {
+    this.commit(rule, el);
+    el.focus();
   }
 
   /** Adds what is typed (several extensions may be separated by commas); a bad one stays in the box with a message. */
@@ -105,9 +124,14 @@ export class FileTypesPage {
     });
   }
 
-  protected async save(rule: FileTypeRule): Promise<void> {
+  protected async save(rule: FileTypeRule, el: HTMLInputElement): Promise<void> {
+    // An extension typed but not yet added is added now, so it is not lost.
+    if (el.value.trim()) {
+      this.commit(rule, el);
+      if (this.drafts()[rule.kind]?.error) return;
+    }
     const draft = this.drafts()[rule.kind];
-    if (!draft) return;
+    if (!draft || !draft.extensions.length) return;
     this.saving.set(rule.kind);
     try {
       await this.store.save(rule.kind, draft.extensions);

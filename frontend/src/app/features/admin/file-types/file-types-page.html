@@ -37,23 +37,33 @@
         </div>
         <label class="field">
           <span class="field__label">إضافة امتداد</span>
-          <input
-            class="input ltr"
-            dir="ltr"
-            autocomplete="off"
-            placeholder="sldasm"
-            maxlength="40"
-            [value]="card.input"
-            (input)="onInput(card.rule, $event)"
-            (keydown.enter)="onEnter(card.rule, $event)"
-          />
+          <span class="add-row">
+            <input
+              #extInput
+              class="input ltr"
+              dir="ltr"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="sldasm"
+              maxlength="40"
+              [value]="card.input"
+              (input)="onInput(card.rule, $event)"
+              (keydown)="onKeydown(card.rule, $event)"
+              (keyup)="onKeyup(card.rule, $event)"
+            />
+            <button type="button" class="btn btn--ghost btn--sm" [disabled]="!card.input.trim()" (click)="add(card.rule, extInput)">
+              <app-icon name="plus" [size]="14" /> إضافة
+            </button>
+          </span>
         </label>
         @if (card.error) {
           <p class="error" role="alert">{{ card.error }}</p>
         }
         <div class="actions">
-          <button type="button" class="btn btn--primary btn--sm" [disabled]="!card.changed || !card.extensions.length || saving() === card.rule.kind" (click)="save(card.rule)">حفظ</button>
-          <button type="button" class="btn btn--ghost btn--sm" [disabled]="!card.changed || saving() === card.rule.kind" (click)="reset(card.rule)">تراجع</button>
+          <button type="button" class="btn btn--primary btn--sm" [disabled]="!card.canSave || saving() === card.rule.kind" (click)="save(card.rule, extInput)">حفظ</button>
+          <button type="button" class="btn btn--ghost btn--sm" [disabled]="!(card.changed || card.input) || saving() === card.rule.kind" (click)="reset(card.rule)">تراجع</button>
         </div>
       </div>
     </section>
