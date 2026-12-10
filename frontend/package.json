@@ -20,7 +20,10 @@
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
     "@microsoft/signalr": "^11.0.0",
+    "dxf-viewer": "1.0.51",
+    "occt-import-js": "0.0.23",
     "rxjs": "~7.8.0",
+    "three": "0.187.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
@@ -28,6 +31,7 @@
     "@angular/cli": "^22.2.5",
     "@angular/compiler-cli": "^22.2.0",
     "@playwright/test": "^1.65.1",
+    "@types/three": "0.187.0",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",

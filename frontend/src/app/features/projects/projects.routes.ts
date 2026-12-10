@@ -20,4 +20,10 @@ export default [
     resolve: { data: needs('projects', 'departments', 'materials', 'warehouses', 'customFields'), tree: projectTree },
     loadComponent: () => import('./item-detail/item-detail-page').then((m) => m.ItemDetailPage),
   },
+  {
+    path: ':projectId/items/:nodeId/files/:fileId',
+    title: 'عرض الملف',
+    resolve: { data: needs('projects') },
+    loadComponent: () => import('./file-viewer/file-viewer-page').then((m) => m.FileViewerPage),
+  },
 ] satisfies Routes;

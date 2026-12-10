@@ -1,5 +1,6 @@
 export * from './dates';
 export * from './bom-tree';
+export * from './product-file-tree';
 export * from './purchase-flow';
 export * from './mcdm';
 export * from './task-flow';

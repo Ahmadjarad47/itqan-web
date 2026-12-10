@@ -140,6 +140,9 @@ export class LiveUpdates {
       case 'task-message':
         this.tasks.messagesChanged();
         break;
+      case 'folder':
+        this.files.foldersChanged();
+        break;
       case 'attachment':
         this.files.changed();
         break;

@@ -24,10 +24,16 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
+            "allowedCommonJsDependencies": ["loglevel"],
             "assets": [
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "occt-import-js.{js,wasm}",
+                "input": "node_modules/occt-import-js/dist",
+                "output": "/vendor/occt"
               }
             ],
             "styles": [

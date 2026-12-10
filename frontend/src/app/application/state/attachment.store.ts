@@ -16,6 +16,13 @@ export class AttachmentStore {
     this.revision.update((n) => n + 1);
   }
 
+  /** Goes up whenever a component's folders change (live `folder` events). */
+  readonly folderRevision = signal(0);
+
+  foldersChanged(): void {
+    this.folderRevision.update((n) => n + 1);
+  }
+
   /** The files of one record (a purchase request: of one stage). */
   list(owner: AttachmentOwner): Promise<Attachment[]> {
     return this.gateway.list(owner);

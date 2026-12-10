@@ -41,6 +41,12 @@ export class FileTypeStore {
     return this.find(kind)?.extensions ?? ATTACHMENT_RULES[kind].extensions;
   }
 
+  /** Reactive: every extension any kind allows (the component page takes files of all kinds). */
+  allExtensions(): readonly string[] {
+    const kinds = Object.keys(ATTACHMENT_RULES) as AttachmentKind[];
+    return [...new Set(kinds.flatMap((kind) => this.extensionsFor(kind)))];
+  }
+
   async save(kind: AttachmentKind, extensions: readonly string[]): Promise<FileTypeRule> {
     const current = this.find(kind);
     if (!current) throw new Error('File types are not loaded.');

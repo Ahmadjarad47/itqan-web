@@ -84,13 +84,15 @@ export class FileDrop {
   readonly kind = input<AttachmentKind>('document');
   readonly label = input<string>();
   readonly compact = input(false);
+  /** Accept the extensions of every kind and leave the kind to the server (component files). */
+  readonly anyKind = input(false);
 
   readonly added = output<Attachment[]>();
   readonly rejected = output<RejectedFile[]>();
 
   private readonly fileTypes = inject(FileTypeStore);
   protected readonly dragging = signal(false);
-  protected readonly extensions = computed(() => this.fileTypes.extensionsFor(this.kind()));
+  protected readonly extensions = computed(() => (this.anyKind() ? this.fileTypes.allExtensions() : this.fileTypes.extensionsFor(this.kind())));
   protected readonly accept = computed(() => this.extensions().map((ext) => `.${ext}`).join(','));
 
   constructor() {

@@ -1,0 +1,43 @@
+<header class="head">
+  <a class="btn btn--sm" [routerLink]="['/projects', projectId(), 'items', nodeId()]" [queryParams]="backQuery()"><app-icon name="arrow-right" [size]="15" /> العودة إلى الملفات</a>
+  <h1 class="head__title ltr" [attr.title]="file()?.name">{{ file()?.name ?? 'الملف' }}</h1>
+  <div class="head__actions">
+    @if (previous(); as prev) {
+      <a class="btn btn--sm btn--icon" aria-label="الملف السابق" [title]="prev.name" [routerLink]="['/projects', projectId(), 'items', nodeId(), 'files', prev.id]" [queryParams]="backQuery()">
+        <app-icon name="chevron-right" [size]="16" />
+      </a>
+    } @else {
+      <button type="button" class="btn btn--sm btn--icon" aria-label="الملف السابق" disabled><app-icon name="chevron-right" [size]="16" /></button>
+    }
+    @if (next(); as following) {
+      <a class="btn btn--sm btn--icon" aria-label="الملف التالي" [title]="following.name" [routerLink]="['/projects', projectId(), 'items', nodeId(), 'files', following.id]" [queryParams]="backQuery()">
+        <app-icon name="chevron-left" [size]="16" />
+      </a>
+    } @else {
+      <button type="button" class="btn btn--sm btn--icon" aria-label="الملف التالي" disabled><app-icon name="chevron-left" [size]="16" /></button>
+    }
+    <button type="button" class="btn btn--sm btn--primary" [disabled]="!file()" (click)="download()"><app-icon name="download" [size]="15" /> تنزيل</button>
+  </div>
+</header>
+
+<div class="body">
+  @switch (state()) {
+    @case ('loading') {
+      <div class="notice" role="status"><app-icon name="refresh" [size]="22" /> جارٍ فتح الملف…</div>
+    }
+    @case ('error') {
+      <div class="notice notice--error" role="alert">
+        <app-icon name="alert" [size]="26" />
+        <strong>{{ error() }}</strong>
+        <button type="button" class="btn btn--sm" (click)="retry()">إعادة المحاولة</button>
+      </div>
+    }
+    @default {
+      @if (file(); as current) {
+        @if (blob() || isOffice(current)) {
+          <app-file-viewer [blob]="blob()" [fileId]="current.id" [fileName]="current.name" [previewBlob]="previewBlob()" [previewStatus]="current.previewStatus ?? 'none'" (download)="download()" />
+        }
+      }
+    }
+  }
+</div>

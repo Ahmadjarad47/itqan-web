@@ -17,7 +17,14 @@ export interface Attachment {
   readonly stage?: string;
   /** The contact, quote or award of a purchase request the file belongs to (spec 11); absent for the stage itself. */
   readonly subId?: string;
+  /** The component folder the file sits in; absent at the top level (and for other owners). */
+  readonly folderId?: EntityId;
+  /** Whether a DWG has its DXF copy yet. */
+  readonly previewStatus?: PreviewStatus;
+  readonly uploadedByName?: string;
 }
+
+export type PreviewStatus = 'none' | 'pending' | 'ready' | 'failed';
 
 export interface AttachmentRule {
   readonly label: string;
@@ -50,4 +57,10 @@ export const EXTENSION_PATTERN = /^[a-z0-9]{1,15}$/;
 /** An extension as the server stores it: trimmed, lower case, without a leading dot. */
 export function normalizeExtension(raw: string): string {
   return raw.trim().toLowerCase().replace(/^\.+/, '');
+}
+
+/** What the browser needs to open the OnlyOffice editor: the document server and its signed editor config (passed on untouched). */
+export interface OfficeSession {
+  readonly documentServerUrl: string;
+  readonly config: unknown;
 }

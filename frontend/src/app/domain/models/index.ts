@@ -14,3 +14,4 @@ export * from './session';
 export * from './custom-field';
 export * from './program';
 export * from './configuration';
+export * from './folder';

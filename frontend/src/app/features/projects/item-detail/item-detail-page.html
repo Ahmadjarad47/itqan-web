@@ -12,14 +12,16 @@
   </nav>
 
   <header class="hero enter-fade-up">
-    <label class="hero__visual" [class.locked]="!canEdit()" title="تغيير صورة المكون">
-      <app-product-visual [image]="item.image" [name]="item.name" [code]="item.code" [discipline]="item.discipline" [iconSize]="42" />
-      <span class="hero__upload"><app-icon name="image" [size]="15" /> تغيير الصورة</span>
-      <input type="file" accept="image/*" [disabled]="!canEdit()" (change)="onImage($event)" />
-    </label>
-    @if (item.image && canEdit()) {
-      <button type="button" class="btn btn--ghost btn--sm" data-testid="remove-picture" (click)="removeImage()"><app-icon name="trash" [size]="14" /> حذف الصورة</button>
-    }
+    <div class="hero__media">
+      <label class="hero__visual" [class.locked]="!canEdit()" title="تغيير صورة المكون">
+        <app-product-visual [image]="item.image" [name]="item.name" [code]="item.code" [discipline]="item.discipline" [iconSize]="42" />
+        <span class="hero__upload"><app-icon name="image" [size]="15" /> تغيير الصورة</span>
+        <input type="file" accept="image/*" [disabled]="!canEdit()" (change)="onImage($event)" />
+      </label>
+      @if (item.image && canEdit()) {
+        <button type="button" class="hero__remove" data-testid="remove-picture" title="حذف الصورة" aria-label="حذف الصورة" (click)="removeImage()"><app-icon name="trash" [size]="15" /></button>
+      }
+    </div>
     <div class="hero__info">
       <div class="row wrap">
         <span class="level-pill">LEVEL {{ level() }} · {{ levelTitle() }}</span>
@@ -132,35 +134,22 @@
         </section>
       }
 
-      <!-- Files -->
+      </fieldset>
+
+      <!-- Files (outside the guard: read-only users still browse and open; the browser reads canEdit itself) -->
       <section class="card">
         <div class="card__header">
           <div>
             <h2 class="card__title"><app-icon name="file" [size]="18" /> ملفات التصميم CAD وملفات الجودة</h2>
-            <p class="card__subtitle">رسومات ثنائية الأبعاد، نماذج ثلاثية الأبعاد، واستمارة مراقبة الجودة</p>
+            <p class="card__subtitle">فولدرات ينظّمها فريق المكون: رسومات، نماذج ثلاثية الأبعاد، استمارات الجودة وغيرها</p>
           </div>
         </div>
-        <div class="card__body files">
-          @for (section of fileSections; track section.kind) {
-            <div class="files__col">
-              <h3 class="section-title"><app-icon [name]="section.icon" [size]="15" /> {{ attachmentRules[section.kind].label }}</h3>
-              <app-file-drop [kind]="section.kind" [compact]="true" label="رفع ملفات" (added)="addFiles($event)" (rejected)="rejectFiles($event)" />
-              <app-attachment-list [attachments]="filesOf(section.kind)" (removed)="removeFile($event)" />
-              @if (section.kind === 'model3d' && filesOf('model3d').length) {
-                <div class="viewer">
-                  <div class="viewer__scene">
-                    <div class="cube">
-                      <span class="f1"></span><span class="f2"></span><span class="f3"></span><span class="f4"></span><span class="f5"></span><span class="f6"></span>
-                    </div>
-                  </div>
-                  <span class="viewer__label"><app-icon name="cube" [size]="14" /> عارض ثلاثي الأبعاد — معاينة</span>
-                </div>
-              }
-            </div>
-          }
+        <div class="card__body">
+          <app-folder-browser [projectId]="projectId()" [nodeId]="nodeId()" [canEdit]="canEdit()" [at]="at()" [folder]="folder()" />
         </div>
       </section>
 
+      <fieldset class="guard stack" [disabled]="!canEdit()">
       <!-- B2 -->
       <section class="card">
         <div class="card__header">

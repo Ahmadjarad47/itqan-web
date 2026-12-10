@@ -73,6 +73,36 @@
     }
   }
 
+  &__media {
+    position: relative;
+  }
+
+  &__remove {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 8px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(0, 38, 35, 0.72);
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+
+    &:hover {
+      background: var(--danger, #c0392b);
+      transform: scale(1.06);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+  }
+
   &__upload {
     position: absolute;
     inset-inline: 10px;
@@ -144,83 +174,6 @@
   font-size: 12px;
   color: var(--forest-950);
   background: var(--accent);
-}
-
-.files {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-
-  &__col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-
-    .section-title {
-      margin-bottom: 0;
-    }
-  }
-
-  @media (max-width: 1100px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.viewer {
-  border-radius: var(--radius);
-  background: var(--forest-900);
-  padding: 18px 12px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-
-  &__scene {
-    width: 90px;
-    height: 90px;
-    perspective: 400px;
-  }
-
-  &__label {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 11.5px;
-    color: var(--wheat-100);
-  }
-}
-
-.cube {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  margin: 13px auto;
-  transform-style: preserve-3d;
-  animation: spin 9s linear infinite;
-
-  span {
-    position: absolute;
-    inset: 0;
-    border: 1.5px solid var(--wheat-500);
-    background: rgba(66, 129, 119, 0.35);
-  }
-
-  .f1 { transform: translateZ(32px); }
-  .f2 { transform: rotateY(180deg) translateZ(32px); }
-  .f3 { transform: rotateY(90deg) translateZ(32px); }
-  .f4 { transform: rotateY(-90deg) translateZ(32px); }
-  .f5 { transform: rotateX(90deg) translateZ(32px); }
-  .f6 { transform: rotateX(-90deg) translateZ(32px); }
-}
-
-@keyframes spin {
-  from {
-    transform: rotateX(-24deg) rotateY(0);
-  }
-  to {
-    transform: rotateX(-24deg) rotateY(360deg);
-  }
 }
 
 .qty {

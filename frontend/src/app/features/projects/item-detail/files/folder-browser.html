@@ -1,0 +1,188 @@
+<div class="browser">
+  <!-- tree pane -->
+  <aside class="tree-pane" aria-label="شجرة المنتج والفولدرات">
+    <div class="tree-pane__tools">
+      <label class="search">
+        <app-icon name="search" [size]="15" />
+        <input type="search" class="search__input" placeholder="بحث في المكوّنات والفولدرات" aria-label="بحث في المكوّنات والفولدرات" [value]="search()" (input)="search.set($any($event.target).value)" />
+      </label>
+    </div>
+    <app-file-tree
+      [model]="model()"
+      [root]="rootNode()"
+      [currentKey]="currentKey()"
+      [expanded]="expanded()"
+      [visible]="visible()"
+      [dropOwner]="dropOwner()"
+      (pick)="goTo($event)"
+      (toggle)="toggle($event)"
+      (dropped)="onTreeDrop($event)"
+    />
+    @if (visible() && !visible()!.size) {
+      <p class="muted">لا توجد نتائج مطابقة</p>
+    }
+  </aside>
+
+  <!-- main pane -->
+  <div
+    class="pane"
+    #pane
+    [class.pane--over]="paneOver()"
+    (dragover)="paneDragOver($event)"
+    (dragleave)="paneDragLeave($event, pane)"
+    (drop)="onDrop($event, store.currentId())"
+  >
+    <nav class="crumbs" aria-label="مسار الفولدر">
+      @for (step of components(); track step.id; let first = $first; let last = $last) {
+        @if (!first) {
+          <app-icon name="chevron-left" [size]="12" />
+        }
+        @if (last && atTop()) {
+          <span class="crumb crumb--current" aria-current="page">{{ step.code }}</span>
+        } @else {
+          <button type="button" class="crumb" [attr.title]="step.name" (click)="go(step.id, null)">
+            @if (first) {
+              <app-icon name="home" [size]="14" />
+            }
+            {{ step.code }}
+          </button>
+        }
+      }
+      @for (step of store.breadcrumb(); track step.id; let last = $last) {
+        <app-icon name="chevron-left" [size]="12" />
+        @if (last) {
+          <span class="crumb crumb--current" aria-current="page">{{ step.name }}</span>
+        } @else {
+          <button type="button" class="crumb" (click)="go(openId(), step.id)">{{ step.name }}</button>
+        }
+      }
+    </nav>
+
+    <div class="pane__head">
+      <h3 class="pane__title"><app-icon [name]="atTop() ? 'cube' : 'folder-open'" [size]="20" /> {{ title() }}</h3>
+      @if (canEdit()) {
+        <div class="pane__actions">
+          <button type="button" class="btn btn--sm" (click)="newFolder(store.currentId())"><app-icon name="plus" [size]="14" /> فولدر جديد هنا</button>
+          <app-file-drop [anyKind]="true" [compact]="true" label="رفع ملفات" (added)="onPicked($event)" (rejected)="onRejected($event)" />
+        </div>
+      }
+    </div>
+
+    @if (store.loadFailed() && !store.folders().length) {
+      <app-empty-state icon="alert" title="تعذّر تحميل الملفات" text="تحقق من الاتصال ثم أعد المحاولة." />
+    } @else {
+      @if (atTop() && subComponents().length) {
+        <h4 class="section">المكوّنات الفرعية <span class="num">{{ subComponents().length }}</span></h4>
+        <div class="cards">
+          @for (sub of subComponents(); track sub.id) {
+            <div class="card-folder card-folder--component">
+              <span class="card-folder__icon"><app-icon name="cube" [size]="22" /></span>
+              <button type="button" class="card-folder__open" (click)="go(sub.id, null)">
+                <strong class="card-folder__name">{{ componentLabel(sub.id) }}</strong>
+                <small>{{ componentInfo(sub.id) }}</small>
+              </button>
+              <app-row-menu [items]="componentMenu" label="خيارات المكوّن" (chosen)="onComponentMenu(sub.id, $event)" />
+            </div>
+          }
+        </div>
+      }
+
+      @if (store.subfolders().length) {
+        <h4 class="section">المجلدات <span class="num">{{ store.subfolders().length }}</span></h4>
+        <div class="cards">
+          @for (folder of store.subfolders(); track folder.id) {
+            <div
+              class="card-folder"
+              [class.card-folder--over]="cardOver() === folder.id"
+              [attr.draggable]="canEdit() ? 'true' : null"
+              (dragstart)="startDrag($event, { kind: 'folder', folder })"
+              (dragend)="endDrag()"
+              (dragover)="cardDragOver($event, folder)"
+              (dragleave)="cardOver.set(null)"
+              (drop)="onDrop($event, folder.id)"
+            >
+              <span class="card-folder__icon"><app-icon name="folder" [size]="22" /></span>
+              <button type="button" class="card-folder__open" (click)="go(openId(), folder.id)">
+                <strong class="card-folder__name">{{ folder.name }}</strong>
+                <small>{{ folderInfo(folder) }}</small>
+              </button>
+              <app-row-menu [items]="folderMenu()" label="خيارات الفولدر" (chosen)="onFolderMenu(folder, $event)" />
+            </div>
+          }
+        </div>
+      }
+
+      @if (store.files().length) {
+        <h4 class="section">الملفات <span class="num">{{ store.files().length }}</span></h4>
+        <div class="files" role="list">
+          @for (file of store.files(); track file.id) {
+            <div
+              class="file"
+              role="listitem"
+              [attr.draggable]="canEdit() ? 'true' : null"
+              (dragstart)="startDrag($event, { kind: 'file', file })"
+              (dragend)="endDrag()"
+            >
+              <span class="file__icon"><app-icon [name]="iconOf(file.name)" [size]="18" /></span>
+              <a class="file__name ltr" [routerLink]="fileLink(file)" [queryParams]="fileQuery()">{{ file.name }}</a>
+              <span class="file__meta">{{ size(file.size) }}</span>
+              <span class="file__meta file__by">{{ file.uploadedByName ?? '—' }}</span>
+              <span class="file__meta">{{ file.uploadedAt | arDate: 'datetime' }}</span>
+              <app-row-menu [items]="fileMenu()" label="خيارات الملف" (chosen)="onFileMenu(file, $event)" />
+            </div>
+          }
+        </div>
+      }
+
+      @if (isEmpty() && !store.loading()) {
+        @if (atTop()) {
+          <app-empty-state icon="folder" title="لا توجد ملفات بعد" [text]="canEdit() ? 'أنشئ فولدراً أو ارفع ملفات التصميم والجودة.' : 'لم تُرفع ملفات لهذا المكون.'" />
+        } @else {
+          <app-empty-state icon="folder-open" title="هذا الفولدر فارغ" [text]="canEdit() ? 'ارفع ملفات أو اسحبها إلى هنا.' : undefined" />
+        }
+      }
+    }
+  </div>
+</div>
+
+<app-modal [open]="nameOpen()" (openChange)="nameOpen.set($event)" [title]="nameDialog()?.mode === 'rename' ? 'إعادة تسمية الفولدر' : 'فولدر جديد'" width="440px">
+  <form id="folder-name-form" (submit)="$event.preventDefault(); saveName()">
+    <div class="field">
+      <label class="field__label" for="folder-name">اسم الفولدر</label>
+      <input
+        id="folder-name"
+        class="input"
+        autocomplete="off"
+        maxlength="120"
+        [value]="nameValue()"
+        [attr.aria-invalid]="nameError() ? 'true' : null"
+        (input)="nameValue.set($any($event.target).value); nameTouched.set(true)"
+      />
+      @if (nameError()) {
+        <span class="field__error">{{ nameError() }}</span>
+      }
+    </div>
+  </form>
+  <ng-container modal-actions>
+    <button type="button" class="btn" (click)="nameOpen.set(false)">إلغاء</button>
+    <button type="submit" class="btn btn--primary" form="folder-name-form" [disabled]="busy()"><app-icon name="check" [size]="16" /> {{ nameDialog()?.mode === 'rename' ? 'حفظ' : 'إنشاء' }}</button>
+  </ng-container>
+</app-modal>
+
+<app-modal [open]="moveOpen()" (openChange)="moveOpen.set($event)" title="نقل إلى…" subtitle="اختر الفولدر الوجهة" width="460px">
+  <div class="picker">
+    <app-folder-tree
+      [tree]="store.tree()"
+      [showRoot]="true"
+      [rootLabel]="componentLabel(openId())"
+      [currentId]="moveTarget()"
+      [expanded]="moveExpanded()"
+      [disabled]="moveDisabled()"
+      (pick)="moveTarget.set($event)"
+    />
+  </div>
+  <ng-container modal-actions>
+    <button type="button" class="btn" (click)="moveOpen.set(false)">إلغاء</button>
+    <button type="button" class="btn btn--primary" [disabled]="busy() || moveUnchanged()" (click)="confirmMove()"><app-icon name="check" [size]="16" /> نقل</button>
+  </ng-container>
+</app-modal>

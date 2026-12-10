@@ -17,9 +17,6 @@ import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
 import {
-  Attachment,
-  AttachmentKind,
-  ATTACHMENT_RULES,
   BomNode,
   Discipline,
   DISCIPLINES,
@@ -37,20 +34,13 @@ import { parseNumber } from '@shared/forms/parse-number';
 import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
 import { CustomFieldChange, CustomFieldsForm } from '@shared/ui/custom-fields/custom-fields-form';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
-import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
-import { FileDrop, RejectedFile } from '@shared/ui/file-drop/file-drop';
 import { Icon } from '@shared/ui/icon/icon';
 import { dataUrlToBlob, readImageAsDataUrl } from '@shared/ui/image-picker/read-image';
 import { ProductVisual } from '@shared/ui/product-visual/product-visual';
 import { ProgressBar, ProgressRing } from '@shared/ui/progress/progress';
 import { AddComponentDialog } from '../shared/add-component-dialog';
 import { DecisionBadge } from '../shared/decision-badge';
-
-const FILE_SECTIONS: readonly { kind: AttachmentKind; icon: string; hint: string }[] = [
-  { kind: 'drawing2d', icon: 'file', hint: 'PDF, DXF, DWG' },
-  { kind: 'model3d', icon: 'cube', hint: 'STEP, IGES, SLDPRT' },
-  { kind: 'quality', icon: 'shield', hint: 'استمارة مراقبة الجودة' },
-];
+import { FolderBrowser } from './files/folder-browser';
 
 @Component({
   selector: 'app-item-detail-page',
@@ -62,8 +52,7 @@ const FILE_SECTIONS: readonly { kind: AttachmentKind; icon: string; hint: string
     ProgressRing,
     ProgressBar,
     DecisionBadge,
-    FileDrop,
-    AttachmentList,
+    FolderBrowser,
     EmptyState,
     AddComponentDialog,
     CustomFieldsForm,
@@ -98,9 +87,11 @@ export class ItemDetailPage {
 
   readonly projectId = input.required<EntityId>();
   readonly nodeId = input.required<EntityId>();
+  /** The folder of the component's files to open (query parameter `folder`, set when coming back from the file viewer). */
+  readonly folder = input<string>();
+  /** The component whose folder the file browser has open (query parameter `at`); this component when missing. */
+  readonly at = input<string>();
 
-  protected readonly fileSections = FILE_SECTIONS;
-  protected readonly attachmentRules = ATTACHMENT_RULES;
   protected readonly unitLabels = UNIT_LABELS;
   protected readonly units = Object.keys(UNIT_LABELS) as Unit[];
   protected readonly disciplines = DISCIPLINE_KEYS.map((key) => ({ key, label: DISCIPLINES[key].label }));
@@ -166,10 +157,6 @@ export class ItemDetailPage {
     this.insights.watch(() => this.projectId());
   }
 
-  protected filesOf(kind: AttachmentKind): readonly Attachment[] {
-    return this.node()?.attachments.filter((a) => a.kind === kind) ?? [];
-  }
-
   protected update(changes: Partial<Omit<BomNode, 'id' | 'projectId' | 'parentId'>>): void {
     this.bom.update(this.nodeId(), changes);
   }
@@ -221,19 +208,6 @@ export class ItemDetailPage {
     if (!(await this.confirm.ask({ title: 'حذف الصورة', message: 'سيتم حذف صورة المكون.', confirmLabel: 'حذف', danger: true }))) return;
     this.bom.removeImage(this.nodeId());
     this.toast.info('تم حذف صورة المكون');
-  }
-
-  protected async addFiles(files: Attachment[]): Promise<void> {
-    const count = await this.bom.addAttachments(this.nodeId(), files);
-    if (count) this.toast.success(`تم رفع ${count} ملف`);
-  }
-
-  protected rejectFiles(files: RejectedFile[]): void {
-    this.toast.warning('ملفات غير مقبولة', files.map((f) => f.name).join('، '));
-  }
-
-  protected removeFile(id: EntityId): void {
-    this.bom.removeAttachment(this.nodeId(), id);
   }
 
   protected addMaterial(): void {

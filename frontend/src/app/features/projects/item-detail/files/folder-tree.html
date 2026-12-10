@@ -1,0 +1,69 @@
+@if (showRoot()) {
+  <ul class="tree tree--root" role="tree">
+    <li role="treeitem" aria-selected="false" aria-expanded="true">
+      <div
+        class="row"
+        [class.row--active]="currentId() === null"
+        [class.row--over]="over() === 'root'"
+        (dragover)="allowDrop($event, null)"
+        (dragleave)="leave()"
+        (drop)="drop($event, null)"
+      >
+        <span class="spacer"></span>
+        <button type="button" class="pick" [attr.aria-current]="currentId() === null ? 'true' : null" (click)="pick.emit(null)">
+          <app-icon name="folder-open" [size]="16" />
+          <span class="name">{{ rootLabel() }}</span>
+        </button>
+      </div>
+      <ng-container [ngTemplateOutlet]="level" />
+    </li>
+  </ul>
+} @else {
+  <ng-container [ngTemplateOutlet]="level" />
+}
+
+<ng-template #level>
+  @if (rows().length) {
+    <ul class="tree" role="group">
+      @for (folder of rows(); track folder.id) {
+        <li role="treeitem" [attr.aria-selected]="currentId() === folder.id" [attr.aria-expanded]="hasChildren(folder.id) ? isOpen(folder.id) : null">
+          <div
+            class="row"
+            [class.row--active]="currentId() === folder.id"
+            [class.row--over]="over() === folder.id"
+            [class.row--disabled]="disabled().has(folder.id)"
+            (dragover)="allowDrop($event, folder.id)"
+            (dragleave)="leave()"
+            (drop)="drop($event, folder.id)"
+          >
+            @if (hasChildren(folder.id)) {
+              <button type="button" class="toggle" [attr.aria-label]="isOpen(folder.id) ? 'طيّ ' + folder.name : 'فتح ' + folder.name" (click)="toggle.emit(folder.id)">
+                <app-icon [name]="isOpen(folder.id) ? 'chevron-down' : 'chevron-left'" [size]="14" />
+              </button>
+            } @else {
+              <span class="spacer"></span>
+            }
+            <button type="button" class="pick" [disabled]="disabled().has(folder.id)" [attr.aria-current]="currentId() === folder.id ? 'true' : null" (click)="pick.emit(folder.id)">
+              <app-icon [name]="currentId() === folder.id ? 'folder-open' : 'folder'" [size]="16" />
+              <span class="name">{{ folder.name }}</span>
+            </button>
+          </div>
+          @if (hasChildren(folder.id) && isOpen(folder.id)) {
+            <app-folder-tree
+              [tree]="tree()"
+              [parentId]="folder.id"
+              [currentId]="currentId()"
+              [expanded]="expanded()"
+              [visible]="visible()"
+              [disabled]="disabled()"
+              [droppable]="droppable()"
+              (pick)="pick.emit($event)"
+              (toggle)="toggle.emit($event)"
+              (dropped)="dropped.emit($event)"
+            />
+          }
+        </li>
+      }
+    </ul>
+  }
+</ng-template>

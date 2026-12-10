@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angular/core';
 import { AttachmentGateway } from '@domain/ports/attachment.gateway';
 import { FileTypeGateway } from '@domain/ports/file-type.gateway';
+import { FolderGateway } from '@domain/ports/folder.gateway';
 import { AuthGateway } from '@domain/ports/auth.gateway';
 import { InventoryReportsGateway } from '@domain/ports/inventory-reports.gateway';
 import { OverviewGateway } from '@domain/ports/overview.gateway';
@@ -11,6 +12,7 @@ import { HttpInventoryReportsGateway } from './http/inventory/inventory-reports.
 import { SignalRLiveGateway } from './live/signalr-live.gateway';
 import { HttpAttachmentGateway } from './http/files/attachment.gateway';
 import { HttpFileTypeGateway } from './http/files/file-type.gateway';
+import { HttpFolderGateway } from './http/files/folder.gateway';
 import { HttpBranchReportGateway } from './http/bom/branch-report.gateway';
 import { BranchReportGateway } from '@domain/ports/branch-report.gateway';
 import { apiInterceptor } from './http/api.interceptor';
@@ -75,6 +77,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: InventoryReportsGateway, useExisting: HttpInventoryReportsGateway },
     { provide: OverviewGateway, useExisting: HttpOverviewGateway },
     { provide: AttachmentGateway, useExisting: HttpAttachmentGateway },
+    { provide: FolderGateway, useExisting: HttpFolderGateway },
     { provide: FileTypeGateway, useExisting: HttpFileTypeGateway },
     { provide: BranchReportGateway, useExisting: HttpBranchReportGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },

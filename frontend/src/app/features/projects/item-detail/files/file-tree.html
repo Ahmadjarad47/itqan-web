@@ -1,0 +1,41 @@
+@if (rows().length) {
+  <ul class="tree" [attr.role]="root() ? 'tree' : 'group'">
+    @for (node of rows(); track key(node)) {
+      <li role="treeitem" [attr.aria-selected]="currentKey() === key(node)" [attr.aria-expanded]="hasChildren(node) ? isOpen(node) : null">
+        <div
+          class="row"
+          [class.row--active]="currentKey() === key(node)"
+          [class.row--over]="over() === key(node)"
+          (dragover)="allowDrop($event, node)"
+          (dragleave)="leave()"
+          (drop)="drop($event, node)"
+        >
+          @if (hasChildren(node)) {
+            <button type="button" class="toggle" [attr.aria-label]="(isOpen(node) ? 'طيّ ' : 'فتح ') + label(node)" (click)="toggle.emit(node)">
+              <app-icon [name]="isOpen(node) ? 'chevron-down' : 'chevron-left'" [size]="14" />
+            </button>
+          } @else {
+            <span class="spacer"></span>
+          }
+          <button type="button" class="pick" [class.pick--component]="node.type === 'component'" [attr.aria-current]="currentKey() === key(node) ? 'true' : null" (click)="pick.emit(node)">
+            <app-icon [name]="icon(node)" [size]="16" />
+            <span class="name">{{ label(node) }}</span>
+          </button>
+        </div>
+        @if (hasChildren(node) && isOpen(node)) {
+          <app-file-tree
+            [model]="model()"
+            [parent]="node"
+            [currentKey]="currentKey()"
+            [expanded]="expanded()"
+            [visible]="visible()"
+            [dropOwner]="dropOwner()"
+            (pick)="pick.emit($event)"
+            (toggle)="toggle.emit($event)"
+            (dropped)="dropped.emit($event)"
+          />
+        }
+      </li>
+    }
+  </ul>
+}
