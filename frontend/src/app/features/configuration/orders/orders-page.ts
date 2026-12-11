@@ -10,7 +10,7 @@ import {
   SerialPart,
 } from '@domain/models';
 import { ConfigurationGateway } from '@domain/ports/configuration.gateway';
-import { ArDatePipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
@@ -21,7 +21,7 @@ type Tab = 'orders' | 'units';
 /** Spec 13: production orders (signed contracts) and the serial units they made ("products in production"). */
 @Component({
   selector: 'app-orders-page',
-  imports: [RouterLink, PageHeader, Modal, EmptyState, Pager, NumPipe, ArDatePipe],
+  imports: [ArCountPipe, RouterLink, PageHeader, Modal, EmptyState, Pager, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders-page.html',
 })

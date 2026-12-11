@@ -104,6 +104,9 @@ export class ItemDetailPage {
   protected readonly newMaterialQty = signal(1);
 
   protected readonly canEdit = computed(() => this.auth.can('bom.edit'));
+  /** Opening a request is procurement's (or the warehouse's) call, as on the purchases page. */
+  protected readonly canOpenPurchase = computed(() => this.auth.can('procurement.manage') || this.auth.can('inventory.manage'));
+  protected readonly openingPurchase = signal(false);
   protected readonly canDecide = computed(() => this.auth.can('bom.decide'));
   protected readonly customFields = computed(() => this.fieldDefinitions.activeFor('bomNode'));
   /** Undefined when the component is not part of the project in the route. */
@@ -177,6 +180,26 @@ export class ItemDetailPage {
     const price = parseNumber(input.value);
     if (price !== null || input.value === '') this.update({ purchaseUnitPrice: price });
     input.value = String(this.node()?.purchaseUnitPrice ?? '');
+  }
+
+  /**
+   * A bought component without a request (a production copy starts without its template's requests, spec 19 T5): opens one for the
+   * whole lot, as «طلب شراء جديد» does for a component, then goes to it.
+   */
+  protected async openPurchase(): Promise<void> {
+    const node = this.node();
+    if (!node || this.openingPurchase()) return;
+    this.openingPurchase.set(true);
+    const request = await this.purchases
+      .create({ title: node.name, quantity: this.lotSize(), unit: node.unit, priority: 'normal', nodeId: node.id, note: '' })
+      .catch((error: Error) => {
+        this.toast.error('تعذّر فتح طلب الشراء', error.message);
+        return null;
+      })
+      .finally(() => this.openingPurchase.set(false));
+    if (!request) return;
+    this.toast.success('تم فتح طلب الشراء', request.number);
+    void this.router.navigate(['/procurement/requests', request.id]);
   }
 
   protected setCustomField(change: CustomFieldChange): void {

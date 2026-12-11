@@ -45,7 +45,8 @@ export function toApiError(response: HttpErrorResponse): ApiError {
     response.status,
     body.code ?? `Http.${response.status}`,
     body.title ?? 'حدث خطأ',
-    body.detail ?? body.title ?? 'حدث خطأ غير متوقع.',
+    // A validation problem names its fields in errors: show the first message rather than the bare title.
+    body.detail ?? Object.values(body.errors ?? {}).flat()[0] ?? body.title ?? 'حدث خطأ غير متوقع.',
     body.errors ?? {},
     body.traceId,
   );

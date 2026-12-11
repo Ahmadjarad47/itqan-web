@@ -30,7 +30,7 @@
                 }
                 <span>
                   <strong>{{ suppliers.find(quote.supplierId)?.name }}</strong>
-                  <small class="num">{{ quote.unitPrice | money }} · {{ quote.leadTimeDays }} يوم</small>
+                  <small class="num">{{ quote.unitPrice | money }} · {{ quote.leadTimeDays | arCount: 'day' }}</small>
                 </span>
               </div>
             </td>

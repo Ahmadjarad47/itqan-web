@@ -80,14 +80,14 @@ export class OrderDetailPage {
   }
 
   protected async release(): Promise<void> {
-    const accepted = await this.confirm.ask({ title: 'تحرير الباقي', message: 'الباقي من الحجز بيرجع متاح. الأمر بيضل بحالته.', confirmLabel: 'تحرير' });
+    const accepted = await this.confirm.ask({ title: 'تحرير الباقي', message: 'يعود الباقي من الحجز متاحاً، ويبقى الأمر على حاله.', confirmLabel: 'تحرير' });
     if (accepted) await this.run((o) => this.gateway.release(o), 'تعذّر التحرير', 'تحرّر الباقي من الحجز');
   }
 
   protected async cancel(): Promise<void> {
     const accepted = await this.confirm.ask({
       title: 'إلغاء أمر الإنتاج',
-      message: 'بيرجع الباقي من الحجز متاحاً. الوحدات اللي انعملت بتضل.',
+      message: 'يعود الباقي من الحجز متاحاً. وتبقى الوحدات التي أُنشئت.',
       confirmLabel: 'إلغاء الأمر',
     });
     if (accepted) await this.run((o) => this.gateway.cancel(o), 'تعذّر الإلغاء', 'أُلغي الأمر');

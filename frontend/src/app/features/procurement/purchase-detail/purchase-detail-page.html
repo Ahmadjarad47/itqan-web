@@ -19,12 +19,15 @@
         <span class="code">{{ r.number }}</span>
         @if (project(); as p) {
           <a class="badge badge--primary" [routerLink]="['/projects', p.id]">{{ p.code }} — {{ p.name }}</a>
+        } @else if (r.projectId) {
+          <!-- a project the reader may not open (no projects.view): still the project's purchase, never «مستقل» -->
+          <span class="badge badge--primary">مشروع {{ r.projectCode ?? '' }}</span>
         } @else {
           <span class="badge">شراء مستقل</span>
         }
         <span class="badge" [class.badge--success]="currentIndex() >= definitions.length" [class.badge--accent]="currentIndex() < definitions.length">{{ status() }}</span>
         @if (delay() > 0 && currentIndex() < definitions.length) {
-          <span class="badge badge--danger"><app-icon name="clock" [size]="12" /> متأخر {{ delay() }} يوم</span>
+          <span class="badge badge--danger"><app-icon name="clock" [size]="12" /> متأخر {{ delay() | arCount: 'day' }}</span>
         }
       </div>
       <h1>{{ r.title }}</h1>
@@ -37,7 +40,7 @@
     <dl class="facts">
       <div><dt>الكمية</dt><dd class="num">{{ r.quantity | num }} {{ unitLabels[r.unit] }}</dd></div>
       <div><dt>{{ r.awards.length > 1 ? 'الموردون' : 'المورد المعتمد' }}</dt><dd>{{ supplierNames() }}</dd></div>
-      <div><dt>مدة البحث في السوق</dt><dd class="num">{{ research() === null ? '—' : research() + ' يوم' }}</dd></div>
+      <div><dt>مدة البحث في السوق</dt><dd class="num">{{ research() | arCount: 'day' }}</dd></div>
       <div><dt>{{ r.awards.length > 1 ? 'متوسط سعر الوحدة' : 'سعر الوحدة' }}</dt><dd class="num">{{ r.unitPrice | money }}</dd></div>
       <div><dt>القيمة الإجمالية</dt><dd class="num">{{ r.awards.length ? (awardedValue() | money) : '—' }}</dd></div>
       @if (r.uncoveredQuantity > 0) {
@@ -120,7 +123,9 @@
           </button>
 
           @if (openStage() === def.key) {
-            <fieldset class="guard stage__body" [disabled]="!canManage()" animate.enter="enter-fade">
+            <div class="stage__body" animate.enter="enter-fade">
+            <!-- only the stage's inputs are locked without procurement.manage; printing stays open to readers -->
+            <fieldset class="stage__fields" [disabled]="!canManage()">
               @switch (def.key) {
                 @case ('marketResearch') {
                   <div class="research">
@@ -142,7 +147,7 @@
                     <div class="delay-box research__days" [class.late]="(research() ?? 0) > 14">
                       <app-icon name="search" [size]="20" />
                       <span>
-                        <strong class="num">{{ research() === null ? '—' : research() + ' يوم' }}</strong>
+                        <strong class="num">{{ research() | arCount: 'day' }}</strong>
                         <small>{{ stage.done ? 'مدة البحث الكلية' : stage.startDate ? 'مدة البحث حتى الآن' : 'لم يبدأ البحث بعد' }}</small>
                       </span>
                     </div>
@@ -241,13 +246,17 @@
                 <app-file-drop kind="document" [compact]="true" label="رفع المستندات ذات الصلة" (added)="addFiles(def.key, $event)" (rejected)="rejectFiles($event)" />
                 <app-attachment-list [attachments]="stage.attachments" emptyText="" (removed)="removeFile(def.key, $event)" />
               </div>
+            </fieldset>
 
               <div class="stage__actions">
-                @if (!g.allowed && g.reason) {
+                @if (!canManage()) {
+                  <span class="subtle"><app-icon name="eye" [size]="14" /> عرض فقط — تعديل المراحل يحتاج صلاحية إدارة المشتريات</span>
+                } @else if (!g.allowed && g.reason) {
                   <span class="guard"><app-icon name="alert" [size]="14" /> {{ g.reason }}</span>
                 }
                 <span class="spacer"></span>
                 <button type="button" class="btn btn--sm btn--ghost" (click)="printStage(def.key)"><app-icon name="download" [size]="14" /> طباعة المرحلة</button>
+                @if (canManage()) {
                 @if (!stage.done) {
                   <button type="button" class="btn btn--sm btn--ghost" [disabled]="!skipGuard(def.key).allowed" title="إنجاز المرحلة دون استيفاء شروطها" (click)="skipStage(def.key)">
                     <app-icon name="arrow-left" [size]="14" /> تخطي المرحلة
@@ -268,8 +277,9 @@
                     <app-icon name="check" [size]="14" /> تأكيد إتمام المرحلة
                   }
                 </button>
+                }
               </div>
-            </fieldset>
+            </div>
           }
         </div>
       </article>

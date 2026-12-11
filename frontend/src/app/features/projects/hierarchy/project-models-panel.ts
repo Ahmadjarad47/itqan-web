@@ -6,11 +6,12 @@ import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, SERIAL_STATUS_LABELS, SerialUnitStatus } from '@domain/models';
 import { Icon } from '@shared/ui/icon/icon';
+import { ArCountPipe } from '@shared/pipes/format.pipes';
 
 /** Models (variants) of the project and the serial-numbered units of each model. */
 @Component({
   selector: 'app-project-models-panel',
-  imports: [Icon],
+  imports: [ArCountPipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card">
@@ -39,7 +40,7 @@ import { Icon } from '@shared/ui/icon/icon';
                 <strong class="ltr">{{ m.code }}</strong>
                 <span class="muted">{{ m.name }}</span>
                 <span class="spacer"></span>
-                <span class="badge num">{{ m.units.length }} وحدة</span>
+                <span class="badge num">{{ m.units.length | arCount: 'unit' }}</span>
                 @if (canManage()) {
                   <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف الموديل" (click)="removeModel(m.id, m.code)">
                     <app-icon name="trash" [size]="14" />

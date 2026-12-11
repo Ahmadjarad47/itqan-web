@@ -104,7 +104,7 @@ export interface PoolItem {
   readonly lotSize: number;
   readonly discipline: Discipline;
   /** What the component's own operations cost per unit. */
-  readonly operationCost: number;
+  readonly operationCost: number | null; // null without costing.view
 }
 
 /** Over every make component of the project filter. */

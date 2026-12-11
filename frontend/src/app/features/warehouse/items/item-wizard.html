@@ -56,7 +56,7 @@
         }
 
         @case ('category') {
-          <h4 class="section-title">1. اختر الفئة الأساسية للعنصر</h4>
+          <h4 class="section-title">اختر الفئة الأساسية للعنصر</h4>
           <div class="option-grid">
             @for (o of options.categories(); track o.id) {
               <button type="button" class="option" [class.selected]="categoryId() === o.id" (click)="categoryId.set(o.id)">
@@ -73,7 +73,7 @@
         }
 
         @case ('nature') {
-          <h4 class="section-title">2. حدد طبيعة المادة</h4>
+          <h4 class="section-title">حدد طبيعة المادة</h4>
           <div class="option-grid">
             @for (o of options.natures(); track o.id) {
               <button type="button" class="option" [class.selected]="natureId() === o.id" (click)="natureId.set(o.id)">
@@ -90,7 +90,7 @@
         }
 
         @case ('code') {
-          <h4 class="section-title">3. ترميز العنصر</h4>
+          <h4 class="section-title">ترميز العنصر</h4>
           <div class="segmented">
             <button type="button" [class.active]="!manualCode()" (click)="setManual(false)"><app-icon name="zap" [size]="14" /> توليد تلقائي</button>
             <button type="button" [class.active]="manualCode()" (click)="setManual(true)"><app-icon name="edit" [size]="14" /> إدخال يدوي</button>
@@ -109,7 +109,7 @@
         }
 
         @case ('info') {
-          <h4 class="section-title">4. معلومات العنصر</h4>
+          <h4 class="section-title">معلومات العنصر</h4>
           <div class="form-grid">
             <label class="field span-full">
               <span class="field__label">اسم العنصر *</span>
@@ -154,7 +154,7 @@
         }
 
         @case ('opening') {
-          <h4 class="section-title">5. هل العنصر موجود مسبقاً في المستودعات؟</h4>
+          <h4 class="section-title">هل العنصر موجود مسبقاً في المستودعات؟</h4>
           <div class="yesno">
             <button type="button" class="option" [class.selected]="hasStock() === true" (click)="setHasStock(true)">
               <strong>نعم</strong><span class="subtle">أدخل الكميات الحالية وموقعها الدقيق</span>
@@ -191,7 +191,7 @@
         }
 
         @case ('critical') {
-          <h4 class="section-title">6. تعيين القيم الحرجة (Min / Max)</h4>
+          <h4 class="section-title">تعيين القيم الحرجة (Min / Max)</h4>
           <div class="form-grid">
             <label class="field">
               <span class="field__label">الحد الأدنى ({{ unitLabels[unit()] }})</span>
@@ -206,7 +206,7 @@
         }
 
         @case ('locations') {
-          <h4 class="section-title">7. مواقع المنتج</h4>
+          <h4 class="section-title">مواقع المنتج</h4>
           <p class="subtle">المواقع التي سيُخزَّن فيها المنتج. المواقع ذات الرصيد الافتتاحي مضافة تلقائياً، ويمكن تخصيص مواقع إضافية بدون كمية.</p>
           <div class="places">
             @for (p of allPlaces(); track p.label) {
@@ -223,7 +223,7 @@
         }
 
         @case ('pricing') {
-          <h4 class="section-title">8. طريقة حساب التكلفة</h4>
+          <h4 class="section-title">طريقة حساب التكلفة</h4>
           <div class="yesno">
             @for (m of methods; track m) {
               <button type="button" class="option" [class.selected]="costMethod() === m" (click)="costMethod.set(m)">
@@ -238,7 +238,7 @@
               </button>
             }
           </div>
-          <h4 class="section-title">9. هامش الربح لسعر البيع</h4>
+          <h4 class="section-title">هامش الربح لسعر البيع</h4>
           <div class="form-grid">
             <label class="field">
               <span class="field__label">نوع الهامش</span>

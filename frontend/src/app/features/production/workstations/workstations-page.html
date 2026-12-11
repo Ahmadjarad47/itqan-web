@@ -1,6 +1,6 @@
 <app-page-header
   title="محطات العمل وخطوط الإنتاج"
-  subtitle="المحطات والماكينات تحت خطوط الإنتاج، وسجل أسعار ساعة كل محطة. كل عملية بتحتفظ بالسعر اللي انحفظت فيه"
+  subtitle="المحطات والماكينات تحت خطوط الإنتاج، وسجل أسعار ساعة كل محطة. وتحتفظ كل عملية بالسعر الذي حُفظت به"
   eyebrow="الإنتاج"
   icon="cog"
 >
@@ -50,7 +50,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="7"><app-empty-state icon="cog" title="لا توجد محطات عمل" text="المحطات لسا مو معتمدة؟ أضف خطاً ومحطاته لما توصل الماكينات." /></td></tr>
+          <tr><td colspan="7"><app-empty-state icon="cog" title="لا توجد محطات عمل" text="المحطات غير معتمدة بعد؟ أضف خطاً ومحطاته عند وصول الماكينات." /></td></tr>
         }
       </tbody>
     </table>
@@ -100,7 +100,7 @@
   </ng-container>
 </app-modal>
 
-<app-modal [(open)]="priceDialogOpen" [title]="'سجل أسعار ' + (priceStation()?.name ?? '')" subtitle="السعر الساري = آخر سعر تاريخه اليوم أو قبله. العمليات الموجودة ما بتتغيّر." width="560px">
+<app-modal [(open)]="priceDialogOpen" [title]="'سجل أسعار ' + (priceStation()?.name ?? '')" subtitle="السعر الساري = آخر سعر تاريخه اليوم أو قبله. العمليات الموجودة لا تتغيّر." width="560px">
   @if (priceStation(); as station) {
     <div class="table-wrap">
       <table class="table">
@@ -114,7 +114,7 @@
                 @if (r.inForce) {
                   <span class="badge badge--success">الساري اليوم</span>
                 } @else if (r.effectiveFrom > today) {
-                  <span class="badge">لسا ما سرى</span>
+                  <span class="badge">لم يسرِ بعد</span>
                 }
               </td>
               <td>
@@ -148,7 +148,7 @@
   </ng-container>
 </app-modal>
 
-<app-modal [(open)]="linesOpen" title="خطوط الإنتاج" subtitle="المستخدم بيضيف خطوطه، والمحطات بتنحط تحتها من تعديل المحطة" width="560px">
+<app-modal [(open)]="linesOpen" title="خطوط الإنتاج" subtitle="يضيف المستخدم خطوطه، وتُضاف المحطات تحتها من تعديل المحطة" width="560px">
   <div class="table-wrap">
     <table class="table">
       <thead><tr><th>الرمز</th><th>الاسم</th><th>المحطات</th><th></th></tr></thead>
@@ -166,7 +166,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="4" class="subtle">ما في خطوط بعد. أضف أول خط من تحت.</td></tr>
+          <tr><td colspan="4" class="subtle">لا توجد خطوط بعد. أضف أول خط من الأسفل.</td></tr>
         }
       </tbody>
     </table>

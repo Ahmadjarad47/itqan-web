@@ -1,6 +1,6 @@
 <app-page-header
   title="توقيع عقد: اختيار التهيئة وحجز المواد"
-  subtitle="اختر إصدارات المكوّنات المؤثرة، والنظام بيحدد المتوافق للمتأثرة. وقت التوقيع بتنحجز المواد من المخزون"
+  subtitle="اختر إصدارات المكوّنات المؤثرة، ويحدد النظام المتوافق للمتأثرة. وعند التوقيع تُحجز المواد من المخزون"
   eyebrow="العقد"
   icon="file"
 >
@@ -11,7 +11,7 @@
   <div class="card__header">
     <div>
       <h2 class="card__title">١. إصدارات المكوّنات</h2>
-      <p class="card__subtitle">المؤثرة أولاً، والمتأثرة بتتحدد حسب اختيارك</p>
+      <p class="card__subtitle">المؤثرة أولاً، وتتحدد المتأثرة بحسب اختيارك</p>
     </div>
   </div>
   @if (components().length) {
@@ -48,7 +48,7 @@
       </table>
     </div>
   } @else if (!loading()) {
-    <app-empty-state icon="layers" title="ما في مكوّنات متغيرة" text="صنّف مكوّنات كمتغيرة وأضف لها إصدارات أولاً، أو وقّع العقد مباشرة" />
+    <app-empty-state icon="layers" title="لا توجد مكوّنات متغيرة" text="صنّف مكوّنات كمتغيرة وأضف لها إصدارات أولاً، أو وقّع العقد مباشرة" />
   }
 </section>
 
@@ -58,13 +58,13 @@
       <div class="card__header">
         <div>
           <h2 class="card__title">٢. المواد المطلوبة والمتاح</h2>
-          <p class="card__subtitle">المتاح = الرصيد − المحجوز لأوامر أخرى. النقص ما بيمنع العقد</p>
+          <p class="card__subtitle">المتاح = الرصيد − المحجوز لأوامر أخرى. النقص لا يمنع العقد</p>
         </div>
       </div>
       @if (p.requirements.length) {
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>البطاقة</th><th>المطلوب</th><th>الرصيد</th><th>المتاح</th><th>بينحجز</th><th>الناقص</th></tr></thead>
+            <thead><tr><th>البطاقة</th><th>المطلوب</th><th>الرصيد</th><th>المتاح</th><th>المحجوز</th><th>الناقص</th></tr></thead>
             <tbody>
               @for (r of p.requirements; track r.materialId) {
                 <tr [class.late]="r.missing > 0">
@@ -80,7 +80,7 @@
           </table>
         </div>
       } @else {
-        <p class="subtle" style="padding: 12px 16px">ما في قطع مربوطة ببطاقات منتجات، فما في شي ينحجز.</p>
+        <p class="subtle" style="padding: 12px 16px">لا توجد قطع مربوطة ببطاقات منتجات، لذلك لا يُحجز شيء.</p>
       }
       @if (p.unchecked.length) {
         <p class="field__hint" style="padding: 0 16px">قطع بلا بطاقة (غير مفحوصة): @for (u of p.unchecked; track u.nodeId) { {{ u.code }}&nbsp; }</p>
@@ -96,7 +96,7 @@
       <div>
         <h2 class="card__title">٣. الكمية والعقد</h2>
         @if (shortageCount() > 0) {
-          <p class="card__subtitle">تنبيه: {{ shortageCount() }} بطاقة ما رح تنحجز بالكامل. بتقدر توقّع وتكمّل الحجز لاحقاً</p>
+          <p class="card__subtitle">تنبيه: {{ shortageCount() | arCount: 'card' }} لن تُحجز بالكامل. يمكنك التوقيع وإكمال الحجز لاحقاً</p>
         }
       </div>
     </div>

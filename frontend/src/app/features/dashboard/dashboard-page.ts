@@ -6,7 +6,7 @@ import { SessionStore } from '@application/state/session.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { PROJECT_STATUS_LABELS, TASK_STATUS_LABELS } from '@domain/models';
 import { AnalyticsRange, KpiKey } from '@domain/ports/overview.gateway';
-import { ArDatePipe, MoneyPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { DonutChart } from '@shared/ui/charts/donut-chart';
 import { TimeChart } from '@shared/ui/charts/time-chart';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
@@ -18,7 +18,7 @@ import { StatCard } from '@shared/ui/stat-card/stat-card';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [
+  imports: [ArCountPipe, 
     RouterLink,
     CanDirective,
     StatCard,

@@ -264,7 +264,7 @@ export class ProjectItemsPage {
   protected async removeVersion(version: NodeVersion): Promise<void> {
     const accepted = await this.confirm.ask({
       title: 'حذف الإصدار',
-      message: `سيُحذف ${version.code} مع توافقه. الإصدار المستعمل بتهيئة إنتاج ما بينحذف.`,
+      message: `سيُحذف ${version.code} مع توافقه. الإصدار المستعمل في تهيئة إنتاج لا يُحذف.`,
       confirmLabel: 'حذف',
     });
     if (accepted) await this.changeVersion(() => this.gateway.removeVersion(version), 'تعذّر حذف الإصدار');
@@ -385,7 +385,7 @@ export class ProjectItemsPage {
   protected async removeImpact(impact: NodeImpact): Promise<void> {
     const accepted = await this.confirm.ask({
       title: 'حذف علاقة التأثير',
-      message: `ستُحذف العلاقة بين ${impact.influencer.code} و${impact.affected.code} مع مصفوفتها. الإصدارات بتضل.`,
+      message: `ستُحذف العلاقة بين ${impact.influencer.code} و${impact.affected.code} مع مصفوفتها. تبقى الإصدارات كما هي.`,
       confirmLabel: 'حذف',
     });
     if (!accepted) return;

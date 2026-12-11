@@ -9,7 +9,7 @@ import { EntityId, REJECT_REASON_LABELS, RejectReason, TaskStatus, WorkTask } fr
 import { unreadMessages } from '@domain/rules';
 import { TaskChat } from '../shared/task-chat';
 import { TaskFiles } from '../shared/task-files';
-import { ArDatePipe, NumPipe, RelativeDaysPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, NumPipe, RelativeDaysPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
@@ -31,7 +31,7 @@ const COLUMNS: readonly Column[] = [
 
 @Component({
   selector: 'app-my-tasks-page',
-  imports: [PageHeader, Icon, Modal, ProgressBar, TaskChat, TaskFiles, ArDatePipe, NumPipe, RelativeDaysPipe, Pager],
+  imports: [ArCountPipe, PageHeader, Icon, Modal, ProgressBar, TaskChat, TaskFiles, ArDatePipe, NumPipe, RelativeDaysPipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-tasks-page.html',
   styleUrl: './my-tasks-page.scss',

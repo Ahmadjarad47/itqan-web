@@ -12,7 +12,7 @@ import { RequisitionFilter, RequisitionRow } from '@domain/ports/requisition-boa
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, IsoDate, Requisition, REQUISITION_STATUS_LABELS, RequisitionStatus, UNIT_LABELS } from '@domain/models';
 import { countDifference, diffDays, previewIssueCost, sellingPrice, todayIso } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -50,7 +50,7 @@ interface IssueLine {
 /** Section 2 of screen 4 — outgoing material (تسجيل الصادر). */
 @Component({
   selector: 'app-outbound-panel',
-  imports: [CanDirective, Icon, Modal, EmptyState, ItemPicker, LocationPicker, MovementLog, RequisitionFormDialog, Pager, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [ArCountPipe, CanDirective, Icon, Modal, EmptyState, ItemPicker, LocationPicker, MovementLog, RequisitionFormDialog, Pager, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './outbound-panel.html',
   styleUrls: ['../shared/warehouse-common.scss', './movements.scss'],
@@ -144,6 +144,7 @@ export class OutboundPanel {
 
   protected readonly issueError = computed<string | null>(() => {
     const lines = this.issueLines();
+    if (!this.issueDate()) return 'أدخل تاريخ الصرف';
     if (!lines.some((l) => l.quantity > 0)) return 'أدخل كمية لعنصر واحد على الأقل';
     for (const l of lines) {
       if (l.quantity <= 0) continue;
@@ -166,6 +167,8 @@ export class OutboundPanel {
 
   protected readonly moveError = computed<string | null>(() => {
     if (!this.itemId()) return 'اختر رمز بطاقة العنصر';
+    // An emptied date field used to reach the server as a bad request with no hint of the field.
+    if (!this.date()) return 'أدخل التاريخ';
     if (this.reason() === 'count') {
       if (!this.fromWarehouse()) return 'حدد مكان الجرد';
       if (this.counted() === null || this.counted()! < 0) return 'أدخل الكمية المعدودة';

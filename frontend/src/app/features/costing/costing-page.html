@@ -24,7 +24,7 @@
       [value]="(d.orderCost | money)"
       icon="trending"
       tone="accent"
-      [hint]="'لعدد ' + d.productionQuantity + ' وحدات'"
+      [hint]="'لعدد ' + (d.productionQuantity | arCount: 'unit')"
     />
     <app-stat-card label="تكلفة المواد والمشتريات" [value]="(d.materialCost | money)" icon="package" tone="info" [hint]="(percent(d.materialCost, d.unitCost) | num: '%') + ' من التكلفة'" />
     <app-stat-card label="تكلفة العمالة والعمليات" [value]="(d.processCost | money)" icon="factory" tone="success" [hint]="(percent(d.processCost, d.unitCost) | num: '%') + ' من التكلفة'" />

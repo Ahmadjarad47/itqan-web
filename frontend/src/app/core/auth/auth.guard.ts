@@ -22,10 +22,12 @@ export const redirectIfSignedIn: CanActivateFn = () => {
   return router.parseUrl(firstAllowedLink(inject(AuthorizationService)));
 };
 
-/** The change-password page: only while signed in with a password that must change. */
+/**
+ * The change-password page: any signed-in employee (from the user menu), and the only page while the password must change. The name
+ * stays for the routes that already use it.
+ */
 export const requirePasswordChange: CanActivateFn = () => {
   const session = inject(SessionStore);
   const router = inject(Router);
-  if (!session.isSignedIn()) return router.createUrlTree(['/login']);
-  return session.mustChangePassword() || router.createUrlTree(['/']);
+  return session.isSignedIn() || router.createUrlTree(['/login']);
 };

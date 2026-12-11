@@ -119,7 +119,7 @@
         <div class="dept">
           <div class="dept__head">
             <strong>{{ r.departmentName }}</strong>
-            <span class="subtle num">{{ r.total }} مهام</span>
+            <span class="subtle num">{{ r.total | arCount: 'task' }}</span>
           </div>
           <app-progress-bar [value]="r.progress" />
           <div class="dept__facts">

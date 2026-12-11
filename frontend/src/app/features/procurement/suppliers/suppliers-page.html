@@ -20,7 +20,7 @@
       }
     </select>
     <span class="spacer"></span>
-    <span class="subtle num">{{ list.total().toLocaleString('en') }} مورد</span>
+    <span class="subtle num">{{ list.total() | arCount: 'supplier' }}</span>
   </div>
 
   @if (list.error(); as error) {

@@ -1,6 +1,6 @@
 <app-page-header
   title="أوامر الإنتاج والمنتجات قيد الإنتاج"
-  subtitle="العقود الموقعة مع المواد المحجوزة لها، والوحدات التسلسلية اللي انعملت منها"
+  subtitle="العقود الموقعة مع المواد المحجوزة لها، والوحدات التسلسلية التي أُنشئت منها"
   eyebrow="الإنتاج"
   icon="factory"
 />
@@ -35,7 +35,7 @@
                   <td class="num">{{ o.quantity | num }}</td>
                   <td>{{ o.contractRef }} <span class="subtle num">{{ o.contractDate | arDate: 'short' }}</span></td>
                   <td><span class="badge" [class.badge--primary]="o.status === 'in-production'">{{ statusLabels[o.status] }}</span></td>
-                  <td>@if (o.shortageCount > 0) { <span class="badge badge--danger">{{ o.shortageCount }} بطاقة</span> } @else { — }</td>
+                  <td>@if (o.shortageCount > 0) { <span class="badge badge--danger">{{ o.shortageCount | arCount: 'card' }}</span> } @else { — }</td>
                   <td><a class="btn btn--ghost btn--sm" [routerLink]="['/configuration/orders', o.id]">فتح</a></td>
                 </tr>
               }
@@ -69,7 +69,7 @@
         </div>
         <app-pager [page]="page.page" [pageSize]="page.pageSize" [total]="page.total" (pageChange)="goTo($event)" />
       } @else {
-        <app-empty-state icon="factory" title="لا وحدات بعد" text="الوحدات بتنعمل عند الانتقال للإنتاج" />
+        <app-empty-state icon="factory" title="لا وحدات بعد" text="تُنشأ الوحدات عند الانتقال للإنتاج" />
       }
     }
   }

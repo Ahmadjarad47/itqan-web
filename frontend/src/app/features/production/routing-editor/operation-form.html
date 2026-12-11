@@ -2,12 +2,14 @@
 
 <fieldset class="guard stack-sm" [disabled]="readonly()">
 
+@if (seesCost()) {
 <div class="cost-strip">
   <div><span>العمالة</span><strong class="num">{{ cost()?.labour | money }}</strong></div>
   <div><span>المستهلكات</span><strong class="num">{{ cost()?.consumables | money }}</strong></div>
   <div><span>المقاول الفرعي</span><strong class="num">{{ cost()?.subcontract | money }}</strong></div>
   <div class="total"><span>تكلفة العملية / وحدة</span><strong class="num">{{ cost()?.unitCost | money }}</strong></div>
 </div>
+}
 
 <h3 class="section-title"><app-icon name="route" [size]="15" /> تعريف العملية</h3>
 <div class="form-grid">
@@ -53,7 +55,7 @@
     </label>
     @if (legacyCompanyCost(); as legacy) {
       <p class="field__hint span-full">
-        هذه العملية محسوبة بالساعات القديمة ({{ legacy | money }} للساعة) لحد ما تُدخل تكلفة العنصر.
+        هذه العملية محسوبة بالساعات القديمة ({{ legacy | money }} للساعة) إلى أن تُدخل تكلفة العنصر.
       </p>
     }
   } @else {
@@ -65,7 +67,7 @@
           <option [value]="ws.id" [selected]="ws.id === op.workstationId">{{ ws.code }} — {{ ws.name }} (سعرها اليوم {{ ws.hourlyRate }} $/ساعة)</option>
         }
       </select>
-      <span class="field__hint">اختيار محطة بينسخ سعرها اليوم على العملية، وبيضل محفوظ فيها لو تغيّر سعر المحطة بعدين.</span>
+      <span class="field__hint">اختيار محطة ينسخ سعرها اليوم إلى العملية، ويبقى محفوظاً فيها حتى لو تغيّر سعر المحطة لاحقاً.</span>
     </label>
     <div class="field span-full">
       <span class="field__label">طريقة احتساب التكلفة</span>
@@ -139,7 +141,7 @@
   @if (op.location !== 'internal') {
     <div class="field">
       <span class="field__label">مدة التنفيذ لدى الجهة المنفذة</span>
-      <strong class="num duration">{{ externalDays() }} يوم</strong>
+      <strong class="num duration">{{ externalDays() | arCount: 'day' }}</strong>
     </div>
   } @else {
     <label class="field">
@@ -171,7 +173,7 @@
   <p class="field__hint">سجّل فقط المواد التي نسلّمها للمقاول من مستودعاتنا — المواد التي يوفرها المقاول مشمولة في تكلفة التنفيذ الخارجي.</p>
 }
 @if (op.location === 'internal' && op.costMode === 'lump') {
-  <p class="field__hint">المبلغ المقطوع يشمل المستهلكات: بتنخصم من المخزون وما بتنضاف للتكلفة.</p>
+  <p class="field__hint">المبلغ المقطوع يشمل المستهلكات: تُخصم من المخزون ولا تُضاف إلى التكلفة.</p>
 }
 <div class="list">
   @for (c of op.consumables; track c.materialId) {

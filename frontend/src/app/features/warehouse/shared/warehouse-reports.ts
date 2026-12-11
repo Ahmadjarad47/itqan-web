@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { InventoryReportsStore } from '@application/state/inventory-reports.store';
 import { WarehouseStore } from '@application/state/warehouse.store';
 import { EntityId, UNIT_LABELS } from '@domain/models';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { downloadCsv } from './csv';
@@ -22,7 +22,7 @@ const PERIODS = [7, 30, 60, 90, 180, 365];
 /** The four SRS reports, per selected warehouse or across all warehouses. */
 @Component({
   selector: 'app-warehouse-reports',
-  imports: [RouterLink, Icon, EmptyState, NumPipe, MoneyPipe, ArDatePipe],
+  imports: [ArCountPipe, RouterLink, Icon, EmptyState, NumPipe, MoneyPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warehouse-reports.html',
   styleUrls: ['./warehouse-common.scss', './warehouse-reports.scss'],

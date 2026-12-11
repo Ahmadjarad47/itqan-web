@@ -201,9 +201,6 @@
   transition: all 0.2s;
 }
 
-.file-input {
-  padding-top: 7px;
-}
 
 .list-bar {
   display: flex;
@@ -217,5 +214,34 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+}
+.file-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  cursor: pointer;
+
+  &__name {
+    color: var(--text-muted);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // Covers the row so a click anywhere opens the browser's picker; keyboard focus still lands on it.
+  &__input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  &:focus-within .btn {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 }

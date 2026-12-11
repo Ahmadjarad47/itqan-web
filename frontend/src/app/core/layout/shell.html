@@ -90,7 +90,7 @@
       </div>
 
       <div class="menu-anchor">
-        <button type="button" class="user" (click)="toggleMenu($event, 'user')">
+        <button type="button" class="user" aria-label="قائمة المستخدم" [attr.aria-expanded]="menu() === 'user'" (click)="toggleMenu($event, 'user')">
           <app-avatar [name]="session.displayName()" [size]="36" />
           <span class="user__text">
             <strong>{{ session.displayName() }}</strong>
@@ -101,8 +101,11 @@
         @if (menu() === 'user') {
           <div class="dropdown" animate.enter="dropdown-enter" animate.leave="leave-fade" (click)="$event.stopPropagation()">
             <div class="dropdown__head"><strong>{{ session.displayName() }}</strong></div>
+            <button type="button" class="dropdown__action" routerLink="/change-password" (click)="menu.set(null)">
+              <app-icon name="shield" [size]="16" /> تغيير كلمة السر
+            </button>
             <button type="button" class="dropdown__action" data-testid="logout" (click)="logout()">
-              <app-icon name="refresh" [size]="16" /> تسجيل الخروج
+              <app-icon name="logout" [size]="16" /> تسجيل الخروج
             </button>
           </div>
         }

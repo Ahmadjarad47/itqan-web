@@ -53,6 +53,7 @@ export class ProjectListPage {
   protected readonly disciplines = DISCIPLINE_KEYS.map((key) => ({ key, label: DISCIPLINES[key].label }));
   protected readonly creating = signal(false);
   protected readonly image = signal<string | null>(null);
+  protected readonly imageName = signal('');
 
   protected readonly view = signal<'cards' | 'hierarchy'>('cards');
   protected readonly programOpen = signal(false);
@@ -141,13 +142,16 @@ export class ProjectListPage {
 
   protected async onImage(event: Event): Promise<void> {
     const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) this.image.set(await readImageAsDataUrl(file));
+    if (!file) return;
+    this.imageName.set(file.name);
+    this.image.set(await readImageAsDataUrl(file));
   }
 
   protected openCreate(): void {
     const program = this.list.filter().program;
     this.form.reset({ programId: program === 'none' ? '' : program });
     this.image.set(null);
+    this.imageName.set('');
     this.creating.set(true);
   }
 

@@ -33,7 +33,7 @@ import {
   researchDays,
   todayIso,
 } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { CustomFieldChange, CustomFieldsForm } from '@shared/ui/custom-fields/custom-fields-form';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { AttachmentList } from '@shared/ui/file-drop/attachment-list';
@@ -48,7 +48,7 @@ import { QuotesPanel } from './quotes-panel';
 
 @Component({
   selector: 'app-purchase-detail-page',
-  imports: [RouterLink, CanDirective, CustomFieldsForm, Icon, ProgressRing, FileDrop, AttachmentList, EmptyState, QuotesPanel, ContactsPanel, AwardsPanel, OptionsReport, McdmPanel, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [ArCountPipe, RouterLink, CanDirective, CustomFieldsForm, Icon, ProgressRing, FileDrop, AttachmentList, EmptyState, QuotesPanel, ContactsPanel, AwardsPanel, OptionsReport, McdmPanel, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-detail-page.html',
   styleUrl: './purchase-detail-page.scss',

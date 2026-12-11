@@ -42,7 +42,9 @@
           <th>العمليات</th>
           <th>الساعات</th>
           <th>الفترة</th>
-          <th>تكلفة العمليات / وحدة</th>
+          @if (seesCost()) {
+            <th>تكلفة العمليات / وحدة</th>
+          }
           <th>التقدم</th>
         </tr>
       </thead>
@@ -78,7 +80,9 @@
                 —
               }
             </td>
-            <td class="num">{{ row.item.operationCost | money }}</td>
+            @if (seesCost()) {
+              <td class="num">{{ row.item.operationCost | money }}</td>
+            }
             <td style="width: 170px">
               <div class="row">
                 <app-progress-bar [value]="row.item.progress" />
@@ -89,7 +93,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="8">@if ((!loaded() || reports.pool.outdated()) && reports.pool.error()) {<div class="state" role="alert"><span>تعذّر تحميل الحوض: {{ reports.pool.error() }}</span><button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button></div>} @else if (!loaded()) {<div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…"><span class="skeleton skeleton--line" style="width: 100%"></span><span class="skeleton skeleton--line" style="width: 90%"></span></div>} @else if (!reports.pool.outdated()) {<app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» للمكونات من صفحة التفاصيل لتظهر هنا." />}</td></tr>
+          <tr><td [attr.colspan]="seesCost() ? 8 : 7">@if ((!loaded() || reports.pool.outdated()) && reports.pool.error()) {<div class="state" role="alert"><span>تعذّر تحميل الحوض: {{ reports.pool.error() }}</span><button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button></div>} @else if (!loaded()) {<div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…"><span class="skeleton skeleton--line" style="width: 100%"></span><span class="skeleton skeleton--line" style="width: 90%"></span></div>} @else if (!reports.pool.outdated()) {<app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» للمكونات من صفحة التفاصيل لتظهر هنا." />}</td></tr>
         }
       </tbody>
     </table>

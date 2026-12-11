@@ -78,7 +78,7 @@
             <td class="num nowrap">
               @let research = row.request.researchDays;
               @if (research !== null) {
-                <span class="badge" [class.badge--danger]="research > 14" [class.badge--warning]="research > 7 && research <= 14">{{ research }} يوم</span>
+                <span class="badge" [class.badge--danger]="research > 14" [class.badge--warning]="research > 7 && research <= 14">{{ research | arCount: 'day' }}</span>
               } @else {
                 <span class="subtle">—</span>
               }
@@ -102,7 +102,7 @@
                 <div class="eta">
                   <span class="num">{{ row.request.eta | arDate: 'short' }}</span>
                   @if (row.request.etaDelayDays > 0 && !row.request.completed) {
-                    <span class="badge badge--danger num">+{{ row.request.etaDelayDays }} يوم</span>
+                    <span class="badge badge--danger num">+{{ row.request.etaDelayDays | arCount: 'day' }}</span>
                   }
                 </div>
               } @else {

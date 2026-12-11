@@ -83,6 +83,7 @@ interface PurchaseDto {
   number: string;
   title: string;
   projectId: string | null;
+  projectCode: string | null;
   nodeId: string | null;
   materialId: string | null;
   warehouseId: string | null;
@@ -164,6 +165,7 @@ export class HttpPurchaseRepository extends HttpRepository<PurchaseRequest, Purc
       number: dto.number,
       title: dto.title,
       projectId: dto.projectId,
+      projectCode: dto.projectCode,
       nodeId: dto.nodeId,
       materialId: dto.materialId,
       warehouseId: dto.warehouseId,

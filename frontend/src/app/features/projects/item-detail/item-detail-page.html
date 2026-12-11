@@ -279,6 +279,10 @@
                     <app-progress-bar [value]="purchaseStatus()?.progress ?? 0" />
                     <app-icon name="chevron-left" [size]="18" />
                   </a>
+                } @else if (canOpenPurchase()) {
+                  <button type="button" class="btn btn--sm" [disabled]="openingPurchase()" (click)="openPurchase()">
+                    <app-icon name="cart" [size]="15" /> فتح طلب شراء لهذا المكون
+                  </button>
                 }
               </div>
             }

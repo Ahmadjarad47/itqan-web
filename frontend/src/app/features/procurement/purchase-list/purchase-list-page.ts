@@ -10,7 +10,7 @@ import { PRIORITY_LABELS, PurchasePriority, Unit, UNIT_LABELS } from '@domain/mo
 import { PurchasableComponent } from '@domain/ports/repositories';
 import { PurchaseListFilter, PurchaseRow, PurchaseSegment, PurchaseSummary } from '@domain/ports/purchase-list';
 import { createPurchaseStages } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -33,7 +33,7 @@ import { FormDraft } from '@shared/ui/form-draft/form-draft';
 
 @Component({
   selector: 'app-purchase-list-page',
-  imports: [ReactiveFormsModule, FormDraft, RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, ProgressBar, StageDots, MoneyPipe, NumPipe, ArDatePipe, Pager, SupplierPicker],
+  imports: [ArCountPipe, ReactiveFormsModule, FormDraft, RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, ProgressBar, StageDots, MoneyPipe, NumPipe, ArDatePipe, Pager, SupplierPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-list-page.html',
   styleUrl: './purchase-list-page.scss',

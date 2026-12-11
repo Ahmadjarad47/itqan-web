@@ -127,7 +127,7 @@
                 <span class="shelf__name">{{ sh.name || 'بدون وصف' }}</span>
                 <span class="subtle">
                   @if (usageKnown()) {
-                    {{ st?.items ?? 0 }} عنصر · {{ (st?.quantity ?? 0) | num }} وحدة
+                    {{ (st?.items ?? 0) | arCount: 'item' }} · {{ (st?.quantity ?? 0) | num }} وحدة
                   } @else {
                     — تعذّرت قراءة محتوى الرف أو لم تكتمل
                   }

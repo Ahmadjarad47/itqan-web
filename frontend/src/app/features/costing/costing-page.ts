@@ -12,7 +12,7 @@ import { EntityId, UNIT_LABELS } from '@domain/models';
 import { NodeCosting } from '@domain/ports/overview.gateway';
 import { nextExpanded } from '@domain/rules';
 import { parseNumber } from '@shared/forms/parse-number';
-import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { PageHeader } from '@shared/ui/page-header/page-header';
@@ -25,7 +25,7 @@ interface CostRow {
 
 @Component({
   selector: 'app-costing-page',
-  imports: [RouterLink, PageHeader, StatCard, Icon, EmptyState, MoneyPipe, NumPipe],
+  imports: [ArCountPipe, RouterLink, PageHeader, StatCard, Icon, EmptyState, MoneyPipe, NumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './costing-page.html',
   styleUrl: './costing-page.scss',

@@ -11,7 +11,7 @@
 </app-page-header>
 
 @if (project()?.kind === 'template') {
-  <p class="subtle" data-testid="template-contract-note"><app-icon name="alert" [size]="14" /> هذا قالب: العقود بتتوقّع على نسخ الإنتاج (قيد الإنتاج) مو على القوالب.</p>
+  <p class="subtle" data-testid="template-contract-note"><app-icon name="alert" [size]="14" /> هذا قالب: العقود تُوقَّع على نسخ الإنتاج (قيد الإنتاج) لا على القوالب.</p>
 }
 
 <section class="card">
@@ -75,7 +75,7 @@
   <div class="card__header">
     <div>
       <h2 class="card__title"><app-icon name="git-merge" [size]="18" /> علاقات التأثير ومصفوفة المواءمة</h2>
-      <p class="card__subtitle">المؤثر بيحدد المتاح من المتأثر. زوج الإصدارات اللي مو مذكور = غير متوافق</p>
+      <p class="card__subtitle">المؤثر يحدد المتاح من المتأثر. زوج الإصدارات غير المذكور = غير متوافق</p>
     </div>
     <button *appCan="'bom.edit'" type="button" class="btn btn--primary btn--sm" (click)="openRelation()"><app-icon name="plus" [size]="15" /> علاقة جديدة</button>
   </div>
@@ -107,7 +107,7 @@
       <app-pager [page]="impactPage()" [pageSize]="impactPageSize" [total]="impacts().length" (pageChange)="wantedImpactPage.set($event)" />
     }
   } @else {
-    <app-empty-state icon="git-merge" title="ما في علاقات بعد" text="صنّف مكوّناً كمؤثر وآخر كمتأثر (أو مؤثر ومتأثر) ثم اربطهما" />
+    <app-empty-state icon="git-merge" title="لا توجد علاقات بعد" text="صنّف مكوّناً كمؤثر وآخر كمتأثر (أو مؤثر ومتأثر) ثم اربطهما" />
   }
 </section>
 
@@ -132,7 +132,7 @@
           <button type="button" [class.active]="role() === 'affected'" (click)="role.set('affected')">متأثر</button>
           <button type="button" [class.active]="role() === 'both'" (click)="role.set('both')">مؤثر ومتأثر</button>
         </div>
-        <span class="field__hint">«مؤثر ومتأثر»: بيتأثر بمكوّن وبيأثر على غيره بنفس الوقت. تغيير الدور مسموح طالما بيناسب علاقات المكوّن الحالية</span>
+        <span class="field__hint">«مؤثر ومتأثر»: يتأثر بمكوّن ويؤثر في غيره في الوقت نفسه. تغيير الدور مسموح ما دام يناسب علاقات المكوّن الحالية</span>
       </div>
       <div class="field">
         <span class="field__label">المعايير</span>
@@ -146,7 +146,7 @@
       </label>
 
       @if (variability() === 'variable' && item.variability !== 'variable' && relatedNodes().length) {
-        <p class="field__hint">المكوّن مرتبط بمكوّنات متغيرة: اختر مع أي من إصداراتها بيتوافق الإصدار v1.</p>
+        <p class="field__hint">المكوّن مرتبط بمكوّنات متغيرة: اختر مع أي من إصداراتها يتوافق الإصدار v1.</p>
         @for (other of relatedNodes(); track other.id) {
           <fieldset class="field">
             <legend class="field__label">{{ other.label }}</legend>
@@ -197,7 +197,7 @@
 </app-modal>
 
 <!-- a new relation -->
-<app-modal [(open)]="relationOpen" title="علاقة تأثير جديدة" subtitle="المؤثر بيحدد المتاح من المتأثر">
+<app-modal [(open)]="relationOpen" title="علاقة تأثير جديدة" subtitle="المؤثر يحدد المتاح من المتأثر">
   <div class="stack">
     <label class="field">
       <span class="field__label">المؤثر</span>
@@ -218,7 +218,7 @@
       <input class="input" [value]="newDescription()" (input)="newDescription.set($any($event.target).value)" />
     </label>
     @if (newRelationNeedsMatrix()) {
-      <p class="field__hint">الاتنين متغيرين: بتحتاج جدول المواءمة قبل الحفظ.</p>
+      <p class="field__hint">كلاهما متغيّر: يلزم جدول المواءمة قبل الحفظ.</p>
     }
     <button type="button" class="btn btn--primary" [disabled]="saving()" (click)="createRelation()">{{ newRelationNeedsMatrix() ? 'التالي: جدول المواءمة' : 'إضافة العلاقة' }}</button>
   </div>

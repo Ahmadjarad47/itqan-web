@@ -8,7 +8,7 @@ import { InventoryReportsStore } from '@application/state/inventory-reports.stor
 import { RequisitionStore } from '@application/state/warehouse.store';
 
 import { addDays, todayIso } from '@domain/rules';
-import { MoneyPipe } from '@shared/pipes/format.pipes';
+import { MoneyPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { StatCard } from '@shared/ui/stat-card/stat-card';
@@ -18,7 +18,7 @@ import { OutboundPanel } from './outbound-panel';
 /** Screen 4 — warehouse movement: incoming (الوارد) and outgoing (الصادر). */
 @Component({
   selector: 'app-movements-page',
-  imports: [PageHeader, StatCard, Icon, MoneyPipe, InboundPanel, OutboundPanel],
+  imports: [ArCountPipe, PageHeader, StatCard, Icon, MoneyPipe, InboundPanel, OutboundPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="حركة المستودع" subtitle="تسجيل الوارد وحفظ الفواتير، وتسجيل الصادر لطلبات الاحتياج والمناقلة والشطب" eyebrow="إدارة المستودعات" icon="refresh">
@@ -30,10 +30,10 @@ import { OutboundPanel } from './outbound-panel';
 
     @let k = kpis();
     <section class="kpis">
-      <app-stat-card label="وارد آخر 30 يوم" [value]="k.inValue === null ? '…' : (k.inValue | money: true)" icon="download" tone="success" [hint]="k.inCount === null ? '' : k.inCount.toLocaleString('en') + ' عملية إدخال'" />
-      <app-stat-card label="صادر آخر 30 يوم (تكلفة)" [value]="k.outValue === null ? '…' : (k.outValue | money: true)" icon="upload" tone="info" [hint]="k.outCount === null ? '' : k.outCount.toLocaleString('en') + ' عملية إخراج'" />
+      <app-stat-card label="وارد آخر 30 يوماً" [value]="k.inValue === null ? '…' : (k.inValue | money: true)" icon="download" tone="success" [hint]="k.inCount === null ? '' : (k.inCount | arCount: 'receipt')" />
+      <app-stat-card label="صادر آخر 30 يوماً (تكلفة)" [value]="k.outValue === null ? '…' : (k.outValue | money: true)" icon="upload" tone="info" [hint]="k.outCount === null ? '' : (k.outCount | arCount: 'issue')" />
       <app-stat-card label="طلبات توريد بانتظار الاستلام" [value]="k.awaiting ?? '—'" icon="truck" [tone]="k.awaiting ? 'warning' : 'success'" />
-      <app-stat-card label="طلبات احتياج مفتوحة" [value]="k.requisitions === null ? '…' : k.requisitions.toLocaleString('en')" icon="inbox" [tone]="k.overdue ? 'danger' : 'primary'" [hint]="k.overdue ? k.overdue + ' متأخر' : ''" />
+      <app-stat-card label="طلبات احتياج مفتوحة" [value]="k.requisitions === null ? '…' : k.requisitions.toLocaleString('en')" icon="inbox" [tone]="k.overdue ? 'danger' : 'primary'" [hint]="k.overdue ? (k.overdue | arCount: 'requestLate') : ''" />
     </section>
 
     @if (tab() === 'in') {

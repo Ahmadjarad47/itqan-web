@@ -12,7 +12,7 @@ import { EntityId, PRIORITY_LABELS, PurchasePriority, UNIT_LABELS } from '@domai
 import { SupplySuggestion } from '@domain/ports/inventory-reports.gateway';
 import { SupplyRequestCounts, SupplyRequestFilter, SupplyRequestRow, SupplySegment, SupplySort } from '@domain/ports/supply-requests';
 import { createPurchaseStages, currentStageIndex, purchaseProgress, purchaseStatusLabel, stockLevel, suggestedSupply, todayIso } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -32,7 +32,7 @@ const REFRESH_DELAY_MS = 500;
 /** Screen 3 — warehouse supply requests, their stage and tracking. Every list, count and total comes from the server. */
 @Component({
   selector: 'app-supply-requests-page',
-  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, ProgressBar, StageDots, ItemPicker, Pager, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [ArCountPipe, RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, ProgressBar, StageDots, ItemPicker, Pager, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './supply-requests-page.html',
   styleUrls: ['../shared/warehouse-common.scss', './supply-requests-page.scss'],

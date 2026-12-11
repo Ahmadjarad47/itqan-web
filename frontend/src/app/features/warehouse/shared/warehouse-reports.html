@@ -28,7 +28,7 @@
       @if (report() !== 'critical') {
         <select class="select input--sm" (change)="period.set(+$any($event.target).value)">
           @for (p of periods; track p) {
-            <option [value]="p" [selected]="p === period()">{{ report() === 'expiry' ? 'خلال ' : 'آخر ' }}{{ p }} يوم</option>
+            <option [value]="p" [selected]="p === period()">{{ report() === 'expiry' ? 'خلال ' : 'آخر ' }}{{ p | arCount: 'day' }}</option>
           }
         </select>
       }
@@ -47,7 +47,7 @@
                 <td class="num">{{ r.quantity | num }} {{ unitLabels[r.item.unit] }}</td>
                 <td class="num">{{ r.value | money }}</td>
                 <td class="num muted">{{ r.lastOut ? (r.lastOut | arDate) : 'لم يُصرف' }}</td>
-                <td><span class="badge" [class.badge--danger]="r.idleDays >= 90" [class.badge--warning]="r.idleDays < 90">{{ r.idleDays }} يوم</span></td>
+                <td><span class="badge" [class.badge--danger]="r.idleDays >= 90" [class.badge--warning]="r.idleDays < 90">{{ r.idleDays | arCount: 'day' }}</span></td>
               </tr>
             } @empty {
               <tr><td colspan="5">@if (loading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="archive" title="لا توجد عناصر راكدة في هذه الفترة" />}</td></tr>
@@ -106,7 +106,7 @@
                 <td class="num">{{ r.quantity | num }} {{ unitLabels[r.item.unit] }}</td>
                 <td class="muted ltr">{{ r.reference }}</td>
                 <td class="num">{{ r.expiryDate | arDate }}</td>
-                <td><span class="badge" [class.badge--danger]="r.days < 0" [class.badge--warning]="r.days >= 0">{{ r.days < 0 ? 'منتهي منذ ' + -r.days + ' يوم' : r.days + ' يوم' }}</span></td>
+                <td><span class="badge" [class.badge--danger]="r.days < 0" [class.badge--warning]="r.days >= 0">{{ r.days < 0 ? 'منتهي منذ ' + (-r.days | arCount: 'day') : (r.days | arCount: 'day') }}</span></td>
               </tr>
             } @empty {
               <tr><td colspan="5">@if (loading()) {<p class="loading-note" role="status">جارٍ التحميل…</p>} @else {<app-empty-state icon="clock" title="لا توجد دفعات تقترب من نهاية صلاحيتها" />}</td></tr>

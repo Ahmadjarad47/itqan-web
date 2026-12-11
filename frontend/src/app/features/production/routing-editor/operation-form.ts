@@ -6,6 +6,7 @@ import { InventoryStore } from '@application/state/inventory.store';
 import { RoutingStore, WorkstationStore } from '@application/state/routing.store';
 import { ProductionUseCase } from '@application/use-cases/production.use-case';
 import { ToastService } from '@core/feedback/toast.service';
+import { AuthorizationService } from '@application/auth/authorization.service';
 import {
   COST_MODE_LABELS,
   EntityId,
@@ -22,7 +23,7 @@ import {
 import { diffDays } from '@domain/rules';
 import { DepartmentStore } from '@application/state/organization.store';
 import { NumberRules, parseNumber } from '@shared/forms/parse-number';
-import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { CustomFieldChange, CustomFieldsForm } from '@shared/ui/custom-fields/custom-fields-form';
 import { Icon } from '@shared/ui/icon/icon';
 
@@ -31,7 +32,7 @@ type OpChanges = Partial<Omit<RoutingOperation, 'id' | 'nodeId'>>;
 /** Full editor of a routing operation; every change is saved immediately. */
 @Component({
   selector: 'app-operation-form',
-  imports: [Icon, CustomFieldsForm, MoneyPipe, NumPipe],
+  imports: [ArCountPipe, Icon, CustomFieldsForm, MoneyPipe, NumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './operation-form.html',
   styleUrl: './operation-form.scss',
@@ -42,6 +43,9 @@ export class OperationForm {
   private readonly bom = inject(BomStore);
   private readonly insights = inject(ProjectInsightsQuery);
   private readonly toast = inject(ToastService);
+  /** The cost strip is for costing.view (the server sends production no figures). */
+  protected readonly seesCost = computed(() => this.auth.can('costing.view'));
+  private readonly auth = inject(AuthorizationService);
   protected readonly inventory = inject(InventoryStore);
   protected readonly workstations = inject(WorkstationStore);
   protected readonly departments = inject(DepartmentStore);

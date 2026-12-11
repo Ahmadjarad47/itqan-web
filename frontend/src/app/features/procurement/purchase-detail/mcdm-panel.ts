@@ -5,13 +5,13 @@ import { PurchaseWorkflowUseCase } from '@application/use-cases/purchase-workflo
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, PurchaseRequest } from '@domain/models';
 import { evaluateMcdm, isMcdmWinner } from '@domain/rules';
-import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 
 /** Multi-criteria decision matrix (weighted sum) for supplier selection. */
 @Component({
   selector: 'app-mcdm-panel',
-  imports: [Icon, NumPipe, MoneyPipe],
+  imports: [ArCountPipe, Icon, NumPipe, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mcdm-panel.html',
   styleUrl: './mcdm-panel.scss',

@@ -16,7 +16,7 @@
   align-items: start;
 
   @media (max-width: 1250px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr); // minmax: a wide table scrolls inside its card instead of widening the page
   }
 }
 

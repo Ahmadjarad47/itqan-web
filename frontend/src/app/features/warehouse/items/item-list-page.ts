@@ -21,7 +21,7 @@ import {
   UNIT_LABELS,
 } from '@domain/models';
 import { sellingPrice, stockLevel, StockLevel } from '@domain/rules';
-import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -33,7 +33,7 @@ import { ItemWizard } from './item-wizard';
 /** Screen 2 — product cards (بطاقات المنتجات). */
 @Component({
   selector: 'app-item-list-page',
-  imports: [CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, ItemWizard, Pager],
+  imports: [ArCountPipe, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, ItemWizard, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-list-page.html',
   styleUrls: ['../shared/warehouse-common.scss', './item-list-page.scss'],

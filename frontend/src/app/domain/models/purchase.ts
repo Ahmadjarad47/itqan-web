@@ -154,6 +154,8 @@ export interface PurchaseRequest extends Entity, HasCustomFields {
   readonly title: string;
   /** Null for standalone purchases that are not linked to any project. */
   readonly projectId: EntityId | null;
+  /** The project's code as the server sends it: shown when the reader may not open the project itself (no projects.view). */
+  readonly projectCode?: string | null;
   readonly nodeId: EntityId | null;
   /** Product card for warehouse supply requests (طلب توريد للمستودعات). */
   readonly materialId: EntityId | null;

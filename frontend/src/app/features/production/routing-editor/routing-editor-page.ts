@@ -12,7 +12,7 @@ import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, OperationGroup, RoutingOperation, UNIT_LABELS } from '@domain/models';
 import { todayIso } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -22,7 +22,7 @@ import { OperationForm } from './operation-form';
 
 @Component({
   selector: 'app-routing-editor-page',
-  imports: [RouterLink, CanDirective, Icon, Modal, ProductVisual, ProgressBar, ProgressRing, EmptyState, OperationForm, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [ArCountPipe, RouterLink, CanDirective, Icon, Modal, ProductVisual, ProgressBar, ProgressRing, EmptyState, OperationForm, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './routing-editor-page.html',
   styleUrl: './routing-editor-page.scss',
@@ -42,6 +42,9 @@ export class RoutingEditorPage {
 
   private readonly auth = inject(AuthorizationService);
   protected readonly canEdit = computed(() => this.auth.can('routing.edit'));
+  /** Production (production.view) opens the route without projects.view or costing.view: no link to the component page, no costs. */
+  protected readonly canOpenComponent = computed(() => this.auth.can('projects.view'));
+  protected readonly seesCost = computed(() => this.auth.can('costing.view'));
   protected readonly unitLabels = UNIT_LABELS;
   protected readonly today = todayIso();
   protected readonly editingId = signal<EntityId | null>(null);
@@ -86,12 +89,12 @@ export class RoutingEditorPage {
   protected async groupSelected(): Promise<void> {
     const cost = this.groupCost();
     if (cost === null || cost < 0) {
-      this.toast.warning('اكتب تكلفة المجموعة', 'تكلفة وحدة من العنصر، وبتحلّ محل تكاليف العمليات');
+      this.toast.warning('اكتب تكلفة المجموعة', 'تكلفة وحدة من العنصر، وتحلّ محل تكاليف العمليات');
       return;
     }
     try {
       await this.routing.groupOperations(this.nodeId(), [...this.selected()], cost);
-      this.toast.success('جُمعت العمليات', 'صارت بتكلفة واحدة');
+      this.toast.success('جُمعت العمليات', 'أصبحت بتكلفة واحدة');
       this.selected.set(new Set());
       this.groupCost.set(null);
     } catch (error) {
@@ -109,7 +112,7 @@ export class RoutingEditorPage {
   protected async dissolve(group: OperationGroup): Promise<void> {
     const accepted = await this.confirm.ask({
       title: 'فك مجموعة العمليات',
-      message: 'ستُحسب كل عملية بتكلفتها لحالها من جديد.',
+      message: 'ستُحسب كل عملية بتكلفتها المنفصلة من جديد.',
       confirmLabel: 'فك المجموعة',
     });
     if (accepted) await this.routing.dissolveGroup(group).catch((error: Error) => this.toast.error('تعذّر فك المجموعة', error.message));
@@ -139,6 +142,11 @@ export class RoutingEditorPage {
 
   constructor() {
     this.insights.watch(() => this.node()?.projectId);
+    // The project by its id (for the lot size and name): the project list itself needs projects.view, which production may lack.
+    effect(() => {
+      const projectId = this.node()?.projectId;
+      untracked(() => void this.projects.ensure(projectId));
+    });
     // The component and its route may be outside what was read at start-up.
     effect(() => {
       const id = this.nodeId();

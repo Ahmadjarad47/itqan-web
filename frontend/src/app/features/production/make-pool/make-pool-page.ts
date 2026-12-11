@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthorizationService } from '@application/auth/authorization.service';
 import { BomStore } from '@application/state/bom.store';
 import { ProductionReportsStore } from '@application/state/production-reports.store';
 import { ProjectStore } from '@application/state/project.store';
@@ -29,6 +30,9 @@ export class MakePoolPage {
   private readonly bom = inject(BomStore);
   protected readonly reports = inject(ProductionReportsStore);
   protected readonly projects = inject(ProjectStore);
+  /** The cost column is for costing.view only (the server sends no cost to others). */
+  private readonly auth = inject(AuthorizationService);
+  protected readonly seesCost = computed(() => this.auth.can('costing.view'));
 
   protected readonly projectFilter = signal('');
   protected readonly filter = signal<PoolFilter>('all');

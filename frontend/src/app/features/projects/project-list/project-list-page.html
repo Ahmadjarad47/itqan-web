@@ -200,7 +200,12 @@
     </label>
     <label class="field">
       <span class="field__label">صورة المنتج</span>
-      <input class="input file-input" type="file" accept="image/*" (change)="onImage($event)" />
+      <!-- the browser's own file box speaks the browser's language («Choose File»): an Arabic button over a hidden input -->
+      <span class="file-pick">
+        <span class="btn btn--sm"><app-icon name="image" [size]="15" /> اختر صورة</span>
+        <span class="file-pick__name">{{ imageName() || 'لم تُختر صورة' }}</span>
+        <input class="file-pick__input" type="file" accept="image/*" (change)="onImage($event)" />
+      </span>
     </label>
     <label class="field span-full">
       <span class="field__label">الوصف</span>

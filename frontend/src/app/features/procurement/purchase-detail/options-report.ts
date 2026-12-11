@@ -4,7 +4,7 @@ import { PurchaseWorkflowUseCase } from '@application/use-cases/purchase-workflo
 import { ToastService } from '@core/feedback/toast.service';
 import { CONTACT_CHANNEL_LABELS, EntityId, PurchaseRequest } from '@domain/models';
 import { awardedQuantity, quoteTotal, researchDays, todayIso } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 
 /**
@@ -13,7 +13,7 @@ import { Icon } from '@shared/ui/icon/icon';
  */
 @Component({
   selector: 'app-options-report',
-  imports: [Icon, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [ArCountPipe, Icon, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (request().quotes.length) {
@@ -30,7 +30,7 @@ import { Icon } from '@shared/ui/icon/icon';
           <li><span>عدد الموردين الذين تم التواصل معهم</span><b class="num">{{ request().contacts.length }}</b></li>
           <li><span>عدد العروض المستلمة</span><b class="num">{{ request().quotes.length }}</b></li>
           @if (research() !== null) {
-            <li><span>مدة البحث في السوق</span><b class="num">{{ research() }} يوم</b></li>
+            <li><span>مدة البحث في السوق</span><b class="num">{{ research() | arCount: 'day' }}</b></li>
           }
           <li><span>فارق السعر بين أعلى وأدنى عرض</span><b class="num">{{ spread() | money }}</b></li>
         </ul>
@@ -58,7 +58,7 @@ import { Icon } from '@shared/ui/icon/icon';
                   <td class="num">{{ row.unitPrice | money }}</td>
                   <td class="num">{{ row.offered | num }}</td>
                   <td class="num"><strong>{{ row.total | money }}</strong></td>
-                  <td class="num">{{ row.lead | num }} يوم</td>
+                  <td class="num">{{ row.lead | arCount: 'day' }}</td>
                   <td><small>{{ row.terms || '—' }} · {{ row.warranty || '—' }}</small></td>
                   <td><small>{{ row.channel }}{{ row.receivedAt ? ' · ' : '' }}{{ row.receivedAt | arDate: 'short' }}</small></td>
                   <td>

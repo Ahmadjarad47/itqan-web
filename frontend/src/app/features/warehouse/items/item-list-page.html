@@ -137,7 +137,7 @@
       <div class="row option-row">
         <input class="input input--sm" [value]="o.name" (change)="renameOption(o, $any($event.target).value)" />
         <input class="input input--sm ltr code-input" maxlength="5" [value]="o.code" (change)="recodeOption(o, $any($event.target).value)" />
-        <span class="subtle nowrap">{{ usage().get(o.id) ?? 0 }} بطاقة</span>
+        <span class="subtle nowrap">{{ usage().get(o.id) ?? 0 | arCount: 'card' }}</span>
         <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" (click)="removeOption(o)"><app-icon name="trash" [size]="14" /></button>
       </div>
     }

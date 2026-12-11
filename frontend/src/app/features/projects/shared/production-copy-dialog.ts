@@ -29,7 +29,7 @@ function megabytes(bytes: number): string {
         <label class="field">
           <span class="field__label">رمز المشروع الجديد *</span>
           <input class="input ltr" data-testid="copy-code" [value]="code()" placeholder="PRD1-A102" (input)="setCode($any($event.target).value)" />
-          <span class="field__hint">الجزء قبل أول «-» بيصير بادئة رموز كل المكوّنات (RADP-4.3.4 ← PRD1-4.3.4)</span>
+          <span class="field__hint">الجزء قبل أول «-» يصبح بادئة رموز كل المكوّنات (RADP-4.3.4 ← PRD1-4.3.4)</span>
         </label>
         <label class="field">
           <span class="field__label">عدد الوحدات *</span>

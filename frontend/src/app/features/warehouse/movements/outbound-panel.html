@@ -65,7 +65,7 @@
               <td class="num nowrap" [class.overdue]="r.overdue">
                 {{ r.requisition.dueDate | arDate }}
                 @if (r.overdue) {
-                  <div><span class="badge badge--danger">متأخر {{ -r.daysLeft }} يوم</span></div>
+                  <div><span class="badge badge--danger">متأخر {{ -r.daysLeft | arCount: 'day' }}</span></div>
                 }
               </td>
               <td>

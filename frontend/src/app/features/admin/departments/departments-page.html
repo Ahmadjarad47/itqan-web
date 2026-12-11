@@ -17,7 +17,7 @@
         @for (row of rows(); track row.department.id) {
           <tr>
             <td><strong>{{ row.department.name }}</strong></td>
-            <td><span class="icon-cell"><app-icon [name]="row.department.icon" [size]="18" /> <small class="ltr subtle">{{ row.department.icon }}</small></span></td>
+            <td><span class="icon-cell"><app-icon [name]="row.department.icon" [size]="18" /></span></td>
             <td class="num">{{ row.employees }}</td>
             <td>
               <div class="row">

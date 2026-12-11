@@ -105,9 +105,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xs);
+  // In a grid or flex column a card would otherwise grow to its widest table; the table scrolls in its .table-wrap instead.
+  min-width: 0;
 
   &__header {
     display: flex;
+    flex-wrap: wrap; // title and toolbar stack on a phone instead of pushing the card wider
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -279,6 +282,13 @@
     accent-color: var(--primary);
     cursor: pointer;
   }
+}
+
+// Page grids (.layout, with .stack columns): a column never grows past the screen to fit its widest content; tables and long rows
+// scroll inside their own boxes instead of making the whole page scroll sideways on a phone.
+.layout > *,
+.stack {
+  min-width: 0;
 }
 
 .form-grid {

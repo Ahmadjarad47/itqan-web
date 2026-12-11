@@ -15,7 +15,7 @@ export async function readAllPages<T>(
   try {
     const first = await read(1);
     if (first.total > EXPORT_LIMIT) {
-      toast.warning('النتائج كثيرة للتصدير', `${first.total.toLocaleString('en')} ${noun}. ضيّق الفلترة (مثلاً بتاريخ) لما لا يزيد عن ${EXPORT_LIMIT.toLocaleString('en')}.`);
+      toast.warning('النتائج كثيرة للتصدير', `${first.total.toLocaleString('en')} ${noun}. ضيّق الفلترة (مثلاً بالتاريخ) بحيث لا تزيد النتائج عن ${EXPORT_LIMIT.toLocaleString('en')}.`);
       return undefined;
     }
     if (first.total > 2000) toast.warning('جارٍ التصدير', `${first.total.toLocaleString('en')} ${noun}، قد يستغرق ذلك بعض الوقت.`);

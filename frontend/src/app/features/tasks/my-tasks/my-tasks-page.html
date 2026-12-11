@@ -10,7 +10,7 @@
     <div class="notice enter-fade-up">
       <span class="notice__icon"><app-icon name="bell" [size]="20" /></span>
       <div>
-        <strong>لديك {{ unseen().length }} مهام جديدة</strong>
+        <strong>لديك {{ unseen().length | arCount: 'taskNew' }}</strong>
         <p>راجع المهام وقرر قبولها، أو أعدها للمدير في حال عدم توفر الوقت أو خطأ القسم.</p>
       </div>
     </div>

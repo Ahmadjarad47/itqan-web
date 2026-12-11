@@ -126,7 +126,7 @@
             <div class="bom-card__meta">
               <span><app-icon [name]="icon(child)" [size]="14" /> {{ discipline(child) }}</span>
               @if (childCount(child.id); as count) {
-                <span class="drill"><app-icon name="layers" [size]="14" /> {{ count }} مكونات فرعية</span>
+                <span class="drill"><app-icon name="layers" [size]="14" /> {{ count | arCount: 'subComponent' }}</span>
               } @else {
                 <span class="leaf">أدنى مستوى</span>
               }

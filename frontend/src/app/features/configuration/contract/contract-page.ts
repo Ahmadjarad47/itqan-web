@@ -4,7 +4,7 @@ import { ToastService } from '@core/feedback/toast.service';
 import { ConfigurationPreview, ConfigurationSelection, EntityId, ResolvedComponent, ROLE_LABELS } from '@domain/models';
 import { ConfigurationGateway } from '@domain/ports/configuration.gateway';
 import { todayIso } from '@domain/rules';
-import { NumPipe } from '@shared/pipes/format.pipes';
+import { NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { PageHeader } from '@shared/ui/page-header/page-header';
@@ -16,7 +16,7 @@ import { PageHeader } from '@shared/ui/page-header/page-header';
  */
 @Component({
   selector: 'app-contract-page',
-  imports: [RouterLink, PageHeader, Icon, EmptyState, NumPipe],
+  imports: [ArCountPipe, RouterLink, PageHeader, Icon, EmptyState, NumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './contract-page.html',
 })
@@ -94,7 +94,7 @@ export class ContractPage {
       case 'choose':
         return 'اختر واحداً';
       case 'conflict':
-        return 'تعارض: ما في إصدار متوافق';
+        return 'تعارض: لا يوجد إصدار متوافق';
       case 'waiting':
         return 'بانتظار اختيار المؤثر';
       default:

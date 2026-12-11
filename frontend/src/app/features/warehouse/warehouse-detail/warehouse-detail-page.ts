@@ -10,7 +10,7 @@ import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, Shelf, UNIT_LABELS } from '@domain/models';
 import { ShelfUsage, WarehouseStockFilter, WarehouseStockRow } from '@domain/ports/warehouse-stock';
-import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
@@ -26,7 +26,7 @@ type Tab = 'items' | 'shelves' | 'movements' | 'reports';
 /** One warehouse: shelves, items with their quantities, movement log and reports. */
 @Component({
   selector: 'app-warehouse-detail-page',
-  imports: [RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, MovementLog, WarehouseReports, WarehouseFormDialog, Pager],
+  imports: [ArCountPipe, RouterLink, CanDirective, PageHeader, StatCard, Icon, Modal, EmptyState, MoneyPipe, NumPipe, MovementLog, WarehouseReports, WarehouseFormDialog, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warehouse-detail-page.html',
   styleUrls: ['../shared/warehouse-common.scss', './warehouse-detail-page.scss'],

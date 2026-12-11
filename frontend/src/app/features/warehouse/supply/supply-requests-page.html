@@ -117,7 +117,7 @@
               @if (r.request.eta) {
                 <span class="num">{{ r.request.eta | arDate: 'short' }}</span>
                 @if (r.request.etaDelayDays > 0 && !r.received) {
-                  <span class="badge badge--danger num">+{{ r.request.etaDelayDays }} يوم</span>
+                  <span class="badge badge--danger num">+{{ r.request.etaDelayDays | arCount: 'day' }}</span>
                 }
               } @else {
                 <span class="subtle">—</span>

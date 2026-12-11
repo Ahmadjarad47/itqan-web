@@ -28,13 +28,14 @@ import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { Pager } from '@shared/ui/pager/pager';
+import { ArCountPipe } from '@shared/pipes/format.pipes';
 import { FormDraft } from '@shared/ui/form-draft/form-draft';
 
 const DELIVERED_STAGE = PURCHASE_STAGES.findIndex((stage) => stage.key === 'delivered');
 
 @Component({
   selector: 'app-suppliers-page',
-  imports: [ReactiveFormsModule, FormDraft, RouterLink, CanDirective, CustomFieldsForm, PageHeader, Icon, Modal, Avatar, EmptyState, Pager],
+  imports: [ArCountPipe, ReactiveFormsModule, FormDraft, RouterLink, CanDirective, CustomFieldsForm, PageHeader, Icon, Modal, Avatar, EmptyState, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './suppliers-page.html',
   styleUrl: './suppliers-page.scss',

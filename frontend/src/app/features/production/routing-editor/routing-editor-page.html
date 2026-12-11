@@ -15,13 +15,18 @@
       </div>
       <h1>{{ n.name }}</h1>
       <p class="muted">
-        {{ project()?.name }} · كمية الدفعة <strong class="num">{{ lot() | num }} {{ unitLabels[n.unit] }}</strong> ·
+        {{ project()?.name }} · كمية الدفعة <strong class="num">{{ lot() | num }} {{ unitLabels[n.unit] }}</strong>
+        @if (canOpenComponent()) {
+          ·
         <a [routerLink]="['/projects', n.projectId, 'items', n.id]">صفحة المكون</a>
+        }
       </p>
     </div>
     <dl class="head__stats">
       <div><dt>الساعات المخططة / الفعلية</dt><dd class="num">{{ s.planned | num }} / {{ s.actual | num }}</dd></div>
-      <div><dt>تكلفة العمليات / وحدة</dt><dd class="num">{{ s.cost | money }}</dd></div>
+      @if (seesCost()) {
+        <div><dt>تكلفة العمليات / وحدة</dt><dd class="num">{{ s.cost | money }}</dd></div>
+      }
       <div><dt>عمليات خارجية</dt><dd class="num">{{ s.external }}</dd></div>
     </dl>
     @if (s.progress === null) {
@@ -50,7 +55,9 @@
             <th>الفترة المخططة</th>
             <th>ساعات (مخطط/فعلي)</th>
             <th>إعداد / قطعة</th>
-            <th>تكلفة / وحدة</th>
+            @if (seesCost()) {
+              <th>تكلفة / وحدة</th>
+            }
             <th>الإنجاز</th>
             <th>منجزة</th>
             <th>الجودة</th>
@@ -103,7 +110,9 @@
               <td class="num muted nowrap">{{ row.op.earliestStart | arDate: 'short' }} ← {{ row.op.latestFinish | arDate: 'short' }}</td>
               <td class="num">{{ row.op.plannedHours | num }} / {{ row.op.actualHours | num }}</td>
               <td class="num muted">{{ row.op.setupMinutes }}′ / {{ row.op.runMinutesPerUnit }}′</td>
-              <td class="num"><strong>{{ row.cost | money }}</strong></td>
+              @if (seesCost()) {
+                <td class="num"><strong>{{ row.cost | money }}</strong></td>
+              }
               <td style="min-width: 130px">
                 @if (row.progress === null) {
                   <span class="subtle">—</span>
@@ -128,7 +137,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="12">
+              <td [attr.colspan]="seesCost() ? 12 : 11">
                 <app-empty-state icon="route" title="لم تُعرّف عمليات بعد" text="أنشئ جدول المسار بإضافة العمليات بالتسلسل (10، 20، 30...).">
                   <button *appCan="'routing.edit'" type="button" class="btn btn--primary btn--sm" (click)="add()"><app-icon name="plus" [size]="15" /> إضافة أول عملية</button>
                 </app-empty-state>
@@ -144,7 +153,7 @@
     <section class="card" animate.enter="enter-fade">
       <div class="card__body row wrap" style="gap: 12px; align-items: end">
         <div>
-          <strong>جمع {{ selected().size }} عمليات بتكلفة واحدة</strong>
+          <strong>جمع {{ selected().size | arCount: 'operation' }} بتكلفة واحدة</strong>
           <p class="subtle">لازم تكون متتالية بالمسار، خارج المصنع، وعند نفس الجهة (نفس الاسم).</p>
         </div>
         <label class="field" style="max-width: 200px">
@@ -161,7 +170,7 @@
       <div class="card__header">
         <div>
           <h2 class="card__title"><app-icon name="layers" [size]="18" /> مجموعات العمليات</h2>
-          <p class="card__subtitle">عمليات متتالية عند نفس الجهة بتكلفة واحدة بدل تكاليفها المنفصلة</p>
+          <p class="card__subtitle">عمليات متتالية لدى الجهة نفسها بتكلفة واحدة بدل تكاليفها المنفصلة</p>
         </div>
       </div>
       <div class="table-wrap">

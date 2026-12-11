@@ -13,7 +13,7 @@ import {
   SupplierQuote,
 } from '@domain/models';
 import { awardedQuantity, quoteTotal, todayIso } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { SubFiles } from '../shared/sub-files';
 import { SupplierPicker } from '../shared/supplier-picker';
@@ -34,7 +34,7 @@ interface QuoteRow {
  */
 @Component({
   selector: 'app-quotes-panel',
-  imports: [Icon, MoneyPipe, NumPipe, ArDatePipe, SupplierPicker, SubFiles],
+  imports: [ArCountPipe, Icon, MoneyPipe, NumPipe, ArDatePipe, SupplierPicker, SubFiles],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (pending().length) {
@@ -90,7 +90,7 @@ interface QuoteRow {
             <div><dt>الشحن / مصاريف إضافية</dt><dd class="num">{{ row.quote.shippingCost | money }}</dd></div>
             <div><dt>الكمية الممكنة</dt><dd class="num">{{ row.quote.offeredQuantity | num }}</dd></div>
             <div class="total"><dt>الإجمالي ({{ row.quote.offeredQuantity | num }})</dt><dd class="num">{{ row.total | money }}</dd></div>
-            <div><dt>مدة التوريد</dt><dd class="num">{{ row.quote.leadTimeDays | num }} يوم</dd></div>
+            <div><dt>مدة التوريد</dt><dd class="num">{{ row.quote.leadTimeDays | arCount: 'day' }}</dd></div>
             <div><dt>شروط الدفع</dt><dd>{{ row.quote.paymentTerms || '—' }}</dd></div>
             <div><dt>الضمان</dt><dd>{{ row.quote.warranty || '—' }}</dd></div>
             <div><dt>صلاحية العرض</dt><dd>{{ row.quote.validUntil ? (row.quote.validUntil | arDate: 'short') : '—' }}</dd></div>

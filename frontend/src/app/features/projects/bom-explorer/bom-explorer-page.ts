@@ -7,7 +7,7 @@ import { BomStore } from '@application/state/bom.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ProjectStore } from '@application/state/project.store';
 import { BomNode, DISCIPLINES, EntityId, levelTitle, UNIT_LABELS } from '@domain/models';
-import { MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
 import { ProductVisual } from '@shared/ui/product-visual/product-visual';
@@ -25,7 +25,7 @@ const CLICK_DELAY_MS = 230;
 
 @Component({
   selector: 'app-bom-explorer-page',
-  imports: [
+  imports: [ArCountPipe, 
     RouterLink,
     CanDirective,
     Icon,

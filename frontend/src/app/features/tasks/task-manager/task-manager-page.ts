@@ -27,7 +27,7 @@ import { TaskChat } from '../shared/task-chat';
 import { TaskFiles } from '../shared/task-files';
 
 type TaskScope = 'project' | 'standalone';
-import { ArDatePipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { Icon } from '@shared/ui/icon/icon';
@@ -42,7 +42,7 @@ import { FormDraft } from '@shared/ui/form-draft/form-draft';
 
 @Component({
   selector: 'app-task-manager-page',
-  imports: [ReactiveFormsModule, FormDraft, PageHeader, StatCard, Icon, Modal, Avatar, EmptyState, ProgressBar, TaskStatusBadge, TaskChat, TaskFiles, ArDatePipe, NumPipe, Pager],
+  imports: [ArCountPipe, ReactiveFormsModule, FormDraft, PageHeader, StatCard, Icon, Modal, Avatar, EmptyState, ProgressBar, TaskStatusBadge, TaskChat, TaskFiles, ArDatePipe, NumPipe, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './task-manager-page.html',
   styleUrl: './task-manager-page.scss',

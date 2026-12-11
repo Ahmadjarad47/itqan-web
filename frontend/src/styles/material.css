@@ -30,7 +30,8 @@
   .btn--sm{height:28px}.btn--icon{width:34px}.btn--icon.btn--sm{width:28px}
 
   /* topbar: frosted rounded-square icon buttons, frosted user chip */
-  .topbar{height:60px;background:transparent;backdrop-filter:none;border-bottom:0}
+  /* sticky over the page: a frosted wash of the page colour, so scrolled content never shows through under the date and icons */
+  .topbar{height:60px;background:color-mix(in srgb,color-mix(in srgb,var(--primary) 10%,var(--bg)) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:0}
   .topbar .btn--icon{width:38px;height:38px;border-radius:12px;border:0;background:var(--m-frost);backdrop-filter:blur(10px);box-shadow:var(--shadow-xs)}
   .user{border:0;border-radius:14px;background:var(--m-frost);backdrop-filter:blur(10px);box-shadow:var(--shadow-xs)}
   .avatar{border-radius:10px}
@@ -49,6 +50,8 @@
 
   .badge{border-radius:6px;height:22px}
   .chip,.crumbs a,.crumbs span{border-radius:8px;background:var(--m-frost)}
+  /* the frost above outranks components.css .chip.active, whose text is white: restore the filled active chip */
+  .chip.active{background:var(--primary);border-color:var(--primary);color:var(--primary-contrast)}
   .pagination__page{border-radius:6px;background:var(--m-frost)}
   .progress{height:14px;border-radius:7px;background:color-mix(in srgb,var(--primary) 12%,var(--surface))}
   .progress__bar{border-radius:7px;background:repeating-linear-gradient(90deg,var(--primary) 0 10px,transparent 10px 13px)}

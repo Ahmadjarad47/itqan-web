@@ -6,7 +6,7 @@ import { PurchaseWorkflowUseCase } from '@application/use-cases/purchase-workflo
 import { ToastService } from '@core/feedback/toast.service';
 import { EntityId, PurchaseAward, PurchaseRequest, QualityResult, UNIT_LABELS } from '@domain/models';
 import { awardedQuantity, todayIso } from '@domain/rules';
-import { ArDatePipe, MoneyPipe, NumPipe } from '@shared/pipes/format.pipes';
+import { ArDatePipe, MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { Icon } from '@shared/ui/icon/icon';
 import { SubFiles } from '../shared/sub-files';
 
@@ -19,7 +19,7 @@ export type AwardStep = 'decision' | 'order' | 'eta' | 'arrival' | 'quality' | '
  */
 @Component({
   selector: 'app-awards-panel',
-  imports: [Icon, MoneyPipe, NumPipe, ArDatePipe, SubFiles],
+  imports: [ArCountPipe, Icon, MoneyPipe, NumPipe, ArDatePipe, SubFiles],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let r = request();
@@ -147,7 +147,7 @@ export type AwardStep = 'decision' | 'order' | 'eta' | 'arrival' | 'quality' | '
                         <td>
                           <input #revised class="input input--sm" type="date" [value]="a.revisedEta ?? ''" [disabled]="!!a.receivedOn || !a.eta" />
                           @if (a.etaDriftDays > 0) {
-                            <small class="late num">+{{ a.etaDriftDays }} يوم</small>
+                            <small class="late num">+{{ a.etaDriftDays | arCount: 'day' }}</small>
                           }
                         </td>
                         <td><input #reason class="input input--sm" placeholder="مطلوب عند تغيير الموعد المعدّل" [disabled]="!!a.receivedOn" /></td>

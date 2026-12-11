@@ -10,16 +10,16 @@
     @if (figures) {
       <p>
         @if (figures.projects; as p) {
-          <strong class="num">{{ p.active }}</strong> مشاريع قيد التنفيذ ·
+          <strong class="num">{{ p.active | arCount: 'projectActive' }}</strong> ·
         }
         @if (figures.operations; as o) {
-          <strong class="num">{{ o.running }}</strong> عملية جارية ·
+          <strong class="num">{{ o.running | arCount: 'operationRunning' }}</strong> ·
         }
         @if (figures.purchases; as r) {
-          <strong class="num">{{ r.open }}</strong> طلب شراء مفتوح ·
+          <strong class="num">{{ r.open | arCount: 'purchaseOpen' }}</strong> ·
         }
         @if (dashboard.attentionCount(); as attention) {
-          <strong class="num">{{ attention }}</strong> عنصراً يحتاج متابعة
+          <strong class="num">{{ attention | arCount: 'attention' }}</strong>
         } @else {
           لا شيء متأخر
         }
@@ -71,7 +71,7 @@
       [value]="kpi('tasks.completed')?.value ?? wait"
       [delta]="kpi('tasks.completed')?.deltaPercent"
       [trend]="kpi('tasks.completed')?.series ?? []"
-      [hint]="figures?.tasks ? figures!.tasks!.overdue + ' مهمة متأخرة عن موعدها' : ''"
+      [hint]="figures?.tasks ? (figures!.tasks!.overdue | arCount: 'taskOverdue') : ''"
     />
   }
   @if (!figures || figures.operations) {
@@ -81,7 +81,7 @@
       [value]="kpi('operations.completed')?.value ?? wait"
       [delta]="kpi('operations.completed')?.deltaPercent"
       [trend]="kpi('operations.completed')?.series ?? []"
-      [hint]="figures?.operations ? figures!.operations!.running + ' جارية · ' + figures!.operations!.late + ' متأخرة' : ''"
+      [hint]="figures?.operations ? (figures!.operations!.running | arCount: 'operationRunning') + ' · ' + (figures!.operations!.late | arCount: 'operationLate') : ''"
       [tone]="figures?.operations?.late ? 'warning' : 'primary'"
     />
   }
@@ -93,7 +93,7 @@
       [value]="kpi('purchases.received')?.value ?? wait"
       [delta]="kpi('purchases.received')?.deltaPercent"
       [trend]="kpi('purchases.received')?.series ?? []"
-      [hint]="figures?.purchases ? figures!.purchases!.open + ' مفتوح · ' + figures!.purchases!.late + ' متأخر' : ''"
+      [hint]="figures?.purchases ? (figures!.purchases!.open | arCount: 'requestOpen') + ' · ' + (figures!.purchases!.late | arCount: 'requestLate') : ''"
     />
   }
   @if (kpi('purchases.spend'); as spend) {
@@ -112,7 +112,7 @@
       label="المشاريع النشطة"
       icon="tree"
       [value]="figures?.projects?.active ?? wait"
-      [hint]="figures?.projects ? 'من أصل ' + figures!.projects!.total + ' مشروع · ' + (figures!.components?.total ?? 0) + ' مكون' : ''"
+      [hint]="figures?.projects ? 'من أصل ' + (figures!.projects!.total | arCount: 'project') + ' · ' + ((figures!.components?.total ?? 0) | arCount: 'component') : ''"
     />
   }
   @if (figures?.stock; as stock) {
@@ -121,7 +121,7 @@
       icon="warehouse"
       [tone]="stock.low + stock.empty ? 'warning' : 'success'"
       [value]="stock.value | money: true"
-      [hint]="stock.low + stock.empty + ' بطاقة تحت الحد الأدنى أو فارغة'"
+      [hint]="((stock.low + stock.empty) | arCount: 'cardLow')"
     />
   }
 </section>
@@ -257,7 +257,7 @@
               <a [routerLink]="['/procurement/requests', row.id]">
                 <span class="code">{{ row.number }}</span>
                 <span class="attention__title">{{ row.title }}<small>{{ row.supplier ?? 'بلا مورد' }} · الموعد {{ row.eta | arDate: 'short' }}</small></span>
-                <span class="late num">{{ row.daysLate }} يوم</span>
+                <span class="late num">{{ row.daysLate | arCount: 'day' }}</span>
               </a>
             </li>
           } @empty {
@@ -298,7 +298,7 @@
               <a routerLink="/tasks/manage">
                 <span class="code">{{ row.number }}</span>
                 <span class="attention__title">{{ row.title }}<small>{{ taskStatusLabels[row.status] }} · الموعد {{ row.endDate | arDate: 'short' }}</small></span>
-                <span class="late num">{{ row.daysLate }} يوم</span>
+                <span class="late num">{{ row.daysLate | arCount: 'day' }}</span>
               </a>
             </li>
           } @empty {
@@ -389,7 +389,7 @@
               </span>
             </div>
             <strong>{{ card.project.name }}</strong>
-            <span class="subtle">{{ card.project.customer }} · {{ card.project.components }} مكون · {{ card.project.productionQuantity }} وحدة</span>
+            <span class="subtle">{{ card.project.customer }} · {{ card.project.components | arCount: 'component' }} · {{ card.project.productionQuantity | arCount: 'unit' }}</span>
           </div>
           <div class="project__meta">
             <span class="subtle">تكلفة الوحدة</span>

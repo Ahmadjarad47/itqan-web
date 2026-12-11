@@ -58,12 +58,12 @@ import { Icon } from '@shared/ui/icon/icon';
                   @if (canEdit()) {
                     <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تعديل الوصف" (click)="edit(v)"><app-icon name="edit" [size]="15" /></button>
                     <button type="button" class="btn btn--ghost btn--sm" [disabled]="busy()" (click)="toggleRetired(v)">{{ v.retired ? 'استرجاع' : 'سحب' }}</button>
-                    <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" [disabled]="v.used || busy()" [title]="v.used ? 'الإصدار المستعمل ما بينحذف' : 'حذف'" (click)="remove(v)"><app-icon name="trash" [size]="15" /></button>
+                    <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="حذف" [disabled]="v.used || busy()" [title]="v.used ? 'الإصدار المستعمل لا يُحذف' : 'حذف'" (click)="remove(v)"><app-icon name="trash" [size]="15" /></button>
                   }
                 }
               </li>
             } @empty {
-              <li class="subtle">ما في إصدارات بعد.</li>
+              <li class="subtle">لا توجد إصدارات بعد.</li>
             }
           </ul>
 
@@ -75,7 +75,7 @@ import { Icon } from '@shared/ui/icon/icon';
           }
         } @else {
           <p class="subtle" data-testid="not-variable">
-            {{ node().variability === 'fixed' ? 'هذا المكوّن ثابت: تصميم واحد بدون إصدارات.' : 'هذا المكوّن غير مصنّف بعد، فما إلو إصدارات.' }}
+            {{ node().variability === 'fixed' ? 'هذا المكوّن ثابت: تصميم واحد بدون إصدارات.' : 'هذا المكوّن غير مصنّف بعد، لذلك ليست له إصدارات.' }}
           </p>
           @if (canEdit()) {
             <button type="button" class="btn" data-testid="make-variable" [disabled]="busy()" (click)="makeVariable()"><app-icon name="git-merge" [size]="15" /> صنّفه متغير</button>
@@ -183,7 +183,7 @@ export class NodeVersionsCard {
   protected async remove(version: NodeVersion): Promise<void> {
     const accepted = await this.confirm.ask({
       title: 'حذف الإصدار',
-      message: `سيُحذف ${version.code} مع توافقه. الإصدار المستعمل بتهيئة إنتاج ما بينحذف.`,
+      message: `سيُحذف ${version.code} مع توافقه. الإصدار المستعمل في تهيئة إنتاج لا يُحذف.`,
       confirmLabel: 'حذف',
     });
     if (accepted) await this.run(() => this.gateway.removeVersion(version), 'تعذّر حذف الإصدار');
