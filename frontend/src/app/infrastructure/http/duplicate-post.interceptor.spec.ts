@@ -38,6 +38,21 @@ describe('duplicatePostInterceptor', () => {
     expect(await again).toEqual({ id: 'p3' });
   });
 
+  it('gives every POST sent its own Idempotency-Key, and none to other methods', async () => {
+    const a = firstValueFrom(http.post('/api/v1/purchases', { title: 'a' }));
+    const b = firstValueFrom(http.post('/api/v1/purchases', { title: 'b' }));
+    const get = firstValueFrom(http.get('/api/v1/purchases'));
+    const posts = backend.match((r) => r.method === 'POST');
+    const keys = posts.map((call) => call.request.headers.get('Idempotency-Key'));
+    expect(keys.every((k) => !!k && k.length >= 32)).toBe(true);
+    expect(new Set(keys).size).toBe(2);
+    const read = backend.expectOne((r) => r.method === 'GET');
+    expect(read.request.headers.has('Idempotency-Key')).toBe(false);
+    posts.forEach((call) => call.flush({}));
+    read.flush([]);
+    await Promise.all([a, b, get]);
+  });
+
   it('never joins PUT or DELETE (their If-Match already refuses a repeat)', async () => {
     const one = firstValueFrom(http.put('/api/v1/nodes/n1', { name: 'x' }));
     const two = firstValueFrom(http.put('/api/v1/nodes/n1', { name: 'x' }));

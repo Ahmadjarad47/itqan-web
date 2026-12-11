@@ -10,6 +10,9 @@ const inFlight = new Map<string, Observable<HttpEvent<unknown>>>();
  * which cannot tell it from two real requests, saves two records (two purchase requests, two tasks...). While a POST is on its way,
  * an identical one (same address, same body) joins it and gets the same answer instead of being sent again.
  * Files (FormData) and sign-in are left alone: they are not repeated by accident, and their bodies cannot be compared.
+ *
+ * Each POST sent also carries a new Idempotency-Key (the joined ones share it): the server runs a request with a given key once and
+ * answers a repeat with the first answer, which covers what this tab cannot see (a retry after a lost answer, a request replayed).
  */
 export const duplicatePostInterceptor: HttpInterceptorFn = (request, next) => {
   if (request.method !== 'POST' || !request.url.startsWith(API_BASE) || request.body instanceof FormData || request.url.endsWith('/auth/login')) {
@@ -19,7 +22,8 @@ export const duplicatePostInterceptor: HttpInterceptorFn = (request, next) => {
   const running = inFlight.get(key);
   if (running) return running;
 
-  const shared = next(request).pipe(
+  const keyed = request.headers.has('Idempotency-Key') ? request : request.clone({ setHeaders: { 'Idempotency-Key': crypto.randomUUID() } });
+  const shared = next(keyed).pipe(
     finalize(() => inFlight.delete(key)),
     share(),
   );
