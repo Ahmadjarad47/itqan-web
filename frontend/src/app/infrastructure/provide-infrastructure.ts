@@ -16,6 +16,7 @@ import { HttpFolderGateway } from './http/files/folder.gateway';
 import { HttpBranchReportGateway } from './http/bom/branch-report.gateway';
 import { BranchReportGateway } from '@domain/ports/branch-report.gateway';
 import { apiInterceptor } from './http/api.interceptor';
+import { duplicatePostInterceptor } from './http/duplicate-post.interceptor';
 import { HttpAuthGateway } from './http/http-auth.gateway';
 import { HttpDepartmentRepository } from './http/people/department.repository';
 import { HttpEmployeeRepository } from './http/people/employee.repository';
@@ -69,7 +70,8 @@ import {
 /** Binds every port to its REST/SignalR adapter. */
 export function provideInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
-    provideHttpClient(withInterceptors([apiInterceptor])),
+    // The duplicate guard first, so a joined click shares the whole call (token, renewal and all).
+    provideHttpClient(withInterceptors([duplicatePostInterceptor, apiInterceptor])),
     { provide: AuthGateway, useExisting: HttpAuthGateway },
     { provide: LiveGateway, useExisting: SignalRLiveGateway },
     { provide: ProductionReportsGateway, useExisting: HttpProductionReportsGateway },
