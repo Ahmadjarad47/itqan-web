@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Icon } from '../ui/icon/icon';
+import { ArchiveViewer } from './archive-viewer';
+import { DrawioViewer } from './drawio-viewer';
 import { DxfFileViewer } from './dxf-viewer';
 import { ImageViewer } from './image-viewer';
 import { ModelViewer } from './model-viewer';
 import { OfficeViewer } from './office-viewer';
 import { PdfViewer } from './pdf-viewer';
+import { SolidWorksViewer } from './solidworks-viewer';
 import { TextViewer } from './text-viewer';
 import { viewerFor } from './viewer-registry';
 
@@ -13,7 +16,7 @@ export type PreviewStatus = 'none' | 'pending' | 'ready' | 'failed';
 /** Shows one file with the viewer its extension calls for; heavy viewers are loaded only when needed. */
 @Component({
   selector: 'app-file-viewer',
-  imports: [Icon, PdfViewer, ImageViewer, TextViewer, DxfFileViewer, ModelViewer, OfficeViewer],
+  imports: [Icon, PdfViewer, ImageViewer, TextViewer, DxfFileViewer, ModelViewer, OfficeViewer, ArchiveViewer, DrawioViewer, SolidWorksViewer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; height: 100%; }
@@ -51,6 +54,21 @@ export type PreviewStatus = 'none' | 'pending' | 'ready' | 'failed';
       @case ('model3d') {
         @defer {
           <app-model-viewer class="viewer" [blob]="blob()!" [fileName]="fileName()" />
+        }
+      }
+      @case ('archive') {
+        @defer {
+          <app-archive-viewer class="viewer" [blob]="blob()!" [fileName]="fileName()" />
+        }
+      }
+      @case ('drawio') {
+        @defer {
+          <app-drawio-viewer class="viewer" [blob]="blob()!" [fileName]="fileName()" />
+        }
+      }
+      @case ('solidworks') {
+        @defer {
+          <app-solidworks-viewer class="viewer" [blob]="blob()!" [fileName]="fileName()" (download)="download.emit()" />
         }
       }
       @case ('office') {

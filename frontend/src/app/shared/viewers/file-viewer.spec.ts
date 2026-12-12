@@ -39,7 +39,7 @@ describe('FileViewer', () => {
   });
 
   it('shows the info card with download for unknown types', async () => {
-    const f = await render('part.sldprt');
+    const f = await render('backup.rar');
     expect(text(f)).toContain('لا يمكن عرض هذا النوع داخل التطبيق');
     (f.nativeElement.querySelector('button') as HTMLButtonElement).click();
     expect(f.componentInstance.downloads).toBe(1);
@@ -74,6 +74,13 @@ describe('FileViewer', () => {
     const f = await render('a.txt');
     expect(f.nativeElement.querySelector('app-text-viewer')).not.toBeNull();
     expect(f.nativeElement.querySelector('.info')).toBeNull();
+  });
+
+  it('picks the archive, draw.io and solidworks viewers', async () => {
+    expect((await render('a.zip')).nativeElement.querySelector('app-archive-viewer')).not.toBeNull();
+    expect((await render('a.drawio')).nativeElement.querySelector('app-drawio-viewer')).not.toBeNull();
+    expect((await render('a.draw')).nativeElement.querySelector('app-drawio-viewer')).not.toBeNull();
+    expect((await render('a.sldprt')).nativeElement.querySelector('app-solidworks-viewer')).not.toBeNull();
   });
 
   it('picks the image and pdf viewers', async () => {
