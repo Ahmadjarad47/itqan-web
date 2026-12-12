@@ -40,8 +40,6 @@ export interface BomNode extends Entity, HasCustomFields {
   /** Id of the picture the server holds for this component. */
   readonly imageId?: string | null;
   readonly decision: SourcingDecision | null;
-  /** Purchase unit price, used by the cost roll-up for bought parts. */
-  readonly purchaseUnitPrice: number | null;
   readonly attachments: readonly Attachment[];
   readonly materials: readonly MaterialAssignment[];
   readonly createdAt: IsoDate;

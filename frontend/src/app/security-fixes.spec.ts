@@ -22,17 +22,16 @@ const node = (id: string, parentId: string | null, extra: Partial<BomNode> = {})
   unit: 'pcs',
   image: null,
   decision: 'make',
-  purchaseUnitPrice: null,
   attachments: [],
   materials: [],
   createdAt: '2026-01-01',
   ...extra,
 } as BomNode);
 
-/** A single chain root → n1 → … → n{depth}, each bought at 1. */
+/** A single chain root → n1 → … → n{depth}, each bought. */
 function chain(depth: number): BomNode[] {
   const nodes = [node('n0', null)];
-  for (let i = 1; i <= depth; i++) nodes.push(node(`n${i}`, `n${i - 1}`, { decision: 'buy', purchaseUnitPrice: 1 }));
+  for (let i = 1; i <= depth; i++) nodes.push(node(`n${i}`, `n${i - 1}`, { decision: 'buy' }));
   return nodes;
 }
 

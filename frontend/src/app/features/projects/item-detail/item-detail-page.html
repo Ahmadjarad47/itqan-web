@@ -310,7 +310,7 @@
               <strong class="num">{{ c.unitCost | money }}</strong>
             </div>
             <dl class="cost-lines">
-              <div><dt>مواد مباشرة / سعر شراء</dt><dd class="num">{{ c.ownMaterial | money }}</dd></div>
+              <div><dt>مواد مباشرة من المستودع</dt><dd class="num">{{ c.ownMaterial | money }}</dd></div>
               <div><dt>مجموع المكونات الفرعية</dt><dd class="num">{{ c.childrenCost | money }}</dd></div>
               <div><dt>العمالة والعمليات</dt><dd class="num">{{ c.operationCost | money }}</dd></div>
               <div class="sep"><dt>الكمية في الأصل</dt><dd class="num">× {{ c.quantity | num }}</dd></div>

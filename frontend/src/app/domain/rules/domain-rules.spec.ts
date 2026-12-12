@@ -16,7 +16,6 @@ const node = (id: string, parentId: string | null, extra: Partial<BomNode> = {})
   unit: 'pcs',
   image: null,
   decision: 'make',
-  purchaseUnitPrice: null,
   attachments: [],
   materials: [],
   createdAt: '2026-01-01',

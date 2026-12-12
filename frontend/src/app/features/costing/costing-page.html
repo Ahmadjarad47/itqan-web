@@ -14,7 +14,7 @@
 @if (data(); as d) {
   @if (d.missingPrices.length) {
     <p class="cost-warning" role="alert">
-      <app-icon name="alert" [size]="16" /> <span class="num">{{ d.missingPrices.length }}</span> من مكونات الشراء بلا سعر، فالتكلفة المعروضة ناقصة. أدخل أسعارها من الجدول.
+      <app-icon name="alert" [size]="16" /> <span class="num">{{ d.missingPrices.length }}</span> من مكونات الشراء بلا سعر، فالتكلفة المعروضة ناقصة. عيّن موادها من المستودع في صفحة كل مكوّن.
     </p>
   }
   <section class="kpis">
@@ -72,20 +72,7 @@
                   </div>
                 </td>
                 <td class="num muted">× {{ row.node.quantity | num }}</td>
-                <td class="num">
-                  @if (row.node.decision === 'buy') {
-                    <input
-                      class="input input--sm price" [disabled]="!canSimulate()"
-                      type="number"
-                      min="0"
-                      step="any"
-                      [value]="row.node.purchaseUnitPrice ?? ''"
-                      (change)="setBuyPrice(row.node, $any($event.target))"
-                    />
-                  } @else {
-                    {{ row.node.ownMaterial | money }}
-                  }
-                </td>
+                <td class="num">{{ row.node.ownMaterial | money }}</td>
                 <td class="num muted">{{ row.node.childrenCost | money }}</td>
                 <td class="num muted">{{ row.node.operationCost | money }}</td>
                 <td class="num"><strong>{{ row.node.unitCost | money }}</strong></td>

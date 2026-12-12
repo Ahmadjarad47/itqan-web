@@ -20,7 +20,6 @@ interface NodeDto {
   quantity: number;
   unit: Unit;
   decision: SourcingDecision | null;
-  purchaseUnitPrice: number | null;
   materials?: { materialId: string; quantity: number }[];
   imageId?: string | null;
   customFields?: Record<string, CustomFieldValue> | null;
@@ -58,7 +57,6 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
       image: null,
       imageId: dto.imageId ?? null,
       decision: dto.decision,
-      purchaseUnitPrice: dto.purchaseUnitPrice,
       attachments: [],
       materials: (dto.materials ?? []).map((m): MaterialAssignment => ({ materialId: m.materialId, quantity: m.quantity })),
       customFields: dto.customFields ?? {},
@@ -116,11 +114,10 @@ export class HttpBomNodeRepository extends HttpRepository<BomNode, NodeDto, BomN
       const next = { ...saved, ...Object.fromEntries(core.filter((key) => key in changes).map((key) => [key, changes[key]])) } as BomNode;
       saved = this.fromDto(await firstValueFrom(this.http.put<NodeDto>(this.url(`/${node.id}`), this.toUpdate(next), { headers: ifMatch(saved.version) })));
     }
-    if ('decision' in changes || 'purchaseUnitPrice' in changes) {
-      const decision = 'decision' in changes ? (changes.decision ?? null) : saved.decision;
-      const price = 'purchaseUnitPrice' in changes ? (changes.purchaseUnitPrice ?? null) : saved.purchaseUnitPrice;
+    if ('decision' in changes) {
+      const decision = changes.decision ?? null;
       saved = this.fromDto(
-        await firstValueFrom(this.http.put<NodeDto>(this.url(`/${node.id}/decision`), { decision, purchaseUnitPrice: price }, { headers: ifMatch(saved.version) })),
+        await firstValueFrom(this.http.put<NodeDto>(this.url(`/${node.id}/decision`), { decision }, { headers: ifMatch(saved.version) })),
       );
     }
     return saved;

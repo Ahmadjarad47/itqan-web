@@ -13,7 +13,6 @@ const node = (over: object) => ({
   quantity: 1,
   unit: 'pcs',
   decision: null,
-  purchaseUnitPrice: null,
   version: 3,
   ...over,
 });

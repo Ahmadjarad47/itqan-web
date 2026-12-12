@@ -156,7 +156,6 @@ export interface NodeCosting {
   readonly quantity: number;
   readonly lotSize: number;
   readonly decision: SourcingDecision | null;
-  readonly purchaseUnitPrice: number | null;
   readonly progress: number;
   readonly ownMaterial: number | null;
   readonly childrenCost: number | null;

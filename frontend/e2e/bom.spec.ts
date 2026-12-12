@@ -19,7 +19,7 @@ async function createProject(page: Page, code: string): Promise<string> {
   return /\/projects\/([0-9a-f-]{36})/.exec(page.url())![1];
 }
 
-async function tree(projectId: string): Promise<{ nodes: { id: string; code: string; name: string; quantity: number; decision: string | null; purchaseUnitPrice: number | null; parentId: string | null }[] }> {
+async function tree(projectId: string): Promise<{ nodes: { id: string; code: string; name: string; quantity: number; decision: string | null; parentId: string | null }[] }> {
   const { api } = await adminApi();
   return (await api.get(`${API}/projects/${projectId}/tree`)).json();
 }

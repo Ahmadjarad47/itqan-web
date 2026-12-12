@@ -1,7 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthorizationService } from '@application/auth/authorization.service';
-import { BomStore } from '@application/state/bom.store';
 import { InventoryStore } from '@application/state/inventory.store';
 import { REPORT_REFRESH_DELAY_MS } from '@application/state/inventory-reports.store';
 import { OverviewStore } from '@application/state/overview.store';
@@ -33,7 +32,6 @@ interface CostRow {
 export class CostingPage {
   private readonly router = inject(Router);
   private readonly overview = inject(OverviewStore);
-  private readonly bom = inject(BomStore);
   protected readonly projects = inject(ProjectStore);
 
   /** Selected project from the `project` query parameter. */
@@ -124,11 +122,6 @@ export class CostingPage {
       }, wait);
       onCleanup(() => clearTimeout(timer));
     });
-    // The tree itself is needed to save a purchase price from the table.
-    effect(() => {
-      const id = this.selectedId();
-      if (id) untracked(() => void this.bom.loadProject(id).catch(() => undefined));
-    });
   }
 
   protected percent(part: number | null, whole: number | null): number | null {
@@ -165,16 +158,5 @@ export class CostingPage {
   protected setMaterialPrice(id: EntityId, raw: string): void {
     const unitCost = parseNumber(raw);
     if (unitCost !== null) this.prices.update((current) => new Map(current).set(id, unitCost));
-  }
-
-  /** An emptied field clears the price; an invalid number keeps the stored one. */
-  protected async setBuyPrice(row: NodeCosting, input: HTMLInputElement): Promise<void> {
-    const raw = input.value;
-    const price = parseNumber(raw);
-    if (price === null && raw !== '') {
-      input.value = String(row.purchaseUnitPrice ?? '');
-      return;
-    }
-    if (await this.bom.ensure(row.nodeId)) this.bom.update(row.nodeId, { purchaseUnitPrice: price });
   }
 }

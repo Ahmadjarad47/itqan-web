@@ -185,7 +185,6 @@ erDiagram
         enum unit "pcs|kg|m|m2|l|set|pack"
         string image "data URL، قابل للفراغ"
         enum decision "make|buy|null"
-        number purchaseUnitPrice "قابل للفراغ"
         json customFields "اختياري"
         date createdAt
     }
