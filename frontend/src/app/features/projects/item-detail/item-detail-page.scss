@@ -309,6 +309,10 @@
   padding-top: 18px;
   border-top: 1px dashed var(--border-strong);
 
+  &--single {
+    grid-template-columns: 1fr;
+  }
+
   &__stat {
     display: flex;
     flex-direction: column;

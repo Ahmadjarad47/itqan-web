@@ -175,13 +175,6 @@ export class ItemDetailPage {
     input.value = String(this.node()?.quantity ?? '');
   }
 
-  /** An emptied field clears the price; an invalid number keeps the stored one. */
-  protected setPurchasePrice(input: HTMLInputElement): void {
-    const price = parseNumber(input.value);
-    if (price !== null || input.value === '') this.update({ purchaseUnitPrice: price });
-    input.value = String(this.node()?.purchaseUnitPrice ?? '');
-  }
-
   /**
    * A bought component without a request (a production copy starts without its template's requests, spec 19 T5): opens one for the
    * whole lot, as «طلب شراء جديد» does for a component, then goes to it.

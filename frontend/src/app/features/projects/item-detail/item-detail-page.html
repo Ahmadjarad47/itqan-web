@@ -257,19 +257,7 @@
 
           @switch (item.decision) {
             @case ('buy') {
-              <div class="outcome" animate.enter="enter-fade">
-                <label class="field">
-                  <span class="field__label">سعر وحدة الشراء ($)</span>
-                  <input
-                    class="input"
-                    type="number"
-                    min="0"
-                    step="any"
-                    [value]="item.purchaseUnitPrice ?? ''"
-                    (change)="setPurchasePrice($any($event.target))"
-                  />
-                  <span class="field__hint">يدخل في حساب التكلفة التراكمية ويُحدَّث تلقائياً عند الاستلام</span>
-                </label>
+              <div class="outcome outcome--single" animate.enter="enter-fade">
                 @if (purchase(); as request) {
                   <a class="outcome__link" [routerLink]="['/procurement/requests', request.id]">
                     <span>
