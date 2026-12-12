@@ -105,6 +105,30 @@
         }
       </select>
     </label>
+    <div class="field span-full">
+      <span class="field__label">نسخ عمليات من محطة</span>
+      <select class="select" data-testid="copy-from" [value]="copyFrom()" (change)="pickCopySource($any($event.target).value)">
+        <option value="">— بدون نسخ —</option>
+        @for (s of copySources(); track s.id) {
+          <option [value]="s.id">{{ s.code }} — {{ s.name }}</option>
+        }
+      </select>
+      @if (copyOptions().length) {
+        <div class="row" style="justify-content: space-between; margin-top: 8px">
+          <small class="field__hint">علّم العمليات التي تُنفَّذ على هذه المحطة؛ تُنسخ إليها عند الحفظ وتبقى في المحطة الأصلية.</small>
+          <button type="button" class="btn btn--ghost btn--sm" (click)="toggleCopyAll()">{{ allCopyTicked() ? 'إلغاء التحديد' : 'تحديد الكل' }}</button>
+        </div>
+        <div class="copy-ops" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; max-height: 240px; overflow: auto; padding: 4px 2px">
+          @for (op of copyOptions(); track op.id) {
+            <label class="checkbox">
+              <input type="checkbox" [checked]="copyTicked().has(op.id)" (change)="toggleCopy(op.id, $any($event.target).checked)" />
+              {{ op.name }}
+            </label>
+          }
+        </div>
+        <small class="subtle">{{ copyTicked().size }} عملية محددة</small>
+      }
+    </div>
   </form>
   <ng-container modal-actions>
     <button type="button" class="btn" (click)="dialogOpen.set(false)">إلغاء</button>

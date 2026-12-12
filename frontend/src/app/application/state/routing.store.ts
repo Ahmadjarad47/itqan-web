@@ -53,6 +53,15 @@ export class StationOperationStore extends RemoteEntityStore<StationOperation, S
     await this.load();
   }
 
+  /** S12: copies operations of another station to this one (the originals stay), then reads the list again. Returns how many were copied. */
+  async copy(workstationId: EntityId, operationIds: readonly EntityId[]): Promise<number> {
+    if (!operationIds.length) return 0;
+    await this.settled();
+    const copies = await (this.repository as StationOperationRepository).copy(workstationId, operationIds);
+    await this.load();
+    return copies.length;
+  }
+
   remove(id: EntityId): Promise<boolean> {
     return this.drop((o) => o.id === id);
   }

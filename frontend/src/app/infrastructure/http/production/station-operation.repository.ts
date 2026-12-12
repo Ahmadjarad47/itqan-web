@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { StationOperation } from '@domain/models';
+import { EntityId, StationOperation } from '@domain/models';
 import { StationOperationDraft, StationOperationRepository } from '@domain/ports/repositories';
 import { firstValueFrom } from 'rxjs';
 import { HttpRepository, ifMatch } from '../http-repository';
@@ -53,6 +53,11 @@ export class HttpStationOperationRepository
       setupMinutes: operation.setupMinutes,
       runMinutesPerUnit: operation.runMinutesPerUnit,
     };
+  }
+
+  async copy(workstationId: EntityId, operationIds: readonly EntityId[]): Promise<StationOperation[]> {
+    const rows = await firstValueFrom(this.http.post<StationOperationDto[]>(this.url('/copy'), { workstationId, operationIds: [...operationIds] }));
+    return rows.map((dto) => this.fromDto(dto));
   }
 
   async move(operation: StationOperation, step: -1 | 1): Promise<StationOperation> {

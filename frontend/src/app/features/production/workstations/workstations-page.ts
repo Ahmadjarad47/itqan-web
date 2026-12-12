@@ -114,8 +114,60 @@ export class WorkstationsPage {
     lineId: [''],
   });
 
+  // ---------- copying operations from another station (part 21, S12), so they need not be typed again
+
+  /** The station whose operations are offered as checkboxes ('' = none). */
+  protected readonly copyFrom = signal<EntityId | ''>('');
+  protected readonly copyTicked = signal<ReadonlySet<EntityId>>(new Set());
+  /** Stations that have operations to copy, without the one being edited. */
+  protected readonly copySources = computed(() =>
+    this.store.sorted().filter((w) => w.id !== this.editingId() && (this.stationOperations.countByStation().get(w.id) ?? 0) > 0),
+  );
+  protected readonly copyOptions = computed(() => {
+    const from = this.copyFrom();
+    return from ? this.stationOperations.sorted().filter((o) => o.workstationId === from) : [];
+  });
+
+  protected pickCopySource(stationId: EntityId | ''): void {
+    this.copyFrom.set(stationId);
+    this.copyTicked.set(new Set());
+  }
+
+  protected toggleCopy(operationId: EntityId, on: boolean): void {
+    this.copyTicked.update((set) => {
+      const next = new Set(set);
+      if (on) next.add(operationId);
+      else next.delete(operationId);
+      return next;
+    });
+  }
+
+  protected toggleCopyAll(): void {
+    const ids = this.copyOptions().map((o) => o.id);
+    const all = ids.length > 0 && ids.every((id) => this.copyTicked().has(id));
+    this.copyTicked.set(new Set(all ? [] : ids));
+  }
+
+  protected allCopyTicked(): boolean {
+    const ids = this.copyOptions().map((o) => o.id);
+    return ids.length > 0 && ids.every((id) => this.copyTicked().has(id));
+  }
+
+  /** Copies the ticked operations to the station just saved. */
+  private async copyTo(stationId: EntityId): Promise<void> {
+    const ids = this.copyOptions().map((o) => o.id).filter((id) => this.copyTicked().has(id));
+    if (!ids.length) return;
+    try {
+      const copied = await this.stationOperations.copy(stationId, ids);
+      this.toast.info(`نُسخت ${copied} عملية للمحطة`);
+    } catch (error) {
+      this.toast.error('تعذّر نسخ العمليات', error instanceof Error ? error.message : undefined);
+    }
+  }
+
   protected openCreate(): void {
     this.editingId.set(null);
+    this.pickCopySource('');
     this.form.reset({ code: '', name: '', hourlyRate: 0, departmentId: this.departments.all()[0]?.id ?? '', lineId: '' });
     this.form.controls.hourlyRate.enable();
     this.dialogOpen.set(true);
@@ -123,6 +175,7 @@ export class WorkstationsPage {
 
   protected openEdit(workstation: Workstation): void {
     this.editingId.set(workstation.id);
+    this.pickCopySource('');
     this.form.reset({
       code: workstation.code,
       name: workstation.name,
@@ -152,13 +205,15 @@ export class WorkstationsPage {
       this.store.update(id, { code: value.code, name: value.name, departmentId: value.departmentId, lineId: value.lineId });
       this.toast.success('تم تحديث محطة العمل');
       this.dialogOpen.set(false);
+      void this.copyTo(id);
       void this.refreshLines();
       return;
     }
     this.saving.set(true);
     try {
-      await this.store.create(value);
+      const created = await this.store.create(value);
       this.toast.success('تمت إضافة محطة العمل', value.name);
+      await this.copyTo(created.id);
       this.dialogOpen.set(false);
       void this.refreshLines();
     } catch (error) {

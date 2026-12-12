@@ -316,6 +316,8 @@ export abstract class LineRepository extends RemoteRepository<ProductionLine, Li
 export abstract class StationOperationRepository extends RemoteRepository<StationOperation, StationOperationDraft> {
   /** One place up (-1) or down (+1) in its station's list; the neighbour moves too, so read the list again after. */
   abstract move(operation: StationOperation, step: -1 | 1): Promise<StationOperation>;
+  /** S12: copies these operations (of any station) to the end of a station's list; the originals stay. Returns the copies. */
+  abstract copy(workstationId: EntityId, operationIds: readonly EntityId[]): Promise<StationOperation[]>;
 }
 
 export interface OperationDraft {
