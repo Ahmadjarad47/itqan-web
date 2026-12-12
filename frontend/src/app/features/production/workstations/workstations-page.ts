@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DepartmentStore } from '@application/state/organization.store';
 import { ProductionReportsStore } from '@application/state/production-reports.store';
-import { LineStore, WorkstationStore } from '@application/state/routing.store';
+import { LineStore, StationOperationStore, WorkstationStore } from '@application/state/routing.store';
 import { CanDirective } from '@core/auth/can.directive';
 import { ConfirmService } from '@core/feedback/confirm.service';
 import { ToastService } from '@core/feedback/toast.service';
@@ -15,6 +15,7 @@ import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { Pager } from '@shared/ui/pager/pager';
+import { StationOperationsTab } from './station-operations-tab';
 
 /**
  * Workstations and machines of the factory floor, under the production lines the user sets up (spec 12). A station's hourly price is
@@ -22,7 +23,7 @@ import { Pager } from '@shared/ui/pager/pager';
  */
 @Component({
   selector: 'app-workstations-page',
-  imports: [ReactiveFormsModule, FormDraft, CanDirective, PageHeader, Icon, Modal, EmptyState, MoneyPipe, NumPipe, ArDatePipe, Pager],
+  imports: [ReactiveFormsModule, FormDraft, CanDirective, PageHeader, Icon, Modal, EmptyState, MoneyPipe, NumPipe, ArDatePipe, Pager, StationOperationsTab],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './workstations-page.html',
 })
@@ -34,6 +35,17 @@ export class WorkstationsPage {
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly departments = inject(DepartmentStore);
+  private readonly stationOperations = inject(StationOperationStore);
+
+  /** Part 21: the stations, or the operations usually done on them (their own table). */
+  protected readonly tab = signal<'stations' | 'operations'>('stations');
+  /** The station the operations tab is narrowed to ('' = all). */
+  protected readonly opsStation = signal('');
+
+  protected showOperations(stationId: EntityId | ''): void {
+    this.opsStation.set(stationId);
+    this.tab.set('operations');
+  }
 
   protected readonly editingId = signal<EntityId | null>(null);
   protected readonly dialogOpen = signal(false);
@@ -64,10 +76,13 @@ export class WorkstationsPage {
         department: this.departments.find(workstation.departmentId),
         line: this.lineStore.find(workstation.lineId),
         operations: this.operationCounts()?.get(workstation.id),
+        stationOperations: this.stationOperations.countByStation().get(workstation.id) ?? 0,
       })),
   );
 
   constructor() {
+    // The count of each station's operations comes from their table.
+    void this.stationOperations.load().catch(() => undefined);
     effect(() => {
       this.reports.revision();
       this.store.all();

@@ -18,11 +18,12 @@ import { Icon } from '@shared/ui/icon/icon';
 import { Modal } from '@shared/ui/modal/modal';
 import { ProductVisual } from '@shared/ui/product-visual/product-visual';
 import { ProgressBar, ProgressRing } from '@shared/ui/progress/progress';
+import { LineRouteDialog } from './line-route-dialog';
 import { OperationForm } from './operation-form';
 
 @Component({
   selector: 'app-routing-editor-page',
-  imports: [ArCountPipe, RouterLink, CanDirective, Icon, Modal, ProductVisual, ProgressBar, ProgressRing, EmptyState, OperationForm, MoneyPipe, NumPipe, ArDatePipe],
+  imports: [ArCountPipe, RouterLink, CanDirective, Icon, Modal, ProductVisual, ProgressBar, ProgressRing, EmptyState, OperationForm, LineRouteDialog, MoneyPipe, NumPipe, ArDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './routing-editor-page.html',
   styleUrl: './routing-editor-page.scss',
@@ -49,6 +50,8 @@ export class RoutingEditorPage {
   protected readonly today = todayIso();
   protected readonly editingId = signal<EntityId | null>(null);
   protected readonly drawerOpen = signal(false);
+  /** Part 21: building the route from a production line. */
+  protected readonly lineDialogOpen = signal(false);
 
   protected readonly node = computed(() => this.bom.find(this.nodeId()));
   protected readonly project = computed(() => this.projects.find(this.node()?.projectId));

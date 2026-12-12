@@ -40,6 +40,10 @@ import {
   RoutingOperation,
   OperationGroup,
   ProductionLine,
+  LineStation,
+  LineStationPick,
+  StationOperation,
+  StationOperationDraft,
   LineDraft,
   WorkstationDraft,
   SerialUnitStatus,
@@ -293,7 +297,7 @@ export abstract class PurchaseRepository extends RemoteRepository<PurchaseReques
   abstract updateContact(purchase: PurchaseRequest, contactId: EntityId, contact: Omit<SupplierContact, 'id' | 'rfqNumber'>): Promise<PurchaseRequest>;
   abstract removeContact(purchase: PurchaseRequest, contactId: EntityId): Promise<PurchaseRequest>;
 }
-export type { LineDraft, WorkstationDraft } from '../models/routing';
+export type { LineDraft, StationOperationDraft, WorkstationDraft } from '../models/routing';
 
 export abstract class WorkstationRepository extends RemoteRepository<Workstation, WorkstationDraft> {
   /** How many routing operations are planned on each workstation. */
@@ -304,7 +308,16 @@ export abstract class WorkstationRepository extends RemoteRepository<Workstation
   abstract removeRate(station: Workstation, rateId: EntityId): Promise<Workstation>;
 }
 
-export abstract class LineRepository extends RemoteRepository<ProductionLine, LineDraft> {}
+export abstract class LineRepository extends RemoteRepository<ProductionLine, LineDraft> {
+  /** Part 21: the line's stations by code, each with its operations. */
+  abstract stations(lineId: EntityId): Promise<LineStation[]>;
+}
+/** Part 21: the stations' operations, their own table edited row by row. */
+export abstract class StationOperationRepository extends RemoteRepository<StationOperation, StationOperationDraft> {
+  /** One place up (-1) or down (+1) in its station's list; the neighbour moves too, so read the list again after. */
+  abstract move(operation: StationOperation, step: -1 | 1): Promise<StationOperation>;
+}
+
 export interface OperationDraft {
   /** The component whose route the operation joins; the server fills the rest with the new-operation defaults. */
   readonly nodeId: EntityId;
@@ -319,6 +332,8 @@ export abstract class OperationRepository extends RemoteRepository<RoutingOperat
   abstract deleteGroup(group: OperationGroup): Promise<void>;
   /** Saves only the fields in `changes`, on top of the server's current copy (planning, progress, completion and quality are separate endpoints). */
   abstract updateFields(op: RoutingOperation, changes: Partial<RoutingOperation>): Promise<RoutingOperation>;
+  /** Part 21: adds the picked stations' ticked operations at the end of the route, in order; returns the operations added. */
+  abstract addFromLine(nodeId: EntityId, lineId: EntityId, picks: readonly LineStationPick[]): Promise<RoutingOperation[]>;
 }
 export abstract class DepartmentRepository extends RemoteRepository<Department> {}
 export type EmployeeDraft = Omit<Employee, 'id' | 'version' | 'mustChangePassword'> & { readonly password: string };

@@ -10,6 +10,39 @@ export interface WorkstationRate {
   readonly inForce: boolean;
 }
 
+/**
+ * An operation usually done on a station (part 21): its own row in the station operations table, offered as a checkbox when a route is built
+ * from the station's line. A route copies it, so changing or deleting it never changes a route.
+ */
+export interface StationOperation extends Entity {
+  readonly workstationId: EntityId;
+  /** Shown with the row; read from the server. */
+  readonly workstationCode: string;
+  readonly workstationName: string;
+  /** Its place in the station's list, from 1. */
+  readonly order: number;
+  readonly name: string;
+  readonly setupMinutes: number;
+  readonly runMinutesPerUnit: number;
+}
+
+export type StationOperationDraft = Pick<StationOperation, 'workstationId' | 'name' | 'setupMinutes' | 'runMinutesPerUnit'>;
+
+/** A station of a line, with its price today and its operations in order (part 21), to build a route from. */
+export interface LineStation {
+  readonly id: EntityId;
+  readonly code: string;
+  readonly name: string;
+  readonly hourlyRate: number;
+  readonly operations: readonly StationOperation[];
+}
+
+/** A station kept in the pick and its ticked operations; none ticked adds one operation named after the station (part 21, S4). */
+export interface LineStationPick {
+  readonly workstationId: EntityId;
+  readonly operationIds: readonly EntityId[];
+}
+
 export interface Workstation extends Entity {
   readonly code: string;
   readonly name: string;

@@ -1,7 +1,17 @@
 import { Injectable } from '@angular/core';
-import { ProductionLine } from '@domain/models';
+import { EntityId, LineStation, ProductionLine } from '@domain/models';
 import { LineDraft, LineRepository } from '@domain/ports/repositories';
+import { firstValueFrom } from 'rxjs';
 import { HttpRepository } from '../http-repository';
+import { stationOperationFromDto, StationOperationDto } from './station-operation.repository';
+
+interface LineStationDto {
+  id: string;
+  code: string;
+  name: string;
+  hourlyRate: number;
+  operations?: StationOperationDto[];
+}
 
 interface LineDto {
   id: string;
@@ -26,5 +36,10 @@ export class HttpLineRepository extends HttpRepository<ProductionLine, LineDto, 
 
   protected toUpdate(line: ProductionLine): unknown {
     return { code: line.code, name: line.name };
+  }
+
+  async stations(lineId: EntityId): Promise<LineStation[]> {
+    const rows = await firstValueFrom(this.http.get<LineStationDto[]>(this.url(`/${lineId}/stations`)));
+    return rows.map((s) => ({ id: s.id, code: s.code, name: s.name, hourlyRate: s.hourlyRate, operations: (s.operations ?? []).map(stationOperationFromDto) }));
   }
 }

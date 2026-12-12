@@ -26,6 +26,7 @@ import { HttpEmployeeRepository } from './http/people/employee.repository';
 import { HttpBomNodeRepository } from './http/bom/bom-node.repository';
 import { HttpOperationRepository } from './http/production/operation.repository';
 import { HttpLineRepository } from './http/production/line.repository';
+import { HttpStationOperationRepository } from './http/production/station-operation.repository';
 import { HttpWorkstationRepository } from './http/production/workstation.repository';
 import { ConfigurationGateway } from '@domain/ports/configuration.gateway';
 import { ProductionReportsGateway } from '@domain/ports/production-reports.gateway';
@@ -68,6 +69,7 @@ import {
   TaskRepository,
   WarehouseRepository,
   WorkstationRepository,
+  StationOperationRepository,
 } from '@domain/ports/repositories';
 
 /** Binds every port to its REST/SignalR adapter. */
@@ -94,6 +96,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: SupplierRepository, useExisting: HttpSupplierRepository },
     { provide: PurchaseRepository, useExisting: HttpPurchaseRepository },
     { provide: WorkstationRepository, useExisting: HttpWorkstationRepository },
+    { provide: StationOperationRepository, useExisting: HttpStationOperationRepository },
     { provide: LineRepository, useExisting: HttpLineRepository },
     { provide: OperationRepository, useExisting: HttpOperationRepository },
     { provide: DepartmentRepository, useExisting: HttpDepartmentRepository },

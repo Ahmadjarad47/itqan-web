@@ -4,6 +4,7 @@ import {
   CustomFieldValue,
   EntityId,
   IsoDate,
+  LineStationPick,
   OperationCostMode,
   OperationGroup,
   OperationInput,
@@ -180,6 +181,12 @@ export class HttpOperationRepository extends HttpRepository<RoutingOperation, Op
 
   private groupFromDto(dto: GroupDto): OperationGroup {
     return { id: dto.id, nodeId: dto.nodeId, unitCost: dto.unitCost, operationIds: dto.operationIds, startDate: dto.startDate, finishDate: dto.finishDate, version: dto.version };
+  }
+
+  async addFromLine(nodeId: EntityId, lineId: EntityId, picks: readonly LineStationPick[]): Promise<RoutingOperation[]> {
+    const stations = picks.map((p) => ({ workstationId: p.workstationId, operationIds: [...p.operationIds] }));
+    const added = await firstValueFrom(this.http.post<OperationDto[]>(`${API_BASE}/nodes/${nodeId}/operations/from-line`, { lineId, stations }));
+    return added.map((dto) => this.fromDto(dto));
   }
 
   override async create(draft: OperationDraft): Promise<RoutingOperation> {

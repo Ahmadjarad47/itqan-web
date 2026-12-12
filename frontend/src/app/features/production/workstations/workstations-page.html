@@ -8,6 +8,14 @@
   <button *appCan="'routing.edit'" type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" [size]="17" /> محطة جديدة</button>
 </app-page-header>
 
+<div class="segmented" style="margin-bottom: 14px" role="tablist">
+  <button type="button" role="tab" data-testid="tab-stations" [class.active]="tab() === 'stations'" (click)="tab.set('stations')">المحطات</button>
+  <button type="button" role="tab" data-testid="tab-station-ops" [class.active]="tab() === 'operations'" (click)="showOperations('')">عمليات المحطات</button>
+</div>
+
+@if (tab() === 'operations') {
+  <app-station-operations-tab [(station)]="opsStation" />
+} @else {
 <section class="card">
   <div class="row wrap" style="padding: 12px 16px; gap: 8px">
     <span class="subtle">الخط:</span>
@@ -22,7 +30,7 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>الرمز</th><th>الاسم</th><th>الخط</th><th>القسم</th><th>سعر الساعة اليوم</th><th>العمليات</th><th></th></tr>
+        <tr><th>الرمز</th><th>الاسم</th><th>الخط</th><th>القسم</th><th>سعر الساعة اليوم</th><th>عمليات المحطة</th><th>في المسارات</th><th></th></tr>
       </thead>
       <tbody>
         @for (row of rows(); track row.workstation.id) {
@@ -41,6 +49,9 @@
               {{ row.workstation.hourlyRate | money }}
               <button type="button" class="btn btn--ghost btn--sm" title="سجل الأسعار" (click)="openPrices(row.workstation)"><app-icon name="clock" [size]="14" /> السجل</button>
             </td>
+            <td class="num">
+              <button type="button" class="btn btn--ghost btn--sm" title="عرض عمليات المحطة" (click)="showOperations(row.workstation.id)">{{ row.stationOperations | num }}</button>
+            </td>
             <td class="num">{{ row.operations === undefined ? '—' : (row.operations | num) }}</td>
             <td>
               <div class="row" *appCan="'routing.edit'">
@@ -50,13 +61,14 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="7"><app-empty-state icon="cog" title="لا توجد محطات عمل" text="المحطات غير معتمدة بعد؟ أضف خطاً ومحطاته عند وصول الماكينات." /></td></tr>
+          <tr><td colspan="8"><app-empty-state icon="cog" title="لا توجد محطات عمل" text="المحطات غير معتمدة بعد؟ أضف خطاً ومحطاته عند وصول الماكينات." /></td></tr>
         }
       </tbody>
     </table>
   </div>
   <app-pager [page]="page()" [pageSize]="pageSize" [total]="total()" (pageChange)="goTo($event)" />
 </section>
+}
 
 <app-modal [(open)]="dialogOpen" [title]="editingId() ? 'تعديل محطة العمل' : 'محطة عمل جديدة'" width="520px">
   <form class="form-grid" [formGroup]="form" (ngSubmit)="save()" id="workstation-form" [appDraft]="'workstation:' + (editingId() ?? 'new')" [draftActive]="dialogOpen()">

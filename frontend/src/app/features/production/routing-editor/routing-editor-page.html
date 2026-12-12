@@ -42,7 +42,12 @@
         <h2 class="card__title"><app-icon name="route" [size]="18" /> العمليات</h2>
         <p class="card__subtitle">انقر على أي عملية لتحرير كامل تفاصيلها — يتم الحفظ تلقائياً</p>
       </div>
-      <button *appCan="'routing.edit'" type="button" class="btn btn--primary btn--sm" (click)="add()"><app-icon name="plus" [size]="15" /> إضافة عملية</button>
+      <div class="row" *appCan="'routing.edit'" style="gap: 8px">
+        @if (n.decision === 'make') {
+          <button type="button" class="btn btn--sm" data-testid="add-from-line" (click)="lineDialogOpen.set(true)"><app-icon name="layers" [size]="15" /> إضافة من خط إنتاج</button>
+        }
+        <button type="button" class="btn btn--primary btn--sm" (click)="add()"><app-icon name="plus" [size]="15" /> إضافة عملية</button>
+      </div>
     </div>
     <div class="table-wrap">
       <table class="table ops">
@@ -208,6 +213,10 @@
       <button type="button" class="btn btn--primary" (click)="drawerOpen.set(false)"><app-icon name="check" [size]="16" /> تم</button>
     </ng-container>
   </app-modal>
+
+  @if (canEdit()) {
+    <app-line-route-dialog [(open)]="lineDialogOpen" [nodeId]="n.id" />
+  }
 } @else {
   <app-empty-state icon="factory" title="المكون غير موجود">
     <a class="btn btn--primary btn--sm" routerLink="/production/pool">العودة</a>

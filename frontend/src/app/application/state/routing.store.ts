@@ -1,9 +1,62 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { EntityId, IsoDate, OperationGroup, ProductionLine, RoutingOperation, Workstation } from '@domain/models';
-import { LineDraft, LineRepository, OperationDraft, OperationRepository, WorkstationDraft, WorkstationRepository } from '@domain/ports/repositories';
+import { EntityId, IsoDate, LineStation, LineStationPick, OperationGroup, ProductionLine, RoutingOperation, StationOperation, Workstation } from '@domain/models';
+import {
+  LineDraft,
+  LineRepository,
+  OperationDraft,
+  OperationRepository,
+  StationOperationDraft,
+  StationOperationRepository,
+  WorkstationDraft,
+  WorkstationRepository,
+} from '@domain/ports/repositories';
 import { RemoteEntityStore } from './entity-store';
 
-export type { LineDraft, WorkstationDraft };
+export type { LineDraft, StationOperationDraft, WorkstationDraft };
+
+/** Part 21: the operations usually done on each station, edited row by row in their own table. */
+@Injectable({ providedIn: 'root' })
+export class StationOperationStore extends RemoteEntityStore<StationOperation, StationOperationDraft> {
+  protected readonly repository = inject(StationOperationRepository);
+
+  /** By station code, then the station's order. */
+  readonly sorted = computed(() =>
+    [...this.all()].sort((a, b) => a.workstationCode.localeCompare(b.workstationCode) || a.workstationId.localeCompare(b.workstationId) || a.order - b.order),
+  );
+
+  /** How many operations each station has. */
+  readonly countByStation = computed(() => {
+    const counts = new Map<EntityId, number>();
+    for (const op of this.all()) counts.set(op.workstationId, (counts.get(op.workstationId) ?? 0) + 1);
+    return counts as ReadonlyMap<EntityId, number>;
+  });
+
+  /** Added at the end of its station's list. */
+  create(data: StationOperationDraft): Promise<StationOperation> {
+    return this.add(data);
+  }
+
+  /** Another station moves it to the end of that station's list: the list is read again for the new order. */
+  async update(id: EntityId, changes: Partial<StationOperationDraft>): Promise<void> {
+    const moved = changes.workstationId !== undefined && changes.workstationId !== this.find(id)?.workstationId;
+    this.edit(id, changes);
+    await this.settled();
+    if (moved) await this.load();
+  }
+
+  /** One place up or down; its neighbour moves too, so the list is read again. */
+  async move(id: EntityId, step: -1 | 1): Promise<void> {
+    await this.settled();
+    const current = this.find(id);
+    if (!current) return;
+    await (this.repository as StationOperationRepository).move(current, step);
+    await this.load();
+  }
+
+  remove(id: EntityId): Promise<boolean> {
+    return this.drop((o) => o.id === id);
+  }
+}
 
 /** Production lines (spec 12): added by the user, with stations placed under them. */
 @Injectable({ providedIn: 'root' })
@@ -18,6 +71,11 @@ export class LineStore extends RemoteEntityStore<ProductionLine, LineDraft> {
 
   update(id: EntityId, changes: Partial<LineDraft>): void {
     this.edit(id, changes);
+  }
+
+  /** Part 21: the line's stations by code with their operations, to build a route from. */
+  stations(lineId: EntityId): Promise<LineStation[]> {
+    return (this.repository as LineRepository).stations(lineId);
   }
 
   /** The server refuses a line that still has stations; its message is shown and the list is read again. */
@@ -127,6 +185,14 @@ export class RoutingStore extends RemoteEntityStore<RoutingOperation, OperationD
     await this.settled();
     await this.repository.deleteGroup(group);
     await this.reloadNode(group.nodeId);
+  }
+
+  /** Part 21: adds the picked stations' ticked operations at the end of the route, then reads the route again. Returns how many were added. */
+  async addFromLine(nodeId: EntityId, lineId: EntityId, picks: readonly LineStationPick[]): Promise<number> {
+    await this.settled();
+    const added = await this.repository.addFromLine(nodeId, lineId, picks);
+    await this.reloadNode(nodeId);
+    return added.length;
   }
 
   /** Adds an operation after the component's last one; the server picks the sequence and dates. */

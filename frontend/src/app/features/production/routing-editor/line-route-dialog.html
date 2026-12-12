@@ -1,0 +1,78 @@
+<app-modal [(open)]="open" title="إضافة من خط إنتاج" subtitle="اختر الخط، ألغِ المحطات غير المطلوبة، وحدّد عمليات كل محطة" width="680px">
+  <label class="field">
+    <span class="field__label">خط الإنتاج *</span>
+    <select class="select" data-testid="line-route-line" [value]="lineId()" (change)="pickLine($any($event.target).value)">
+      <option value="">— اختر الخط —</option>
+      @for (l of lines(); track l.id) {
+        <option [value]="l.id">{{ l.code }} — {{ l.name }} ({{ l.workstationCount | num }} محطة)</option>
+      }
+    </select>
+  </label>
+
+  @if (loading()) {
+    <p class="subtle lr-note">جاري تحميل محطات الخط...</p>
+  } @else if (lineId() && !stations().length) {
+    <p class="subtle lr-note">لا توجد محطات على هذا الخط. أضفها من صفحة محطات العمل.</p>
+  }
+
+  <div class="lr-stations">
+    @for (s of kept(); track s.id; let i = $index, first = $first, last = $last) {
+      <article class="lr-station" data-testid="line-route-station">
+        <header class="lr-station__head">
+          <span class="lr-station__no num">{{ i + 1 }}</span>
+          <span class="code">{{ s.code }}</span>
+          <strong class="lr-station__name">{{ s.name }}</strong>
+          <span class="lr-station__tools">
+            <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تقديم المحطة" [disabled]="first" (click)="move(s.id, -1)"><app-icon name="arrow-up" [size]="14" /></button>
+            <button type="button" class="btn btn--ghost btn--icon btn--sm" aria-label="تأخير المحطة" [disabled]="last" (click)="move(s.id, 1)"><app-icon name="arrow-up" [size]="14" style="transform: rotate(180deg)" /></button>
+            <button type="button" class="btn btn--ghost btn--sm lr-station__cancel" data-testid="line-route-cancel" title="إلغاء المحطة من هذا المسار فقط" (click)="cancel(s.id)"><app-icon name="x" [size]="14" /> إلغاء</button>
+          </span>
+        </header>
+
+        @if (s.operations.length) {
+          <div class="lr-ops">
+            @for (op of s.operations; track op.id) {
+              <label class="checkbox lr-op">
+                <input type="checkbox" [checked]="isTicked(s.id, op.id)" (change)="toggle(s.id, op.id, $any($event.target).checked)" />
+                <span>{{ op.name }}</span>
+                <small class="subtle num">{{ op.setupMinutes | num }} + {{ op.runMinutesPerUnit | num }} د/قطعة</small>
+              </label>
+            }
+          </div>
+          <footer class="lr-station__foot">
+            <button type="button" class="btn btn--ghost btn--sm" (click)="toggleAll(s)">{{ allTicked(s) ? 'إلغاء التحديد' : 'تحديد الكل' }}</button>
+            @if (!tickedCount(s.id)) {
+              <small class="subtle">بدون تحديد: تُضاف عملية واحدة باسم المحطة</small>
+            }
+          </footer>
+        } @else {
+          <p class="subtle lr-station__empty">لا عمليات معرّفة لهذه المحطة: تُضاف عملية واحدة باسمها.</p>
+        }
+      </article>
+    }
+  </div>
+
+  @if (dropped().length) {
+    <div class="lr-dropped">
+      <span class="subtle">محطات مُلغاة:</span>
+      <div class="chips">
+        @for (s of dropped(); track s.id) {
+          <span class="chip">
+            {{ s.code }} — {{ s.name }}
+            <button type="button" [attr.aria-label]="'استرجاع ' + s.name" title="استرجاع" (click)="restore(s.id)"><app-icon name="undo" [size]="12" /></button>
+          </span>
+        }
+      </div>
+    </div>
+  }
+
+  <ng-container modal-actions>
+    @if (kept().length) {
+      <span class="subtle lr-summary">ستُضاف <strong class="num">{{ count() | num }}</strong> عملية من <strong class="num">{{ kept().length | num }}</strong> محطة في آخر المسار</span>
+    }
+    <button type="button" class="btn" (click)="open.set(false)">إلغاء</button>
+    <button type="button" class="btn btn--primary" data-testid="line-route-add" [disabled]="saving() || !kept().length" (click)="add()">
+      <app-icon name="check" [size]="16" /> إضافة للمسار
+    </button>
+  </ng-container>
+</app-modal>
