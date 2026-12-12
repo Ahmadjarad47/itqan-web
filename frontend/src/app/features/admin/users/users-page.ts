@@ -14,10 +14,11 @@ import { Modal } from '@shared/ui/modal/modal';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { Pager } from '@shared/ui/pager/pager';
 import { FormDraft } from '@shared/ui/form-draft/form-draft';
+import { BackupsCard } from './backups/backups-card';
 
 @Component({
   selector: 'app-users-page',
-  imports: [ReactiveFormsModule, FormDraft, PageHeader, Icon, Modal, Avatar, EmptyState, Pager],
+  imports: [ReactiveFormsModule, FormDraft, BackupsCard, PageHeader, Icon, Modal, Avatar, EmptyState, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-page.html',
   styleUrl: './users-page.scss',

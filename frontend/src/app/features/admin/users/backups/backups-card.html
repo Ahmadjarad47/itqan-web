@@ -1,0 +1,124 @@
+@if (visible()) {
+  <section class="card backups" aria-labelledby="backups-title">
+    <div class="card__header">
+      <div>
+        <h2 class="card__title" id="backups-title"><app-icon name="archive" [size]="18" /> النسخ الاحتياطي</h2>
+        <p class="card__subtitle">أرشيف واحد يضم قاعدة البيانات وكل الملفات المرفوعة، محفوظ على الخادم</p>
+      </div>
+      <button type="button" class="btn btn--primary" [disabled]="blocked()" (click)="create()">
+        <app-icon name="plus" [size]="17" /> إنشاء نسخة احتياطية
+      </button>
+    </div>
+
+    <div class="card__body">
+      <p class="free">
+        المساحة الحرة على القرص:
+        <strong class="num">{{ bytes(store.freeBytes()) }}</strong>
+      </p>
+      @if (store.busy(); as busy) {
+        <p class="busy" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          {{ busy.operation === 'restore' ? 'تجري استعادة نسخة احتياطية الآن.' : 'تجري عملية نسخ احتياطي الآن؛ لا يمكن بدء عملية أخرى قبل أن تنتهي.' }}
+        </p>
+      }
+      @if (loadFailed(); as error) {
+        <p class="subtle" role="alert">{{ error }} <button type="button" class="btn btn--sm" (click)="refresh()">إعادة المحاولة</button></p>
+      }
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>التاريخ</th>
+            <th>النوع</th>
+            <th>أنشأها</th>
+            <th>قاعدة البيانات</th>
+            <th>الملفات</th>
+            <th>الإجمالي</th>
+            <th>الحالة</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (backup of store.items(); track backup.id) {
+            <tr>
+              <td class="num">{{ backup.createdAt | arDate: 'datetime' }}</td>
+              <td>{{ kinds[backup.kind] }}</td>
+              <td class="muted">{{ backup.createdBy?.name ?? '—' }}</td>
+              <td class="num">{{ backup.status === 'ready' ? bytes(backup.databaseBytes) : '—' }}</td>
+              <td class="num">
+                @if (backup.status === 'ready') {
+                  {{ backup.fileCount }} ملف ({{ bytes(backup.fileBytes) }})
+                } @else {
+                  —
+                }
+              </td>
+              <td class="num">{{ backup.status === 'ready' ? bytes(backup.totalBytes) : '—' }}</td>
+              <td>
+                <span class="status" [class.running]="backup.status === 'running'" [class.ready]="backup.status === 'ready'" [class.failed]="backup.status === 'failed'">
+                  @if (backup.status === 'running') {
+                    <span class="spinner" aria-hidden="true"></span>
+                  }
+                  {{ statuses[backup.status] }}
+                </span>
+                @if (backup.status === 'failed' && backup.error) {
+                  <small class="reason">{{ backup.error }}</small>
+                }
+              </td>
+              <td class="actions">
+                <button type="button" class="btn btn--ghost btn--sm" [disabled]="backup.status !== 'ready' || downloading() === backup.id" (click)="download(backup)">
+                  <app-icon name="download" [size]="15" /> تنزيل
+                </button>
+                <button type="button" class="btn btn--ghost btn--sm" [disabled]="backup.status !== 'ready' || blocked()" (click)="openRestore(backup)">
+                  <app-icon name="undo" [size]="15" /> استعادة
+                </button>
+                <button type="button" class="btn btn--ghost btn--sm danger" [disabled]="backup.status === 'running'" (click)="remove(backup)">
+                  <app-icon name="trash" [size]="15" /> حذف
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            @if (store.loaded()) {
+              <tr><td colspan="8"><app-empty-state icon="archive" title="لا توجد نسخ احتياطية بعد" /></td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <app-modal [(open)]="restoreOpen" title="استعادة نسخة احتياطية" [subtitle]="restoring()?.name ?? ''" width="520px">
+    <div class="warning" role="alert">
+      <app-icon name="alert" [size]="20" />
+      <div>
+        <strong>تحذير: عملية لا يمكن التراجع عنها بسهولة</strong>
+        <ul>
+          <li>ستضيع كل البيانات والملفات التي أُنشئت بعد هذه النسخة.</li>
+          <li>تُؤخذ نسخة أمان من الحالة الحالية قبل بدء الاستعادة.</li>
+          <li>يتوقف النظام أثناء الاستعادة، ثم يلزم تسجيل الدخول من جديد لجميع المستخدمين، وأنت منهم.</li>
+        </ul>
+      </div>
+    </div>
+    <label class="field">
+      <span class="field__label">للتأكيد، اكتب اسم النسخة كما هو: <bdi class="ltr name">{{ restoring()?.name }}</bdi></span>
+      <input
+        class="input ltr"
+        dir="ltr"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="اسم النسخة للتأكيد"
+        [value]="typedName()"
+        (input)="typedName.set($any($event.target).value)"
+        (keydown.enter)="confirmRestore()"
+      />
+    </label>
+    <ng-container modal-actions>
+      <button type="button" class="btn" (click)="restoreOpen.set(false)">إلغاء</button>
+      <button type="button" class="btn btn--danger" [disabled]="!nameMatches() || restoreSending()" (click)="confirmRestore()">
+        <app-icon name="undo" [size]="16" /> استعادة
+      </button>
+    </ng-container>
+  </app-modal>
+}

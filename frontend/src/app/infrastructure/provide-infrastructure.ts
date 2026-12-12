@@ -17,6 +17,9 @@ import { HttpBranchReportGateway } from './http/bom/branch-report.gateway';
 import { BranchReportGateway } from '@domain/ports/branch-report.gateway';
 import { apiInterceptor } from './http/api.interceptor';
 import { duplicatePostInterceptor } from './http/duplicate-post.interceptor';
+import { maintenanceInterceptor } from './http/maintenance.interceptor';
+import { BackupGateway } from '@domain/ports/backup.gateway';
+import { HttpBackupGateway } from './http/system/backup.gateway';
 import { HttpAuthGateway } from './http/http-auth.gateway';
 import { HttpDepartmentRepository } from './http/people/department.repository';
 import { HttpEmployeeRepository } from './http/people/employee.repository';
@@ -71,7 +74,7 @@ import {
 export function provideInfrastructure(): EnvironmentProviders {
   return makeEnvironmentProviders([
     // The duplicate guard first, so a joined click shares the whole call (token, renewal and all).
-    provideHttpClient(withInterceptors([duplicatePostInterceptor, apiInterceptor])),
+    provideHttpClient(withInterceptors([duplicatePostInterceptor, maintenanceInterceptor, apiInterceptor])),
     { provide: AuthGateway, useExisting: HttpAuthGateway },
     { provide: LiveGateway, useExisting: SignalRLiveGateway },
     { provide: ProductionReportsGateway, useExisting: HttpProductionReportsGateway },
@@ -81,6 +84,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: AttachmentGateway, useExisting: HttpAttachmentGateway },
     { provide: FolderGateway, useExisting: HttpFolderGateway },
     { provide: FileTypeGateway, useExisting: HttpFileTypeGateway },
+    { provide: BackupGateway, useExisting: HttpBackupGateway },
     { provide: BranchReportGateway, useExisting: HttpBranchReportGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },

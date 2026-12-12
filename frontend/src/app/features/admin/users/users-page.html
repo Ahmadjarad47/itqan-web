@@ -101,6 +101,8 @@
   <app-pager [waiting]="list.waiting()" [page]="list.page()" [pageSize]="list.pageSize" [total]="list.total()" (pageChange)="list.goTo($event)" />
 </section>
 
+<app-backups-card />
+
 <app-modal [(open)]="dialogOpen" [title]="editingId() ? 'تعديل المستخدم' : 'مستخدم جديد'" width="560px">
   <form class="form-grid" [formGroup]="form" (ngSubmit)="save()" id="user-form" [appDraft]="'user:' + (editingId() ?? 'new')" [draftActive]="dialogOpen()">
     <label class="field span-full">

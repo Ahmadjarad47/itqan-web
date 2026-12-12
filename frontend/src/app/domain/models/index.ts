@@ -15,3 +15,4 @@ export * from './custom-field';
 export * from './program';
 export * from './configuration';
 export * from './folder';
+export * from './backup';

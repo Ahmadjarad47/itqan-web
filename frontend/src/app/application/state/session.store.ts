@@ -55,6 +55,7 @@ export class SessionStore {
   readonly displayTitle = computed(() => this.user()?.title ?? '');
   readonly isSignedIn = computed(() => this.status() === 'authenticated');
   readonly mustChangePassword = computed(() => this.user()?.mustChangePassword ?? false);
+  readonly isAdministrator = computed(() => this.user()?.role.isAdministrator ?? false);
 
   constructor() {
     effect(() => {
@@ -97,6 +98,16 @@ export class SessionStore {
       clearAllDrafts();
       this.endSession();
     }
+  }
+
+  /**
+   * Ends the session without asking the server (a restore already revoked every token): forgets the employee here and reloads on the sign-in page.
+   * Their drafts stay, as when a session expires.
+   */
+  async abandon(): Promise<void> {
+    this.clear();
+    await this.router.navigate(['/login']).catch(() => false);
+    this.endSession();
   }
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
