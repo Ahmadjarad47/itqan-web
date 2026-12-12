@@ -78,7 +78,10 @@ export interface OperationGroup extends Entity {
   readonly finishDate: IsoDate;
 }
 
-/** internal: on the factory floor · company: elsewhere inside the company · external: subcontractor. */
+/**
+ * internal: in the company, on one of its stations (shown as «داخل الشركة») · external: subcontractor.
+ * company: another department priced per unit; no longer offered for new choices, kept so older operations still show and save.
+ */
 export type OperationLocation = 'internal' | 'company' | 'external';
 
 export interface LocationInfo {
@@ -89,12 +92,15 @@ export interface LocationInfo {
 }
 
 export const OPERATION_LOCATIONS: Record<OperationLocation, LocationInfo> = {
-  internal: { label: 'داخل المصنع', short: 'المصنع', icon: 'factory', hint: 'تُنفذ على محطة / ماكينة من مسار المصنع' },
-  company: { label: 'داخل الشركة', short: 'الشركة', icon: 'building', hint: 'تُنفذ في قسم آخر من الشركة خارج خط الإنتاج' },
+  internal: { label: 'داخل الشركة', short: 'الشركة', icon: 'building', hint: 'تُنفذ على محطة / ماكينة داخل الشركة' },
+  company: { label: 'قسم آخر (قديم)', short: 'قسم آخر', icon: 'layers', hint: 'عملية قديمة في قسم آخر من الشركة بتكلفة للوحدة — اختر «داخل الشركة» لربطها بمحطة' },
   external: { label: 'مقاول خارجي', short: 'خارجي', icon: 'external', hint: 'تُسلَّم القطعة لمقاول فرعي ويُتابع موعد استلامها' },
 };
 
 export const OPERATION_LOCATION_KEYS = Object.keys(OPERATION_LOCATIONS) as OperationLocation[];
+
+/** The places a planner can choose for an operation. */
+export const SELECTABLE_LOCATIONS: readonly OperationLocation[] = ['internal', 'external'];
 
 /** The server knows components and other operations as inputs; raw materials belong to the component's materials or the operation's consumables. */
 export type OperationInputKind = 'component' | 'operation';

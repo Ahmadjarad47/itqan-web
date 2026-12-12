@@ -32,7 +32,7 @@
   <div class="field span-full">
     <span class="field__label">مكان التنفيذ</span>
     <div class="segmented">
-      @for (key of locationKeys; track key) {
+      @for (key of locationKeys(); track key) {
         <button type="button" [class.active]="op.location === key" (click)="setLocation(key)">
           <app-icon [name]="locations[key].icon" [size]="15" /> {{ locations[key].label }}
         </button>
@@ -59,16 +59,11 @@
       </p>
     }
   } @else {
-    <label class="field span-full">
+    <div class="field span-full">
       <span class="field__label">الماكينة / المحطة</span>
-      <select class="select" (change)="setWorkstation($any($event.target).value)">
-        <option value="">— اختر المحطة من مسار المصنع (أو اتركها بدون) —</option>
-        @for (ws of workstations.sorted(); track ws.id) {
-          <option [value]="ws.id" [selected]="ws.id === op.workstationId">{{ ws.code }} — {{ ws.name }} (سعرها اليوم {{ ws.hourlyRate }} $/ساعة)</option>
-        }
-      </select>
-      <span class="field__hint">اختيار محطة ينسخ سعرها اليوم إلى العملية، ويبقى محفوظاً فيها حتى لو تغيّر سعر المحطة لاحقاً.</span>
-    </label>
+      <app-station-picker [value]="op.workstationId" (changed)="setWorkstation($event)" />
+      <span class="field__hint">اكتب رمز المحطة أو اسمها للبحث. اختيار محطة ينسخ سعرها اليوم إلى العملية، ويبقى محفوظاً فيها حتى لو تغيّر سعر المحطة لاحقاً.</span>
+    </div>
     <div class="field span-full">
       <span class="field__label">طريقة احتساب التكلفة</span>
       <div class="segmented">

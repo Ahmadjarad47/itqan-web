@@ -189,7 +189,7 @@ export class GanttPage {
       ...clipToRange(diffDays(start, op.earliestStart), diffDays(op.earliestStart, op.latestFinish) + 1, length),
       state,
       progress: op.progressPercent,
-      label: `${op.sequence} — ${op.name} · ${op.location === 'company' ? 'داخل الشركة' : op.executor} · ${op.progressPercent}%`,
+      label: `${op.sequence} — ${op.name} · ${op.location === 'company' ? 'قسم آخر' : op.executor} · ${op.progressPercent}%`,
     };
   }
 

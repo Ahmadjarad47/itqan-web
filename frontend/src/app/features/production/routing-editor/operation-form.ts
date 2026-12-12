@@ -18,6 +18,7 @@ import {
   OperationLocation,
   ProgressMode,
   RoutingOperation,
+  SELECTABLE_LOCATIONS,
   UNIT_LABELS,
 } from '@domain/models';
 import { diffDays } from '@domain/rules';
@@ -26,13 +27,14 @@ import { NumberRules, parseNumber } from '@shared/forms/parse-number';
 import { MoneyPipe, NumPipe, ArCountPipe } from '@shared/pipes/format.pipes';
 import { CustomFieldChange, CustomFieldsForm } from '@shared/ui/custom-fields/custom-fields-form';
 import { Icon } from '@shared/ui/icon/icon';
+import { StationPicker } from './station-picker';
 
 type OpChanges = Partial<Omit<RoutingOperation, 'id' | 'nodeId'>>;
 
 /** Full editor of a routing operation; every change is saved immediately. */
 @Component({
   selector: 'app-operation-form',
-  imports: [ArCountPipe, Icon, CustomFieldsForm, MoneyPipe, NumPipe],
+  imports: [ArCountPipe, Icon, CustomFieldsForm, MoneyPipe, NumPipe, StationPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './operation-form.html',
   styleUrl: './operation-form.scss',
@@ -59,7 +61,10 @@ export class OperationForm {
 
   protected readonly unitLabels = UNIT_LABELS;
   protected readonly locations = OPERATION_LOCATIONS;
-  protected readonly locationKeys = OPERATION_LOCATION_KEYS;
+  /** Inside the company or a subcontractor; an older «قسم آخر» operation keeps its own button so it still shows what it is. */
+  protected readonly locationKeys = computed(() =>
+    this.operation().location === 'company' ? OPERATION_LOCATION_KEYS : SELECTABLE_LOCATIONS,
+  );
   protected readonly externalDays = computed(() => diffDays(this.operation().earliestStart, this.operation().latestFinish) + 1);
   protected readonly costModes = Object.keys(COST_MODE_LABELS) as OperationCostMode[];
   protected readonly costModeLabels = COST_MODE_LABELS;
@@ -123,7 +128,7 @@ export class OperationForm {
     return op.location === 'company' && op.externalUnitCost === 0 && op.companyHourlyRate > 0 ? op.companyHourlyRate : null;
   });
 
-  protected setWorkstation(id: string): void {
+  protected setWorkstation(id: EntityId | null): void {
     this.update({ workstationId: id || null });
   }
 
