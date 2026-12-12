@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { apiInterceptor } from '@infrastructure/http/api.interceptor';
 import { maintenanceInterceptor } from '@infrastructure/http/maintenance.interceptor';
 import { MaintenanceOverlay } from './maintenance-overlay';
-import { MAINTENANCE_POLL_MS, MaintenanceService } from './maintenance.service';
+import { MAINTENANCE_POLL_MS, PENDING_RESTORE_KEY, MaintenanceService } from './maintenance.service';
 import { firstValueFrom } from 'rxjs';
 import { BackupGateway } from '@domain/ports/backup.gateway';
 import { HttpBackupGateway } from '@infrastructure/http/system/backup.gateway';
@@ -21,6 +21,7 @@ describe('maintenance overlay', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    sessionStorage.clear();
     ended = 0;
     TestBed.configureTestingModule({
       providers: [
@@ -37,7 +38,10 @@ describe('maintenance overlay', () => {
     service = TestBed.inject(MaintenanceService);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    sessionStorage.clear();
+  });
 
   const maintenanceProblem = { code: 'System.Maintenance', title: 'النظام قيد الاستعادة', status: 503 };
 
@@ -83,6 +87,20 @@ describe('maintenance overlay', () => {
     backend.expectOne('/api/v1/projects').flush({ code: 'Http.503' }, { status: 503, statusText: 'x' });
     await call;
     expect(service.visible()).toBe(false);
+  });
+
+  it('remembers a restore started here, so the overlay comes back after the reload that ends the revoked session', async () => {
+    service.enter({ safetyBackupId: 's3' });
+    expect(JSON.parse(sessionStorage.getItem(PENDING_RESTORE_KEY)!).id).toBe('s3');
+    service.stop();
+    const again = TestBed.runInInjectionContext(() => new MaintenanceService());
+    expect(again.phase()).toBe('running');
+    await vi.advanceTimersByTimeAsync(0);
+    backend.match('/api/v1/system/maintenance').forEach(r => r.flush({ active: false, outcome: { status: 'succeeded', safetyBackupId: 's3' } }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(again.phase()).toBe('finished');
+    again.signInAgain();
+    expect(sessionStorage.getItem(PENDING_RESTORE_KEY)).toBeNull();
   });
 
   it('after the admin starts a restore, ignores an earlier restore\'s outcome and ends on this one\'s', async () => {
