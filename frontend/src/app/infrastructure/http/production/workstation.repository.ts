@@ -9,7 +9,7 @@ interface WorkstationDto {
   code: string;
   name: string;
   hourlyRate: number;
-  departmentId: string;
+  departmentId?: string | null;
   lineId?: string | null;
   rates?: { id: string; rate: number; effectiveFrom: IsoDate; inForce: boolean }[];
   version: number;
@@ -30,7 +30,7 @@ export class HttpWorkstationRepository extends HttpRepository<Workstation, Works
       code: dto.code,
       name: dto.name,
       hourlyRate: dto.hourlyRate,
-      departmentId: dto.departmentId,
+      departmentId: dto.departmentId ?? null,
       lineId: dto.lineId ?? null,
       rates: (dto.rates ?? []).map((r): WorkstationRate => ({ id: r.id, rate: r.rate, effectiveFrom: r.effectiveFrom, inForce: r.inForce })),
       version: dto.version,

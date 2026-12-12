@@ -111,7 +111,6 @@ export class WorkstationsPage {
     code: ['', [Validators.required, Validators.maxLength(30)]],
     name: ['', [Validators.required, Validators.maxLength(150)]],
     hourlyRate: [0, [Validators.required, Validators.min(0)]],
-    departmentId: ['', Validators.required],
     lineId: [''],
   });
 
@@ -192,7 +191,7 @@ export class WorkstationsPage {
   protected openCreate(): void {
     this.editingId.set(null);
     this.resetCopy();
-    this.form.reset({ code: '', name: '', hourlyRate: 0, departmentId: this.departments.all()[0]?.id ?? '', lineId: '' });
+    this.form.reset({ code: '', name: '', hourlyRate: 0, lineId: '' });
     this.form.controls.hourlyRate.enable();
     this.dialogOpen.set(true);
   }
@@ -204,7 +203,6 @@ export class WorkstationsPage {
       code: workstation.code,
       name: workstation.name,
       hourlyRate: workstation.hourlyRate,
-      departmentId: workstation.departmentId,
       lineId: workstation.lineId ?? '',
     });
     this.form.controls.hourlyRate.disable(); // the price has its own history
@@ -221,12 +219,13 @@ export class WorkstationsPage {
       code: raw.code.trim(),
       name: raw.name.trim(),
       hourlyRate: Math.max(0, raw.hourlyRate || 0),
-      departmentId: raw.departmentId,
+      // The department is no longer chosen here: a new station has none, an edited one keeps its own.
+      departmentId: null,
       lineId: raw.lineId || null,
     };
     const id = this.editingId();
     if (id) {
-      this.store.update(id, { code: value.code, name: value.name, departmentId: value.departmentId, lineId: value.lineId });
+      this.store.update(id, { code: value.code, name: value.name, lineId: value.lineId });
       this.toast.success('تم تحديث محطة العمل');
       this.dialogOpen.set(false);
       void this.copyTo(id);

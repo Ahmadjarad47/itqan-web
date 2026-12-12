@@ -87,15 +87,6 @@
         <small class="field__hint">لتغيير السعر أضف سعراً جديداً من «السجل» ليسري من تاريخ.</small>
       }
     </label>
-    <label class="field">
-      <span class="field__label">القسم *</span>
-      <select class="select" formControlName="departmentId">
-        <option value="">— اختر القسم —</option>
-        @for (d of departments.all(); track d.id) {
-          <option [value]="d.id">{{ d.name }}</option>
-        }
-      </select>
-    </label>
     <label class="field span-full">
       <span class="field__label">خط الإنتاج</span>
       <select class="select" formControlName="lineId">

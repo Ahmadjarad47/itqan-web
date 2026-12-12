@@ -48,7 +48,8 @@ export interface Workstation extends Entity {
   readonly name: string;
   /** Its price today; the history is in `rates` (read with the single station). */
   readonly hourlyRate: number;
-  readonly departmentId: EntityId;
+  /** Optional (2026-12-12): no longer chosen in the station dialog; older stations keep theirs. */
+  readonly departmentId: EntityId | null;
   /** The production line it belongs to, or null. */
   readonly lineId: EntityId | null;
   readonly rates: readonly WorkstationRate[];
