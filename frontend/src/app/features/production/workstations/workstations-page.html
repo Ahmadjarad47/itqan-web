@@ -106,27 +106,42 @@
       </select>
     </label>
     <div class="field span-full">
-      <span class="field__label">نسخ عمليات من محطة</span>
-      <select class="select" data-testid="copy-from" [value]="copyFrom()" (change)="pickCopySource($any($event.target).value)">
-        <option value="">— بدون نسخ —</option>
+      <span class="field__label">عمليات المحطة (نسخ من محطات أخرى)</span>
+      <select class="select" data-testid="copy-from" [value]="copySource()" (change)="pickCopySource($any($event.target).value)">
+        <option value="line">محطات خط الإنتاج المختار</option>
+        <option value="all">كل المحطات</option>
         @for (s of copySources(); track s.id) {
           <option [value]="s.id">{{ s.code }} — {{ s.name }}</option>
         }
       </select>
-      @if (copyOptions().length) {
-        <div class="row" style="justify-content: space-between; margin-top: 8px">
-          <small class="field__hint">علّم العمليات التي تُنفَّذ على هذه المحطة؛ تُنسخ إليها عند الحفظ وتبقى في المحطة الأصلية.</small>
-          <button type="button" class="btn btn--ghost btn--sm" (click)="toggleCopyAll()">{{ allCopyTicked() ? 'إلغاء التحديد' : 'تحديد الكل' }}</button>
-        </div>
-        <div class="copy-ops" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; max-height: 240px; overflow: auto; padding: 4px 2px">
-          @for (op of copyOptions(); track op.id) {
-            <label class="checkbox">
-              <input type="checkbox" [checked]="copyTicked().has(op.id)" (change)="toggleCopy(op.id, $any($event.target).checked)" />
-              {{ op.name }}
-            </label>
+      <small class="field__hint">علّم العمليات التي تُنفَّذ على هذه المحطة، من محطة أو أكثر؛ تُنسخ إليها عند الحفظ وتبقى في محطاتها الأصلية.</small>
+      @if (copySource() === 'line' && !form.controls.lineId.value) {
+        <span class="subtle">اختر خط الإنتاج أعلاه لتظهر عمليات محطاته، أو اختر «كل المحطات».</span>
+      } @else if (!copyGroups().length) {
+        <span class="subtle">لا توجد محطات بعمليات هنا.</span>
+      }
+      @if (copyGroups().length) {
+        <div style="display: grid; gap: 10px; max-height: 300px; overflow: auto; padding: 4px 2px; margin-top: 6px">
+          @for (g of copyGroups(); track g.station.id) {
+            <div data-testid="copy-group">
+              <div class="row" style="justify-content: space-between">
+                <strong><span class="code">{{ g.station.code }}</span> {{ g.station.name }}</strong>
+                <button type="button" class="btn btn--ghost btn--sm" (click)="toggleStationCopy(idsOf(g.operations))">{{ allTicked(idsOf(g.operations)) ? 'إلغاء التحديد' : 'تحديد الكل' }}</button>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; padding-inline-start: 8px">
+                @for (op of g.operations; track op.id) {
+                  <label class="checkbox">
+                    <input type="checkbox" [checked]="copyTicked().has(op.id)" (change)="toggleCopy(op.id, $any($event.target).checked)" />
+                    {{ op.name }}
+                  </label>
+                }
+              </div>
+            </div>
           }
         </div>
-        <small class="subtle">{{ copyTicked().size }} عملية محددة</small>
+      }
+      @if (copyTicked().size) {
+        <small class="subtle">{{ copyTicked().size }} عملية محددة للنسخ</small>
       }
     </div>
   </form>

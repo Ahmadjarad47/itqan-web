@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DepartmentStore } from '@application/state/organization.store';
 import { ProductionReportsStore } from '@application/state/production-reports.store';
@@ -114,22 +115,34 @@ export class WorkstationsPage {
     lineId: [''],
   });
 
-  // ---------- copying operations from another station (part 21, S12), so they need not be typed again
+  // ---------- copying operations from other stations (part 21, S12), so they need not be typed again
 
-  /** The station whose operations are offered as checkboxes ('' = none). */
-  protected readonly copyFrom = signal<EntityId | ''>('');
+  /** The station line chosen in the form: the copy list starts with that line's stations. */
+  private readonly formLine = toSignal(this.form.controls.lineId.valueChanges, { initialValue: this.form.controls.lineId.value });
+  /** Where the offered operations come from: the chosen line's stations, every station, or one station. */
+  protected readonly copySource = signal<string>('line');
+  /** Ticked operation ids; they stay ticked when the source changes, so operations of several stations can be picked. */
   protected readonly copyTicked = signal<ReadonlySet<EntityId>>(new Set());
   /** Stations that have operations to copy, without the one being edited. */
   protected readonly copySources = computed(() =>
     this.store.sorted().filter((w) => w.id !== this.editingId() && (this.stationOperations.countByStation().get(w.id) ?? 0) > 0),
   );
-  protected readonly copyOptions = computed(() => {
-    const from = this.copyFrom();
-    return from ? this.stationOperations.sorted().filter((o) => o.workstationId === from) : [];
+  /** The offered operations, grouped by station. */
+  protected readonly copyGroups = computed(() => {
+    const source = this.copySource();
+    const line = this.formLine();
+    const operations = this.stationOperations.sorted();
+    return this.copySources()
+      .filter((w) => (source === 'line' ? !!line && w.lineId === line : source === 'all' || w.id === source))
+      .map((station) => ({ station, operations: operations.filter((o) => o.workstationId === station.id) }));
   });
 
-  protected pickCopySource(stationId: EntityId | ''): void {
-    this.copyFrom.set(stationId);
+  protected pickCopySource(source: string): void {
+    this.copySource.set(source);
+  }
+
+  private resetCopy(): void {
+    this.copySource.set('line');
     this.copyTicked.set(new Set());
   }
 
@@ -142,20 +155,31 @@ export class WorkstationsPage {
     });
   }
 
-  protected toggleCopyAll(): void {
-    const ids = this.copyOptions().map((o) => o.id);
-    const all = ids.length > 0 && ids.every((id) => this.copyTicked().has(id));
-    this.copyTicked.set(new Set(all ? [] : ids));
+  /** Ticks every operation of one station, or clears them when all are ticked. */
+  protected toggleStationCopy(ids: readonly EntityId[]): void {
+    const all = this.allTicked(ids);
+    this.copyTicked.update((set) => {
+      const next = new Set(set);
+      for (const id of ids) {
+        if (all) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
   }
 
-  protected allCopyTicked(): boolean {
-    const ids = this.copyOptions().map((o) => o.id);
+  protected allTicked(ids: readonly EntityId[]): boolean {
     return ids.length > 0 && ids.every((id) => this.copyTicked().has(id));
   }
 
-  /** Copies the ticked operations to the station just saved. */
+  protected idsOf(operations: readonly { id: EntityId }[]): EntityId[] {
+    return operations.map((o) => o.id);
+  }
+
+  /** Copies the ticked operations (of any station) to the station just saved. */
   private async copyTo(stationId: EntityId): Promise<void> {
-    const ids = this.copyOptions().map((o) => o.id).filter((id) => this.copyTicked().has(id));
+    const known = new Set(this.stationOperations.all().map((o) => o.id));
+    const ids = [...this.copyTicked()].filter((id) => known.has(id));
     if (!ids.length) return;
     try {
       const copied = await this.stationOperations.copy(stationId, ids);
@@ -167,7 +191,7 @@ export class WorkstationsPage {
 
   protected openCreate(): void {
     this.editingId.set(null);
-    this.pickCopySource('');
+    this.resetCopy();
     this.form.reset({ code: '', name: '', hourlyRate: 0, departmentId: this.departments.all()[0]?.id ?? '', lineId: '' });
     this.form.controls.hourlyRate.enable();
     this.dialogOpen.set(true);
@@ -175,7 +199,7 @@ export class WorkstationsPage {
 
   protected openEdit(workstation: Workstation): void {
     this.editingId.set(workstation.id);
-    this.pickCopySource('');
+    this.resetCopy();
     this.form.reset({
       code: workstation.code,
       name: workstation.name,
