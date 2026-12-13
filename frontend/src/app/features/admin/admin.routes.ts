@@ -38,4 +38,11 @@ export default [
     canActivate: [requirePermission('admin.fields')],
     loadComponent: () => import('./file-types/file-types-page').then((m) => m.FileTypesPage),
   },
+  {
+    path: 'audit-log',
+    title: 'سجل العمليات',
+    resolve: { data: needs('employees') },
+    canActivate: [requirePermission('admin.audit')],
+    loadComponent: () => import('./audit-log/audit-log-page').then((m) => m.AuditLogPage),
+  },
 ] satisfies Routes;

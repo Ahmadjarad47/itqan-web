@@ -21,7 +21,8 @@ export type Permission =
   | 'tasks.own'
   | 'admin.roles'
   | 'admin.users'
-  | 'admin.fields';
+  | 'admin.fields'
+  | 'admin.audit';
 
 export interface PermissionInfo {
   readonly key: Permission;
@@ -100,6 +101,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       { key: 'admin.roles', label: 'إدارة الأدوار والصلاحيات', hint: 'إنشاء الأدوار وتحديد صلاحياتها' },
       { key: 'admin.users', label: 'إدارة المستخدمين', hint: 'إضافة المستخدمين وإسناد الأدوار' },
       { key: 'admin.fields', label: 'الحقول المخصصة', hint: 'تعريف حقول ديناميكية للكيانات' },
+      { key: 'admin.audit', label: 'سجل العمليات', hint: 'عرض كل إضافة وتعديل وحذف ومن قام به' },
     ],
   },
 ];

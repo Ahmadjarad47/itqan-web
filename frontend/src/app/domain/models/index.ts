@@ -16,3 +16,4 @@ export * from './program';
 export * from './configuration';
 export * from './folder';
 export * from './backup';
+export * from './audit-log';

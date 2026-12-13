@@ -18,7 +18,9 @@ import { BranchReportGateway } from '@domain/ports/branch-report.gateway';
 import { apiInterceptor } from './http/api.interceptor';
 import { duplicatePostInterceptor } from './http/duplicate-post.interceptor';
 import { maintenanceInterceptor } from './http/maintenance.interceptor';
+import { AuditLogGateway } from '@domain/ports/audit-log.gateway';
 import { BackupGateway } from '@domain/ports/backup.gateway';
+import { HttpAuditLogGateway } from './http/system/audit-log.gateway';
 import { HttpBackupGateway } from './http/system/backup.gateway';
 import { HttpAuthGateway } from './http/http-auth.gateway';
 import { HttpDepartmentRepository } from './http/people/department.repository';
@@ -87,6 +89,7 @@ export function provideInfrastructure(): EnvironmentProviders {
     { provide: FolderGateway, useExisting: HttpFolderGateway },
     { provide: FileTypeGateway, useExisting: HttpFileTypeGateway },
     { provide: BackupGateway, useExisting: HttpBackupGateway },
+    { provide: AuditLogGateway, useExisting: HttpAuditLogGateway },
     { provide: BranchReportGateway, useExisting: HttpBranchReportGateway },
     { provide: CompanyRepository, useExisting: HttpCompanyRepository },
     { provide: ProjectRepository, useExisting: HttpProjectRepository },
