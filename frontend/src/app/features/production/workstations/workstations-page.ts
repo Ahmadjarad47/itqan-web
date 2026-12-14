@@ -247,9 +247,15 @@ export class WorkstationsPage {
   }
 
   protected async remove(workstation: Workstation): Promise<void> {
+    // Spec 21, S13: the server refuses a station that has operations of its own; say so before asking.
+    const own = this.stationOperations.countByStation().get(workstation.id) ?? 0;
+    if (own > 0) {
+      this.toast.error('لا يمكن حذف المحطة', `لها ${own} عملية في «عمليات المحطات». احذف عملياتها أو انقلها إلى محطة أخرى أولاً.`);
+      return;
+    }
     const accepted = await this.confirm.ask({
       title: 'حذف محطة العمل',
-      message: `هل تريد حذف «${workstation.code} — ${workstation.name}»؟ لا تُحذف محطة تستخدمها عمليات.`,
+      message: `هل تريد حذف «${workstation.code} — ${workstation.name}»؟ لا تُحذف محطة تستخدمها عمليات أو لها عمليات محطة.`,
       confirmLabel: 'حذف',
       danger: true,
     });
