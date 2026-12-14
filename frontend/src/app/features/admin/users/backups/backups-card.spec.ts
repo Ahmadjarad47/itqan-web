@@ -89,6 +89,13 @@ describe('BackupsCard', () => {
     expect(content).toContain('3 ملف (2 ميغابايت)');
   });
 
+  it('shows a scheduled backup as «تلقائية» by «النظام»', async () => {
+    list = { ...list, items: [backup({ id: 'b9', kind: 'scheduled', createdBy: { id: '00000000-0000-0000-0000-000000000000', name: 'النظام' } })] };
+    const content = text(await mount());
+    expect(content).toContain('تلقائية');
+    expect(content).toContain('النظام');
+  });
+
   it('refreshes every 3 seconds while a backup is running, and stops once it is done', async () => {
     list = { items: [backup({ status: 'running' })], freeBytes: 1, busy: { operation: 'backup', backupId: 'b1', startedAt: '2026-12-12T10:15:00Z' } };
     const fixture = await mount();

@@ -15,7 +15,7 @@ import { formatBytes } from './bytes';
 
 export const BACKUP_POLL_MS = 3000;
 
-const KINDS: Record<Backup['kind'], string> = { manual: 'يدوية', 'before-restore': 'قبل الاستعادة' };
+const KINDS: Record<Backup['kind'], string> = { manual: 'يدوية', 'before-restore': 'قبل الاستعادة', scheduled: 'تلقائية' };
 const STATUSES: Record<Backup['status'], string> = { running: 'جارٍ', ready: 'جاهزة', failed: 'فشلت' };
 
 /** «النسخ الاحتياطي»: the server's backups, with create / download / restore / delete. Shown to the administrator only. */

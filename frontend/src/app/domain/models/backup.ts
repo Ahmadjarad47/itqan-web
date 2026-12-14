@@ -1,6 +1,6 @@
 import { IsoDateTime } from './common';
 
-export type BackupKind = 'manual' | 'before-restore';
+export type BackupKind = 'manual' | 'before-restore' | 'scheduled';
 export type BackupStatus = 'running' | 'ready' | 'failed';
 
 /** One backup archive kept on the server (its manifest). */
