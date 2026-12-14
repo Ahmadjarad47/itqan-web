@@ -217,10 +217,10 @@
 
 .options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 14px;
 
-  @media (max-width: 720px) {
+  @media (max-width: 1100px) {
     grid-template-columns: 1fr;
   }
 }
@@ -243,6 +243,11 @@
   &--buy {
     --tone: var(--accent-strong);
     --tone-soft: var(--accent-soft);
+  }
+
+  &--assemble {
+    --tone: var(--info);
+    --tone-soft: var(--info-soft);
   }
 
   &:hover {

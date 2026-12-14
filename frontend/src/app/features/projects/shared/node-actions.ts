@@ -133,13 +133,16 @@ export class NodeActions {
     if (node.decision === 'make') {
       return { label: 'مسار التصنيع', icon: 'route', link: ['/production/routing', node.id], hint: 'جدول عمليات التصنيع' };
     }
+    if (node.decision === 'assemble') {
+      return { label: 'مسار التجميع', icon: 'route', link: ['/production/routing', node.id], hint: 'جدول عمليات التجميع' };
+    }
     if (node.decision === 'buy') {
       const request = this.purchases.byNode().get(node.id);
       return request
         ? { label: 'مسار الشراء', icon: 'cart', link: ['/procurement/requests', request.id], hint: request.number }
         : { label: 'مسار الشراء', icon: 'cart', link: null, hint: 'لم يُفتح طلب شراء لهذا المكون بعد' };
     }
-    return { label: 'التصنيع / الشراء', icon: 'route', link: null, hint: 'لم يُحدد قرار التصنيع أو الشراء بعد' };
+    return { label: 'التصنيع / الشراء', icon: 'route', link: null, hint: 'لم يُحدد قرار التوريد (تصنيع، شراء أو تجميع) بعد' };
   });
 
   /** Open tasks assigned on the item or on any component below it, as the server counts them. */

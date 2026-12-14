@@ -231,7 +231,7 @@
       <section class="card decision" [class.decision--missing]="!item.decision">
         <div class="card__header">
           <div>
-            <h2 class="card__title"><span class="step">ب3</span> قرار التوريد: تصنيع أم شراء؟ <span class="required">إلزامي</span></h2>
+            <h2 class="card__title"><span class="step">ب3</span> قرار التوريد: تصنيع، شراء أم تجميع؟ <span class="required">إلزامي</span></h2>
             <p class="card__subtitle">ينتقل المكون تلقائياً إلى الحوض المناسب حسب القرار</p>
           </div>
         </div>
@@ -253,9 +253,18 @@
               </span>
               <span class="option__check"><app-icon name="check" [size]="16" /></span>
             </button>
+            <button type="button" class="option option--assemble" [class.selected]="item.decision === 'assemble'" (click)="decide('assemble')">
+              <span class="option__icon"><app-icon name="layers" [size]="24" /></span>
+              <span class="option__text">
+                <strong>تجميع — ASSEMBLE</strong>
+                <small>يُجمَّع من مكوناته الفرعية داخلياً، وينتقل إلى حوض الإنتاج لإعداد عمليات التجميع</small>
+              </span>
+              <span class="option__check"><app-icon name="check" [size]="16" /></span>
+            </button>
           </div>
 
-          @switch (item.decision) {
+          <!-- make and assemble share the production outcome (both are done in house) -->
+          @switch (item.decision === 'assemble' ? 'make' : item.decision) {
             @case ('buy') {
               <div class="outcome outcome--single" animate.enter="enter-fade">
                 @if (purchase(); as request) {
@@ -282,7 +291,7 @@
                 </div>
                 <a class="outcome__link" [routerLink]="['/production/routing', item.id]">
                   <span>
-                    <strong>جدول مسار الإنتاج</strong>
+                    <strong>{{ item.decision === 'assemble' ? 'جدول عمليات التجميع' : 'جدول مسار الإنتاج' }}</strong>
                     <small>{{ operations().length ? 'تحرير العمليات والتواريخ والتكاليف' : 'لم تُعرّف عمليات بعد — ابدأ الآن' }}</small>
                   </span>
                   <app-icon name="chevron-left" [size]="18" />

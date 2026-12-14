@@ -127,6 +127,7 @@ export class DashboardQuery {
       ? [
           { label: 'تصنيع (MAKE)', value: c.make, tone: 'primary' },
           { label: 'شراء (BUY)', value: c.buy, tone: 'accent' },
+          { label: 'تجميع (ASSEMBLE)', value: c.assemble ?? 0, tone: 'info' },
           { label: 'بانتظار القرار', value: c.undecided, tone: 'muted' },
         ]
       : null;

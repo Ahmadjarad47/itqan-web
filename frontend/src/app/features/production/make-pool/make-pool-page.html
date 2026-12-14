@@ -1,6 +1,6 @@
 <app-page-header
   title="حوض التصنيع والمسارات"
-  subtitle="المكونات المقرر تصنيعها (MAKE) وجداول مسار الإنتاج الخاصة بها"
+  subtitle="المكونات المقرر تصنيعها (MAKE) أو تجميعها (ASSEMBLE) وجداول مسار الإنتاج الخاصة بها"
   eyebrow="Make Flow & Routing"
   icon="factory"
 >
@@ -93,7 +93,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td [attr.colspan]="seesCost() ? 8 : 7">@if ((!loaded() || reports.pool.outdated()) && reports.pool.error()) {<div class="state" role="alert"><span>تعذّر تحميل الحوض: {{ reports.pool.error() }}</span><button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button></div>} @else if (!loaded()) {<div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…"><span class="skeleton skeleton--line" style="width: 100%"></span><span class="skeleton skeleton--line" style="width: 90%"></span></div>} @else if (!reports.pool.outdated()) {<app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» للمكونات من صفحة التفاصيل لتظهر هنا." />}</td></tr>
+          <tr><td [attr.colspan]="seesCost() ? 8 : 7">@if ((!loaded() || reports.pool.outdated()) && reports.pool.error()) {<div class="state" role="alert"><span>تعذّر تحميل الحوض: {{ reports.pool.error() }}</span><button type="button" class="btn btn--sm" (click)="reload()">إعادة المحاولة</button></div>} @else if (!loaded()) {<div class="state" role="status" aria-busy="true" aria-label="جارٍ التحميل…"><span class="skeleton skeleton--line" style="width: 100%"></span><span class="skeleton skeleton--line" style="width: 90%"></span></div>} @else if (!reports.pool.outdated()) {<app-empty-state icon="factory" title="لا توجد مكونات مطابقة" text="حدد قرار «تصنيع» أو «تجميع» للمكونات من صفحة التفاصيل لتظهر هنا." />}</td></tr>
         }
       </tbody>
     </table>

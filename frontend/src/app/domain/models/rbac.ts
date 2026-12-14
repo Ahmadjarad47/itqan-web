@@ -49,7 +49,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       { key: 'projects.view', label: 'عرض المشاريع والشجرة', hint: 'تصفح المستويات وتفاصيل المكونات' },
       { key: 'projects.manage', label: 'إدارة المشاريع', hint: 'إنشاء المشاريع وتعديل كمية الإنتاج' },
       { key: 'bom.edit', label: 'تحرير شجرة المنتج', hint: 'إضافة وتعديل وحذف المكونات والملفات والمواد' },
-      { key: 'bom.decide', label: 'قرار التصنيع / الشراء', hint: 'تحديد MAKE أو BUY للمكونات' },
+      { key: 'bom.decide', label: 'قرار التصنيع / الشراء', hint: 'تحديد MAKE أو BUY أو ASSEMBLE للمكونات' },
     ],
   },
   {

@@ -9,8 +9,10 @@
         <span class="badge badge--primary">جدول مسار الإنتاج</span>
         <span class="code">{{ n.code }}</span>
         <span class="badge">المستوى {{ level() }}</span>
-        @if (n.decision !== 'make') {
-          <span class="badge badge--warning">القرار الحالي ليس «تصنيع»</span>
+        @if (n.decision === 'assemble') {
+          <span class="badge badge--info">تجميع</span>
+        } @else if (n.decision !== 'make') {
+          <span class="badge badge--warning">القرار الحالي ليس «تصنيع» أو «تجميع»</span>
         }
       </div>
       <h1>{{ n.name }}</h1>
@@ -43,7 +45,7 @@
         <p class="card__subtitle">انقر على أي عملية لتحرير كامل تفاصيلها — يتم الحفظ تلقائياً</p>
       </div>
       <div class="row" *appCan="'routing.edit'" style="gap: 8px">
-        @if (n.decision === 'make') {
+        @if (n.decision === 'make' || n.decision === 'assemble') {
           <button type="button" class="btn btn--sm" data-testid="add-from-line" (click)="lineDialogOpen.set(true)"><app-icon name="layers" [size]="15" /> إضافة من خط إنتاج</button>
         }
         <button type="button" class="btn btn--primary btn--sm" (click)="add()"><app-icon name="plus" [size]="15" /> إضافة عملية</button>

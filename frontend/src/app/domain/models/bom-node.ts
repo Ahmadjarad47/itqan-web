@@ -4,11 +4,12 @@ import { Entity, EntityId, IsoDate, Unit } from './common';
 import { Discipline } from './discipline';
 import type { Variability } from './configuration';
 
-export type SourcingDecision = 'make' | 'buy';
+export type SourcingDecision = 'make' | 'buy' | 'assemble';
 
 export const SOURCING_LABELS: Record<SourcingDecision, string> = {
   make: 'تصنيع',
   buy: 'شراء',
+  assemble: 'تجميع',
 };
 
 /** Warehouse item consumed directly by a component (usually raw material at level N). */

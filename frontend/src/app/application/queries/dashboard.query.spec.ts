@@ -17,7 +17,7 @@ const FIGURES: DashboardAnalytics = {
   generatedAt: '2026-12-03T08:00:00Z',
   kpis: [{ key: 'purchases.received', value: 6, previous: 4, deltaPercent: 50, series: [1, 0, 0, 2, 0, 3, 0] }],
   projects: { total: 503, active: 252, byStatus: [100, 252, 51, 100] },
-  components: { total: 12_000, make: 7_000, buy: 4_000, undecided: 497 },
+  components: { total: 12_000, make: 7_000, buy: 4_000, assemble: 0, undecided: 497 },
   purchases: {
     open: 90_000,
     late: 120,

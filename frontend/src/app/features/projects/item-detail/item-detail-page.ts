@@ -261,7 +261,10 @@ export class ItemDetailPage {
         outcome.createdPurchase ? `أُنشئ طلب الشراء ${outcome.createdPurchase.number}` : 'طلب الشراء القائم ما زال فعالاً',
       );
     } else {
-      this.toast.success('تم تحويل المكون إلى حوض الإنتاج', 'يمكنك الآن إعداد جدول مسار الإنتاج (Routing)');
+      this.toast.success(
+        'تم تحويل المكون إلى حوض الإنتاج',
+        decision === 'assemble' ? 'يمكنك الآن إعداد عمليات التجميع' : 'يمكنك الآن إعداد جدول مسار الإنتاج (Routing)',
+      );
       if (outcome.keptPurchase) this.toast.warning('طلب شراء قيد التنفيذ', `الطلب ${outcome.keptPurchase.number} بدأ مراحله ولم يُحذف`);
     }
   }

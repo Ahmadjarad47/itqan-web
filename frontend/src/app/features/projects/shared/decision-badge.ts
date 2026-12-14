@@ -12,6 +12,9 @@ import { SourcingDecision } from '@domain/models';
       @case ('buy') {
         <span class="badge badge--accent badge--dot">شراء</span>
       }
+      @case ('assemble') {
+        <span class="badge badge--info badge--dot">تجميع</span>
+      }
       @default {
         <span class="badge badge--warning badge--dot">بانتظار القرار</span>
       }

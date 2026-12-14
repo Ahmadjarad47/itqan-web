@@ -106,6 +106,10 @@
     --tone: var(--accent-strong);
   }
 
+  &--assemble {
+    --tone: var(--info);
+  }
+
   &--root {
     width: 230px;
     color: #fff;

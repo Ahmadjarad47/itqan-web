@@ -69,7 +69,7 @@ export interface DashboardAnalytics {
   readonly kpis: readonly Kpi[];
   /** `byStatus` in the order planning, active, on-hold, completed. */
   readonly projects: { readonly total: number; readonly active: number; readonly byStatus: readonly number[] } | null;
-  readonly components: { readonly total: number; readonly make: number; readonly buy: number; readonly undecided: number } | null;
+  readonly components: { readonly total: number; readonly make: number; readonly buy: number; readonly assemble: number; readonly undecided: number } | null;
   readonly purchases: {
     readonly open: number;
     readonly late: number;

@@ -194,9 +194,9 @@
     @if (dashboard.sourcingSlices(); as slices) {
       <article class="card">
         <header class="card__header">
-          <h2 class="card__title"><app-icon name="git-merge" [size]="18" /> قرار التصنيع أو الشراء</h2>
+          <h2 class="card__title"><app-icon name="git-merge" [size]="18" /> قرار التوريد: تصنيع، شراء أو تجميع</h2>
         </header>
-        <div class="card__body"><app-donut-chart [slices]="slices" caption="مكون" summary="توزيع المكونات بين التصنيع والشراء" /></div>
+        <div class="card__body"><app-donut-chart [slices]="slices" caption="مكون" summary="توزيع المكونات بين التصنيع والشراء والتجميع" /></div>
       </article>
     }
     @if (dashboard.projectSlices(); as slices) {

@@ -48,6 +48,10 @@
     background: var(--accent-strong);
   }
 
+  &--assemble {
+    background: var(--info);
+  }
+
   &--none {
     background: var(--warning);
   }
